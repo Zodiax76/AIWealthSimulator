@@ -1,0 +1,172 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Options;
+
+namespace AIWealthSimulator.Services;
+
+/// <summary>Settings for AIWealth Advisor, the private local model (see LocalAI/README.md).</summary>
+public class LocalAiOptions
+{
+    public const string Section = "LocalAi";
+    public bool Enabled { get; set; } = true;
+    /// <summary>AIWealth Advisor's own Ollama instance: port 11535, never another project's.</summary>
+    public string BaseUrl { get; set; } = "http://127.0.0.1:11535";
+    public string Model { get; set; } = "aiwealth-advisor:3b";
+    public int MaxToolRounds { get; set; } = 5;
+    public int TimeoutSeconds { get; set; } = 300;
+    public double Temperature { get; set; } = 0.2;
+    public int ContextTokens { get; set; } = 8192;
+    public string KeepAlive { get; set; } = "30m";
+}
+
+/// <summary>One chat message. Role is system, user, assistant or tool.</summary>
+public record ChatMessage(string Role, string Content, IReadOnlyList<ModelToolCall>? ToolCalls = null, string? ToolName = null);
+
+public record ModelToolCall(string Name, string ArgumentsJson);
+
+public record ChatModelReply(string Content, IReadOnlyList<ModelToolCall> ToolCalls, bool Truncated);
+
+public interface IChatModel
+{
+    string ModelName { get; }
+    Task<bool> IsAvailableAsync(CancellationToken ct = default);
+    Task<ChatModelReply> ChatAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AdvisorToolDefinition> tools, CancellationToken ct = default);
+}
+
+/// <summary>The local model couldn't be reached, isn't installed, or returned something unusable.</summary>
+public class LocalModelUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
+/// Talks to AIWealth Advisor through Ollama's /api/chat endpoint (non-streaming, with tools).
+/// The HttpClient's base address is the private instance from <see cref="LocalAiOptions.BaseUrl"/>.
+/// </summary>
+public sealed partial class OllamaChatModel(HttpClient http, IOptions<LocalAiOptions> options) : IChatModel
+{
+    private readonly LocalAiOptions _o = options.Value;
+
+    public string ModelName => _o.Model;
+
+    public async Task<bool> IsAvailableAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+            var tags = await http.GetFromJsonAsync<JsonObject>("api/tags", timeout.Token);
+            return tags?["models"] is JsonArray models && models.Any(m => (string?)m?["name"] == _o.Model);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<ChatModelReply> ChatAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AdvisorToolDefinition> tools, CancellationToken ct = default)
+    {
+        var body = new JsonObject
+        {
+            ["model"] = _o.Model,
+            ["stream"] = false,
+            ["keep_alive"] = _o.KeepAlive,
+            ["options"] = new JsonObject { ["temperature"] = _o.Temperature, ["num_ctx"] = _o.ContextTokens },
+            ["messages"] = new JsonArray([.. messages.Select(ToJson)]),
+        };
+        if (tools.Count > 0) body["tools"] = new JsonArray([.. tools.Select(ToJson)]);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.PostAsJsonAsync("api/chat", body, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new LocalModelUnavailableException($"AIWealth Advisor could not be reached at {http.BaseAddress}: {ex.Message}", ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new LocalModelUnavailableException("AIWealth Advisor took too long to answer.", ex);
+        }
+
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
+                throw new LocalModelUnavailableException($"AIWealth Advisor returned {(int)response.StatusCode}: {Truncate(text, 300)}");
+
+            JsonNode? root;
+            try { root = JsonNode.Parse(text); }
+            catch (JsonException ex) { throw new LocalModelUnavailableException("AIWealth Advisor returned an unreadable response.", ex); }
+
+            var message = root?["message"];
+            var content = (string?)message?["content"] ?? "";
+            var calls = (message?["tool_calls"] as JsonArray ?? [])
+                .Select(c => c?["function"])
+                .Where(f => f?["name"] is not null)
+                .Select(f => new ModelToolCall((string)f!["name"]!, ArgumentsJson(f["arguments"])))
+                .ToList();
+
+            // Small models sometimes write the tool call as text instead of using the tool-call field.
+            if (calls.Count == 0 && TryParseTextToolCall(content, tools) is { } recovered)
+            {
+                calls.Add(recovered);
+                content = "";
+            }
+
+            return new ChatModelReply(content, calls, (string?)root?["done_reason"] == "length");
+        }
+    }
+
+    private static JsonObject ToJson(ChatMessage m)
+    {
+        var json = new JsonObject { ["role"] = m.Role, ["content"] = m.Content };
+        if (m.ToolCalls is { Count: > 0 })
+            json["tool_calls"] = new JsonArray([.. m.ToolCalls.Select(c => (JsonNode)new JsonObject
+            {
+                ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = ParseObject(c.ArgumentsJson) },
+            })]);
+        if (m.ToolName is not null) json["tool_name"] = m.ToolName;
+        return json;
+    }
+
+    private static JsonObject ToJson(AdvisorToolDefinition t) => new()
+    {
+        ["type"] = "function",
+        ["function"] = new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["parameters"] = JsonNode.Parse(t.InputSchemaJson) },
+    };
+
+    private static string ArgumentsJson(JsonNode? args) => args switch
+    {
+        null => "{}",
+        JsonValue v when v.TryGetValue<string>(out var s) => s, // some models send arguments as a JSON string
+        _ => args.ToJsonString(),
+    };
+
+    private static JsonObject ParseObject(string json)
+    {
+        try { return JsonNode.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json) as JsonObject ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    /// <summary>Recovers {"name": ..., "arguments"|"parameters": {...}} written in the text, optionally inside
+    /// &lt;tool_call&gt; tags or a code fence. Only names of offered tools count.</summary>
+    private static ModelToolCall? TryParseTextToolCall(string content, IReadOnlyList<AdvisorToolDefinition> tools)
+    {
+        var candidate = TextToolCall().Match(content) is { Success: true } m ? m.Groups["json"].Value : content.Trim();
+        if (!candidate.StartsWith('{')) return null;
+        try
+        {
+            var node = JsonNode.Parse(candidate) as JsonObject;
+            var name = (string?)node?["name"];
+            if (name is null || tools.All(t => t.Name != name)) return null;
+            return new ModelToolCall(name, ArgumentsJson(node!["arguments"] ?? node["parameters"]));
+        }
+        catch (JsonException) { return null; }
+    }
+
+    [GeneratedRegex(@"(?:<tool_call>|```(?:json)?)\s*(?<json>\{.*\})\s*(?:</tool_call>|```)", RegexOptions.Singleline)]
+    private static partial Regex TextToolCall();
+
+    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
+}

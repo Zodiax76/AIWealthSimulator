@@ -1,0 +1,42 @@
+@{
+    ViewData["Title"] = "Privacy and assumptions";
+}
+<div class="row">
+    <div class="col-lg-8">
+        <h1 class="h3">Privacy and assumptions</h1>
+
+        <section class="panel mt-3">
+            <h2 class="h5">What this simulator stores</h2>
+            <ul class="mb-0">
+                <li>Passwords are stored only as salted PBKDF2 hashes (ASP.NET Core <code>PasswordHasher</code>).</li>
+                <li>For bank accounts, only the last four digits of the account number are kept.</li>
+                <li>For Aadhaar, only the last four digits are collected. No documents are uploaded.</li>
+                <li>All funds, NAVs, people and PANs in the demo data are fictional.</li>
+                <li>The AI co-pilot, AIWealth Advisor, runs entirely on this computer. Your portfolio and questions are never sent to an outside AI service.</li>
+            </ul>
+        </section>
+
+        <section class="panel">
+            <h2 class="h5">Capital-market assumptions</h2>
+            <p class="text-muted-2">Illustrative long-run nominal returns in rupees. They drive every projection and are not a forecast.</p>
+            <div class="table-responsive">
+                <table class="table table-app">
+                    <thead><tr><th>Asset class</th><th class="num">Expected return</th><th class="num">Volatility</th></tr></thead>
+                    <tbody>
+                        @foreach (var (asset, a) in SimulationService.CapitalMarketAssumptions)
+                        {
+                            <tr><td><i class="swatch" style="background:@Ui.AssetColor(asset)"></i>@asset</td><td class="num">@a.Return.ToString("0.0")%</td><td class="num">@a.Volatility.ToString("0.0")%</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="small text-muted-2 mb-0">The portfolio's expected return and volatility are worked out from these figures and the correlations between asset classes. Its returns are then simulated month by month as log-normal draws, and goals are inflated at the rate you set.
+                Results are deterministic for the same inputs so they can be reproduced.</p>
+        </section>
+
+        <section class="panel">
+            <h2 class="h5">Not investment advice</h2>
+            <p class="mb-0">AIWealthSimulator is an educational tool. It does not place real orders and is not advice from a SEBI-registered investment adviser.</p>
+        </section>
+    </div>
+</div>

@@ -1,0 +1,47 @@
+@model List<StressResult>
+@{
+    ViewData["Title"] = "Stress test";
+    var maxShock = Math.Max(1, Model.SelectMany(r => r.Lines).Select(l => Math.Abs(l.ShockPercent)).DefaultIfEmpty(1).Max());
+}
+<h1 class="h3 mb-1">Stress test</h1>
+<p class="text-muted-2">What your current holdings would lose or gain overnight under each scenario. Shocks are applied per asset class.</p>
+
+@if (Model.All(r => r.ValueBefore == 0))
+{
+    <div class="panel"><p class="mb-0">You don't hold any funds yet, so there's nothing to stress-test.</p></div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var r in Model)
+        {
+            var pct = r.ValueBefore == 0 ? 0 : r.Impact / r.ValueBefore * 100;
+            <div class="col-md-6">
+                <section class="panel h-100">
+                    <div class="panel-head">
+                        <h2>@r.Description</h2>
+                        <span class="pill @(r.Impact < 0 ? (pct < -15 ? "bad" : "warn") : "good")">@(pct >= 0 ? "+" : "")@pct.ToString("0.0")%</span>
+                    </div>
+                    <div class="d-flex align-items-baseline gap-2 mb-2">
+                        <span class="fs-4 fw-bold num @(r.Impact < 0 ? "loss" : "gain")">@Inr.Compact(r.Impact)</span>
+                        <span class="small text-muted-2">portfolio would be @Inr.Compact(r.ValueAfter)</span>
+                    </div>
+                    @foreach (var l in r.Lines.OrderBy(l => l.Impact))
+                    {
+                        var width = (double)(Math.Abs(l.ShockPercent) / maxShock) * 50;
+                        var left = l.ShockPercent < 0 ? 50 - width : 50;
+                        <div class="shock">
+                            <span><i class="swatch" style="background:@Ui.AssetColor(l.AssetClass)"></i>@l.AssetClass</span>
+                            <span class="track" aria-hidden="true">
+                                <span class="axis0"></span>
+                                <span style="left:@left.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%;width:@width.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%;background:@(l.ShockPercent < 0 ? "var(--bad)" : "var(--good)")"></span>
+                            </span>
+                            <span class="num text-end">@(l.ShockPercent > 0 ? "+" : "")@l.ShockPercent.ToString("0.#")% · @Inr.Compact(l.Impact)</span>
+                        </div>
+                    }
+                </section>
+            </div>
+        }
+    </div>
+    <p class="small text-muted-2 mt-3">Scenarios are simplified, instant shocks for learning. Real crises unfold over months and hit individual funds differently.</p>
+}

@@ -1,0 +1,75 @@
+@model GoalPlanViewModel
+@{
+    ViewData["Title"] = Model.Goal.Name;
+    var (tone, label) = Ui.ProbabilityBand(Model.Projection.Probability);
+    var p = Model.Projection;
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+        <p class="eyebrow mb-1"><a asp-action="Goals">Goal planner</a> · 2,000 simulated paths</p>
+        <h1 class="h3 mb-0">@Model.Goal.Name</h1>
+    </div>
+    <span class="pill @tone">@label</span>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="panel">
+            <partial name="_FanChart" model="Model" />
+        </div>
+
+        <form method="get" asp-action="Planner" class="panel">
+            <input type="hidden" name="id" value="@Model.Goal.GoalId" />
+            <div class="panel-head"><h2>What if…</h2><span class="sub">Changes here aren't saved to the goal.</span></div>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="extraSip">Extra monthly SIP (₹)</label>
+                    <input class="form-control num" id="extraSip" name="extraSip" type="number" min="0" step="1000" value="@Model.WhatIf.ExtraMonthlySip.ToString("0")" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="haircut">Lower returns by (% a year)</label>
+                    <select class="form-select" id="haircut" name="haircut">
+                        @foreach (var h in new[] { 0.0, 0.5, 1, 1.5, 2, 3, 4 })
+                        {
+                            <option value="@h.ToString(System.Globalization.CultureInfo.InvariantCulture)" selected="@(Math.Abs(h - Model.WhatIf.ReturnHaircutPercent) < 0.01)">@(h == 0 ? "No change" : $"−{h:0.#}%")</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="model" name="model" value="true" checked="@Model.UsesModelAllocation" />
+                        <label class="form-check-label" for="model">Use the @(Model.RiskProfile ?? "Conservative") model mix</label>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary" type="submit">Run simulation</button>
+                <a class="btn btn-outline-secondary" asp-action="Planner" asp-route-id="@Model.Goal.GoalId">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="panel">
+            <div class="eyebrow">Chance of reaching the goal</div>
+            <div class="big-prob mt-1">@((p.Probability * 100).ToString("0"))%</div>
+            <div class="stat-list mt-3">
+                <div><div class="eyebrow">Needed in @Model.Goal.TargetYear</div><div class="v">@Inr.Compact(p.TargetInflated)</div><div class="small text-muted-2">@Inr.Compact(Model.Goal.TargetAmountToday) today at @Model.Goal.InflationPercent.ToString("0.#")% inflation</div></div>
+                <div><div class="eyebrow">Median outcome</div><div class="v">@Inr.Compact(p.P50)</div></div>
+                <div><div class="eyebrow">Weak markets (10th percentile)</div><div class="v">@Inr.Compact(p.P10)</div></div>
+                <div>
+                    <div class="eyebrow">SIP for an 80% chance</div>
+                    <div class="v">@(Model.RequiredMonthlySip switch { null => "Out of reach", 0 => "Current corpus is enough", var s => Inr.Format(s.Value) + " a month" })</div>
+                    <div class="small text-muted-2">You invest @Inr.Format(Model.Goal.MonthlySip + Model.WhatIf.ExtraMonthlySip) a month, rising @Model.Goal.StepUpPercent.ToString("0.#")% a year</div>
+                </div>
+                <div><div class="eyebrow">You'll put in</div><div class="v">@Inr.Compact(p.TotalContributed + Model.CorpusToday)</div><div class="small text-muted-2">@Inr.Compact(Model.CorpusToday) set aside today plus SIPs</div></div>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2>Assumptions</h2></div>
+            <p class="small mb-2">Expected return <strong class="num">@Model.Assumptions.ExpectedReturnPercent.ToString("0.0")%</strong>@if (Model.WhatIf.ReturnHaircutPercent > 0) { <text> less @Model.WhatIf.ReturnHaircutPercent.ToString("0.#")%</text> }, volatility <strong class="num">@Model.Assumptions.VolatilityPercent.ToString("0.0")%</strong>, from @(Model.UsesModelAllocation ? "the model mix" : "your current holdings"):</p>
+            <partial name="_AllocationBar" model="Model.AllocationUsed" />
+            <p class="small text-muted-2 mt-2 mb-0">Illustrative long-run assumptions. See <a asp-controller="Home" asp-action="Privacy">how the simulator works</a>.</p>
+        </div>
+    </div>
+</div>

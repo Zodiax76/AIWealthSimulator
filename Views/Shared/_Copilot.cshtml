@@ -1,0 +1,41 @@
+@model PortfolioViewModel
+@{
+    var live = ViewBag.AiConfigured == true;
+    var firstGoal = Model.Goals.FirstOrDefault();
+}
+<section class="copilot" id="copilot" aria-labelledby="copilotTitle"
+         data-insights-url="@Url.Action("Insights", "AI")" data-ask-url="@Url.Action("Ask", "AI")">
+    @Html.AntiForgeryToken()
+    <div class="copilot-head">
+        <h2 id="copilotTitle">AI co-pilot</h2>
+        <span class="pill @(live ? "good" : "muted")" title="@(live ? "AIWealth Advisor is running on this PC" : "Answers come from the built-in rules engine")">@(live ? "Local AI" : "Rules mode")</span>
+        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-copilot-insights>Review my portfolio</button>
+    </div>
+    <div class="copilot-log" id="copilotLog" aria-live="polite">
+        <div class="msg ai">
+            <span class="who">Co-pilot</span>
+            <div class="body">
+                <p>Ask about your goals, risk or what-if plans. I run the simulator's own goal projection and stress tests, and each calculation shows up here so you can check it.</p>
+                @if (!live)
+                {
+                    <p class="text-muted-2 small">AIWealth Advisor isn't running, so answers come from the built-in rules engine. Start it with <code>LocalAI\start-ai.ps1</code>.</p>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="copilot-foot">
+        <div class="suggestions">
+            @if (firstGoal is not null)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>Am I on track for @firstGoal.Name?</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>What SIP gets @firstGoal.Name to 80%?</button>
+            }
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>How would a 2008-style crash hit me?</button>
+        </div>
+        <form class="d-flex gap-2" data-copilot-form>
+            <label class="visually-hidden" for="copilotInput">Message the co-pilot</label>
+            <textarea class="form-control form-control-sm" id="copilotInput" rows="2" maxlength="1000" placeholder="Ask about your portfolio…"></textarea>
+            <button class="btn btn-primary btn-sm px-3" type="submit">Send</button>
+        </form>
+    </div>
+</section>

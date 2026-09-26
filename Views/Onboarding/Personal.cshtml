@@ -1,0 +1,62 @@
+@model OnboardingStepPage<PersonalDetailsInput>
+@{
+    ViewData["Title"] = "Personal details";
+}
+<partial name="_Steps" model="Model.Context" />
+<form asp-action="Personal" method="post" class="panel p-4" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="Input.FirstName" class="form-label"></label>
+            <input asp-for="Input.FirstName" class="form-control" autocomplete="given-name" />
+            <span asp-validation-for="Input.FirstName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.LastName" class="form-label"></label>
+            <input asp-for="Input.LastName" class="form-control" autocomplete="family-name" />
+            <span asp-validation-for="Input.LastName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.DateOfBirth" class="form-label"></label>
+            <input asp-for="Input.DateOfBirth" class="form-control" type="date" autocomplete="bday" />
+            <span asp-validation-for="Input.DateOfBirth" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.Gender" class="form-label"></label>
+            <select asp-for="Input.Gender" class="form-select" asp-items="@(new SelectList(OnboardingViewModel.Genders))"><option value="">Choose…</option></select>
+            <span asp-validation-for="Input.Gender" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.Occupation" class="form-label"></label>
+            <select asp-for="Input.Occupation" class="form-select" asp-items="@(new SelectList(OnboardingViewModel.Occupations))"><option value="">Choose…</option></select>
+            <span asp-validation-for="Input.Occupation" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Input.AddressLine" class="form-label"></label>
+            <input asp-for="Input.AddressLine" class="form-control" autocomplete="street-address" />
+            <span asp-validation-for="Input.AddressLine" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.City" class="form-label"></label>
+            <input asp-for="Input.City" class="form-control" autocomplete="address-level2" />
+            <span asp-validation-for="Input.City" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.State" class="form-label"></label>
+            <input asp-for="Input.State" class="form-control" autocomplete="address-level1" />
+            <span asp-validation-for="Input.State" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.Pincode" class="form-label"></label>
+            <input asp-for="Input.Pincode" class="form-control" inputmode="numeric" autocomplete="postal-code" />
+            <span asp-validation-for="Input.Pincode" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.AnnualIncomeBand" class="form-label"></label>
+            <select asp-for="Input.AnnualIncomeBand" class="form-select" asp-items="@(new SelectList(OnboardingViewModel.IncomeBands))"><option value="">Choose…</option></select>
+            <span asp-validation-for="Input.AnnualIncomeBand" class="text-danger small"></span>
+        </div>
+    </div>
+    <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary" type="submit">Save and continue</button></div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

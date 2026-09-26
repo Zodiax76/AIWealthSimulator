@@ -1,0 +1,69 @@
+@model AdminClientDetailViewModel
+@{
+    var o = Model.Onboarding;
+    ViewData["Title"] = o.FullName;
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+        <p class="eyebrow mb-1"><a asp-action="Index">Clients</a> · @o.ClientCode</p>
+        <h1 class="h3 mb-0">@o.FullName</h1>
+        <div class="small text-muted-2">@o.Email · @o.Mobile</div>
+    </div>
+    <div class="d-flex gap-2">
+        <span class="pill @Ui.StatusTone(o.Onboarding.Status)">@Ui.StatusLabel(o.Onboarding.Status)</span>
+        @if (o.Kyc is { } k) { <span class="pill @Ui.StatusTone(k.KycStatus)">KYC @k.KycStatus.ToLowerInvariant()</span> }
+    </div>
+</div>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="panel">
+            <div class="panel-head"><h2>Application</h2><span class="sub">Readiness @o.Readiness.Score%</span></div>
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Name and DOB</dt><dd class="col-sm-8">@(o.Personal is { } p ? $"{p.FirstName} {p.LastName}, born {p.DateOfBirth:d MMM yyyy}" : "Not provided")</dd>
+                <dt class="col-sm-4">Address</dt><dd class="col-sm-8">@(o.Personal is { } a ? $"{a.AddressLine}, {a.City}, {a.State} {a.Pincode}" : "Not provided")</dd>
+                <dt class="col-sm-4">Occupation, income</dt><dd class="col-sm-8">@(o.Personal is { } w ? $"{w.Occupation}, {w.AnnualIncomeBand}" : "Not provided")</dd>
+                <dt class="col-sm-4">PAN, Aadhaar</dt><dd class="col-sm-8">@(o.Kyc is { } kk ? $"{kk.PAN}, XXXX XXXX {kk.AadhaarLast4}" : "Not provided")</dd>
+                <dt class="col-sm-4">Bank</dt><dd class="col-sm-8">@(o.Bank is { } b ? $"{b.AccountHolderName}, {b.BankName} ····{b.AccountNumberLast4}, {b.IFSC} ({b.AccountType})" : "Not provided")</dd>
+                <dt class="col-sm-4">Nominee</dt><dd class="col-sm-8">@(o.Nominees.FirstOrDefault() is { } n ? $"{n.FullName} ({n.Relationship}), {n.SharePercent:0}%" : "Not provided")</dd>
+                <dt class="col-sm-4">Risk profile</dt><dd class="col-sm-8">@(o.RiskProfile is null ? "Not assessed" : $"{o.RiskProfile}, score {o.RiskScore} of 20")</dd>
+                @if (!string.IsNullOrEmpty(o.Onboarding.ReviewRemarks)) { <dt class="col-sm-4">Review remarks</dt><dd class="col-sm-8">@o.Onboarding.ReviewRemarks</dd> }
+            </dl>
+        </section>
+        @if (Model.Portfolio is { Holdings.Count: > 0 } portfolio)
+        {
+            <section class="panel">
+                <div class="panel-head"><h2>Portfolio</h2><span class="sub">@Inr.Compact(portfolio.CurrentValue) · @portfolio.GainPercent.ToString("0.0")% on cost</span></div>
+                <partial name="_AllocationBar" model="(IReadOnlyList<AllocationSlice>)portfolio.Allocation" />
+            </section>
+        }
+    </div>
+    <div class="col-lg-5">
+        <section class="panel">
+            <div class="panel-head"><h2>Review</h2></div>
+            <ul class="readiness list-unstyled">
+                @foreach (var item in o.Readiness.Items)
+                {
+                    <li><span class="check @(item.Done ? "done" : "")" aria-hidden="true">@(item.Done ? "✓" : "")</span>@item.Name<span class="visually-hidden">@(item.Done ? " (done)" : " (to do)")</span></li>
+                }
+            </ul>
+            @if (o.Onboarding.Status == OnboardingStatuses.Submitted)
+            {
+                <form asp-action="Review" method="post" class="mt-3">
+                    <input type="hidden" name="Review.ClientId" value="@o.ClientId" />
+                    <div class="mb-2">
+                        <label class="form-label" for="Review_Remarks">Remarks for the client</label>
+                        <textarea class="form-control" id="Review_Remarks" name="Review.Remarks" rows="3" maxlength="500" placeholder="Required when rejecting"></textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" type="submit" name="Review.Decision" value="approve">Approve and verify KYC</button>
+                        <button class="btn btn-outline-danger" type="submit" name="Review.Decision" value="reject">Reject</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <p class="small text-muted-2 mb-0 mt-3">Review opens once the client submits their application.</p>
+            }
+        </section>
+    </div>
+</div>

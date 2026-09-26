@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Launcher/">
+    <Project Path="Launcher/AIWealthSimulator.Launcher.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/AIWealthSimulator.Eval/AIWealthSimulator.Eval.csproj" />
+    <Project Path="Tests/AIWealthSimulator.Tests/AIWealthSimulator.Tests.csproj" />
+  </Folder>
+  <Project Path="AIWealthSimulator.csproj" />
+</Solution>

@@ -1,0 +1,20 @@
+@model IReadOnlyList<AllocationSlice>
+@if (Model.Count == 0)
+{
+    <p class="text-muted-2 mb-0">No holdings yet.</p>
+}
+else
+{
+    <div class="alloc-bar" role="img" aria-label="@string.Join(", ", Model.Select(s => $"{s.AssetClass} {s.Percent:0.#}%"))">
+        @foreach (var s in Model)
+        {
+            <span style="flex:@s.Percent.ToString(System.Globalization.CultureInfo.InvariantCulture);background:@Ui.AssetColor(s.AssetClass)" title="@s.AssetClass @s.Percent.ToString("0.#")%"></span>
+        }
+    </div>
+    <div class="alloc-legend">
+        @foreach (var s in Model)
+        {
+            <span><i class="swatch" style="background:@Ui.AssetColor(s.AssetClass)"></i>@s.AssetClass <strong class="num">@s.Percent.ToString("0.#")%</strong></span>
+        }
+    </div>
+}

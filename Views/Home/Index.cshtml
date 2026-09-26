@@ -1,0 +1,37 @@
+@{
+    ViewData["Title"] = "Plan, simulate and invest";
+}
+<section class="hero">
+    <p class="eyebrow">Mutual-fund simulator for Indian investors</p>
+    <h1>See whether your goals will make it, before you invest a rupee.</h1>
+    <p class="lead mt-3">Open a simulated account with full KYC onboarding, build a portfolio from a realistic fund catalogue,
+        and run 2,000 market scenarios against each goal. An AI co-pilot explains the results using the simulator's own numbers.</p>
+    <div class="d-flex gap-2 mt-4 flex-wrap">
+        <a class="btn btn-primary btn-lg" asp-controller="Account" asp-action="Register">Open a simulated account</a>
+        <a class="btn btn-outline-primary btn-lg" asp-controller="Account" asp-action="Login">Sign in to the demo</a>
+    </div>
+    <p class="small text-muted-2 mt-3 mb-0">Demo logins: <code>demo@aiwealth.local</code> / <code>Demo@1234</code> (client) and <code>admin@aiwealth.local</code> / <code>Admin@123</code> (operations).</p>
+</section>
+
+<section class="row g-4 mt-2">
+    <div class="col-md-6 col-lg-3 feature">
+        <span class="n">GOAL MONTE CARLO</span>
+        <strong>2,000 futures per goal</strong>
+        <span class="text-muted-2">Your mix of equity, debt, gold and more sets the expected return and risk. You get a probability, a range and the SIP you need for 80% confidence.</span>
+    </div>
+    <div class="col-md-6 col-lg-3 feature">
+        <span class="n">WHAT-IF LAB</span>
+        <strong>Change one thing, see the effect</strong>
+        <span class="text-muted-2">Add to your SIP, assume weaker markets or switch to the model mix for your risk profile.</span>
+    </div>
+    <div class="col-md-6 col-lg-3 feature">
+        <span class="n">STRESS TESTS</span>
+        <strong>2008 crash, rate shock, rupee fall</strong>
+        <span class="text-muted-2">Apply historical-style shocks to your holdings and see the rupee impact by asset class.</span>
+    </div>
+    <div class="col-md-6 col-lg-3 feature">
+        <span class="n">AI CO-PILOT</span>
+        <strong>Answers you can check</strong>
+        <span class="text-muted-2">A private AI running on this PC calls the simulator as tools, and every calculation it relies on is shown next to the answer.</span>
+    </div>
+</section>

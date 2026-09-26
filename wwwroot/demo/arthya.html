@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arthya Advisor Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#f1f4f1; --surface:#fcfdfb; --surface-2:#e8eee9; --ink:#15201d; --ink-2:#4a5752; --muted:#6f7c77;
+  --line:#d8dfda; --line-2:#c2ccc6; --accent:#0b6e69; --accent-ink:#ffffff; --accent-soft:#d6ece8;
+  --good:#1b6f1b; --good-bg:#dff1dc; --warn:#855a00; --warn-bg:#fbefcf; --serious:#a4431c; --serious-bg:#f9e3d8; --critical:#ab2626; --critical-bg:#f7dcdc;
+  --s-good:#0ca30c; --s-warn:#fab219; --s-serious:#ec835a; --s-critical:#d03b3b;
+  --c1:#2a78d6; --c2:#eb6834; --c3:#1baf7a; --c4:#eda100; --c5:#e87ba4; --c6:#008300;
+  --shadow:0 1px 2px rgba(21,32,29,.06),0 4px 14px rgba(21,32,29,.05);
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0d1211; --surface:#141b1a; --surface-2:#1a2422; --ink:#e5edea; --ink-2:#afbcb7; --muted:#83908b;
+    --line:#26312f; --line-2:#35423f; --accent:#3fb5aa; --accent-ink:#03201d; --accent-soft:#123330;
+    --good:#5ccb5c; --good-bg:#132d19; --warn:#e8b23d; --warn-bg:#33290d; --serious:#f29a76; --serious-bg:#3a2116; --critical:#f27b7b; --critical-bg:#3b1717;
+    --c1:#3987e5; --c2:#d95926; --c3:#199e70; --c4:#c98500; --c5:#d55181; --c6:#008300;
+    --shadow:0 1px 2px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0d1211; --surface:#141b1a; --surface-2:#1a2422; --ink:#e5edea; --ink-2:#afbcb7; --muted:#83908b;
+  --line:#26312f; --line-2:#35423f; --accent:#3fb5aa; --accent-ink:#03201d; --accent-soft:#123330;
+  --good:#5ccb5c; --good-bg:#132d19; --warn:#e8b23d; --warn-bg:#33290d; --serious:#f29a76; --serious-bg:#3a2116; --critical:#f27b7b; --critical-bg:#3b1717;
+  --c1:#3987e5; --c2:#d95926; --c3:#199e70; --c4:#c98500; --c5:#d55181; --c6:#008300;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{background:var(--ground)}
+body{font-family:var(--f-body);color:var(--ink);font-size:14px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+.num,.tnum{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+
+/* top bar */
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--ground) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1440px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--f-display);font-weight:700;font-size:20px}
+.brand small{font-family:var(--f-body);font-weight:500;font-size:12.5px;color:var(--muted);letter-spacing:0}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:6px;font-weight:500;font-size:13px;color:var(--ink-2);cursor:pointer}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.asof{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.tag{font-family:var(--f-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;padding:2px 7px;border:1px dashed var(--line-2);border-radius:4px;color:var(--ink-2)}
+
+/* layout */
+.layout{max-width:1440px;margin:0 auto;padding-inline:20px;padding-block:18px 32px;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;align-items:start}
+.work{display:grid;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;min-width:0}
+.panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:14px}
+.panel-head h2{font-size:17px;font-weight:700}
+.panel-head .sub{color:var(--muted);font-size:12.5px}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}
+
+/* client head */
+.client{display:grid;gap:14px;padding:4px 2px 2px}
+.client-top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 16px}
+.client h1{font-size:30px;font-weight:700;line-height:1.1}
+.client-meta{color:var(--ink-2);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:2px;align-content:start}
+.kpi .v{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.kpi .s{font-size:12px;color:var(--ink-2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:2px 9px 2px 8px;border-radius:999px;background:var(--pb,var(--surface-2));color:var(--pi,var(--ink-2));white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pd,var(--muted))}
+.pill.good{--pb:var(--good-bg);--pi:var(--good);--pd:var(--s-good)}
+.pill.warning{--pb:var(--warn-bg);--pi:var(--warn);--pd:var(--s-warn)}
+.pill.serious{--pb:var(--serious-bg);--pi:var(--serious);--pd:var(--s-serious)}
+.pill.critical{--pb:var(--critical-bg);--pi:var(--critical);--pd:var(--s-critical)}
+.pill.info{--pb:var(--accent-soft);--pi:var(--accent);--pd:var(--accent)}
+
+/* signals */
+.signals{display:grid;gap:8px}
+.sig{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 12px 10px 0;border-radius:8px;background:var(--surface-2)}
+.sig .stripe{align-self:stretch;border-radius:0 3px 3px 0;background:var(--pd)}
+.sig.good{--pd:var(--s-good)}.sig.warning{--pd:var(--s-warn)}.sig.serious{--pd:var(--s-serious)}.sig.critical{--pd:var(--s-critical)}
+.sig b{font-weight:600;display:block}
+.sig span.d{color:var(--ink-2);font-size:12.5px}
+
+/* allocation */
+.stack{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden;margin-bottom:14px}
+.stack div{height:100%}
+.arows{display:grid;gap:4px}
+.arow{display:grid;grid-template-columns:minmax(120px,170px) minmax(80px,1fr) 58px 58px 78px;gap:12px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.arow.hdr{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:1px solid var(--line-2);padding-top:0}
+.arow .nm{display:flex;align-items:center;gap:8px;font-weight:500;min-width:0}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+.track{position:relative;height:8px;background:var(--surface-2);border-radius:4px}
+.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}
+.track .tick{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
+.arow .num{text-align:right}
+.drift{justify-self:end}
+.rebal{margin-top:18px;display:grid;gap:12px}
+.rebal-ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.rebal-ctl label{font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:8px}
+.inp{background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:5px 8px;width:130px}
+.sumrow{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px}
+.sumrow b{font-weight:600}
+.scroll-x{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-weight:500;color:var(--muted);text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--line-2);padding:6px 8px;white-space:nowrap}
+.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl .num{text-align:right;white-space:nowrap}
+.tbl td.fund{min-width:170px}
+.side{font-weight:600;font-size:12px}
+.side.sell{color:var(--serious)}.side.buy{color:var(--good)}
+.pos{color:var(--good)}.neg{color:var(--critical)}
+.note{font-size:12px;color:var(--muted)}
+
+/* goals */
+.goal-grid{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px;align-items:start}
+.chart-wrap{position:relative}
+.chart-wrap svg{display:block;width:100%;height:auto;overflow:visible}
+.ax text{fill:var(--muted);font-size:11px;font-family:var(--f-body);font-variant-numeric:tabular-nums}
+.grid-l{stroke:var(--line);stroke-width:1}
+.base-l{stroke:var(--line-2);stroke-width:1}
+.band-o{fill:var(--accent);opacity:.14}
+.band-i{fill:var(--accent);opacity:.24}
+.med{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tgt-l{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
+.tgt-m{fill:var(--ink);stroke:var(--surface);stroke-width:2}
+.tgt-t{fill:var(--ink);font-size:11.5px;font-weight:600;font-family:var(--f-body)}
+.xh{stroke:var(--ink-2);stroke-width:1}
+.xh-dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.hit{fill:transparent;cursor:crosshair}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line-2);box-shadow:var(--shadow);border-radius:8px;padding:8px 10px;font-size:12px;min-width:150px;transform:translate(-50%,-100%);white-space:nowrap}
+.tip b{display:block;margin-bottom:3px}
+.tip div{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink-2);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.gstats{display:grid;gap:12px}
+.gstat{display:grid;gap:1px}
+.gstat .v{font-size:17px;font-weight:600}
+.gstat .big{font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.05;font-family:var(--f-display)}
+.whatif{margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px;padding-top:14px;border-top:1px solid var(--line)}
+.whatif label{display:grid;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.whatif output{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.whatif input[type=range]{width:100%;accent-color:var(--accent)}
+.whatif .row{display:flex;justify-content:space-between;gap:8px}
+.btn{border:1px solid var(--line-2);background:var(--surface);border-radius:7px;padding:6px 12px;font-weight:500;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--ink-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{padding:3px 9px;font-size:12px}
+
+/* copilot */
+.copilot{position:sticky;top:calc(env(safe-area-inset-top,0px) + 66px);height:calc(100vh - 86px);min-height:520px;display:flex;flex-direction:column;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cp-head{padding:12px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.cp-head h2{font-size:16px;font-weight:700}
+.cp-head .grow{flex:1}
+.cp-head select{background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:3px 6px;font-size:12px}
+.cp-tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--line)}
+.cp-tabs button{border:0;background:transparent;padding:7px 10px;font-size:13px;font-weight:500;color:var(--ink-2);border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
+.cp-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.count{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;text-align:center}
+.cp-body{flex:1;overflow:auto;padding:14px;display:grid;gap:12px;align-content:start}
+.cp-foot{border-top:1px solid var(--line);padding:10px 12px;background:var(--surface);display:grid;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--ink-2);text-align:left}
+.chip:hover{color:var(--ink);border-color:var(--accent)}
+.composer{display:flex;gap:8px;align-items:flex-end}
+.composer textarea{flex:1;resize:none;background:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;min-height:40px;max-height:120px;line-height:1.4}
+.brief{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:10px}
+.brief-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brief h3{font-size:14.5px;font-weight:700}
+.ins{display:grid;gap:3px;padding:9px 0 2px;border-top:1px solid var(--line)}
+.ins-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:600}
+.ins p{margin:0;font-size:12.5px;color:var(--ink-2)}
+.ins .act{color:var(--ink)}
+.ins .act::before{content:"Next step  ";font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--accent);font-weight:600}
+.linkbtn{border:0;background:none;color:var(--accent);padding:0;font-size:12px;font-weight:500;cursor:pointer;justify-self:start}
+.linkbtn:hover{text-decoration:underline}
+.msg{display:grid;gap:6px;max-width:100%}
+.msg .who{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:500}
+.msg.user{justify-items:end}
+.msg.user .body{background:var(--accent-soft);border-radius:10px 10px 2px 10px;padding:8px 11px;max-width:88%}
+.msg.ai .body{background:var(--surface);border:1px solid var(--line);border-radius:2px 10px 10px 10px;padding:9px 12px}
+.msg .body p{margin:0 0 6px}.msg .body p:last-child{margin:0}
+.msg .body ul,.msg .body ol{margin:2px 0 6px;padding-left:18px}
+.msg .body li{margin:2px 0}
+.msg .body code{font-family:var(--f-mono);font-size:12px}
+.thinking{color:var(--muted)}
+.thinking::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (prefers-reduced-motion:reduce){.thinking::after{animation:none;content:"..."}}
+.trace{display:grid;gap:4px}
+.tcall{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;font-size:12px;padding:5px 9px;border-radius:6px;background:var(--surface);border:1px dashed var(--line-2)}
+.tcall .fn{font-family:var(--f-mono);font-weight:500;color:var(--accent)}
+.tcall .args{color:var(--ink-2)}
+.tcall .res{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.tcall.run .res{color:var(--muted);font-weight:400}
+.tcall.err .res{color:var(--critical)}
+.meta{font-size:11px;color:var(--muted)}
+.qitem{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+.qitem h3{font-size:14px;font-weight:700}
+.qitem ul{margin:0;padding-left:18px;font-size:13px}
+.qitem .r{font-size:12.5px;color:var(--ink-2);margin:0}
+.qrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.audit{display:grid;gap:0}
+.aud{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.aud time{font-family:var(--f-mono);color:var(--muted);font-size:11px;padding-top:1px}
+.aud code{font-family:var(--f-mono);font-size:11.5px;color:var(--accent)}
+.empty{color:var(--muted);font-size:13px;padding:6px 2px}
+.off-note{background:var(--surface);border:1px dashed var(--line-2);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--ink-2)}
+
+/* footer */
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.how div{display:grid;gap:4px;align-content:start}
+.how .n{font-family:var(--f-mono);font-size:11px;color:var(--accent);font-weight:500}
+.how b{font-weight:600}
+.how p{margin:0;font-size:12.5px;color:var(--ink-2)}
+details.assume{margin-top:14px;font-size:12.5px}
+details.assume summary{cursor:pointer;color:var(--ink-2);font-weight:500}
+
+@media (max-width:1120px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .copilot{position:static;height:auto;min-height:0;max-height:none}
+  .cp-body{max-height:640px}
+}
+@media (max-width:760px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .goal-grid{grid-template-columns:minmax(0,1fr)}
+  .gstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .whatif{grid-template-columns:minmax(0,1fr)}
+  .how{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arow{grid-template-columns:minmax(96px,1.2fr) minmax(50px,1fr) 46px 46px 64px;gap:8px;font-size:12.5px}
+  .asof{margin-left:0}
+  .layout,.topbar-in{padding-inline:16px}
+  .client h1{font-size:25px}
+}
+@media (max-width:460px){
+  .arow{grid-template-columns:minmax(90px,1fr) 44px 44px 60px}
+  .arow .track,.arow.hdr .trk{display:none}
+  .how{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="12" width="4" height="8" rx="1" fill="var(--accent)" opacity=".45"/><rect x="9" y="7" width="4" height="13" rx="1" fill="var(--accent)" opacity=".7"/><rect x="16" y="2" width="4" height="18" rx="1" fill="var(--accent)"/></svg>
+      Arthya <small>Advisor desk</small>
+    </div>
+    <div class="seg" id="clientSeg" role="group" aria-label="Client household"></div>
+    <div class="asof"><span class="tag">Sample data</span><span>NAVs as of 25 Sep 2026</span></div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="work">
+    <div class="client" id="clientHead"></div>
+
+    <section class="panel" aria-labelledby="sigH">
+      <div class="panel-head"><h2 id="sigH">Signals</h2><span class="sub">Rule checks run by the engine on every valuation</span></div>
+      <div class="signals" id="signals"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="allocH">
+      <div class="panel-head"><h2 id="allocH">Allocation against the model</h2><span class="sub" id="allocSub"></span></div>
+      <div class="stack" id="stack" role="img"></div>
+      <div class="arows" id="arows"></div>
+      <div class="rebal">
+        <div class="rebal-ctl">
+          <div class="seg" id="rebalSeg" role="group" aria-label="Rebalance method">
+            <button data-mode="tax_aware">Tax-aware</button><button data-mode="full">Exact to target</button><button data-mode="no_sell">New money only</button>
+          </div>
+          <label for="newCash">New money (₹) <input class="inp tnum" id="newCash" type="number" min="0" step="50000" value="0"></label>
+        </div>
+        <div class="sumrow" id="rebalSum"></div>
+        <div class="scroll-x"><table class="tbl" id="trades"></table></div>
+        <div class="note">Tax is indicative, modelled on FY 2026-27 rules: equity and REIT LTCG 12.5% above the ₹1.25 L Section 112A exemption, equity STCG 20%, debt and short-term FoF gains at the client's slab. Not tax advice.</div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="goalH">
+      <div class="panel-head"><h2 id="goalH">Goals</h2><div class="seg" id="goalSeg" role="group" aria-label="Goal"></div></div>
+      <div class="goal-grid">
+        <div>
+          <div class="chart-wrap" id="fan"></div>
+          <div class="legend"><span><i style="background:var(--accent);opacity:.24"></i>25th to 75th percentile</span><span><i style="background:var(--accent);opacity:.14"></i>10th to 90th</span><span><i style="background:var(--accent);height:2px"></i>Median</span></div>
+        </div>
+        <div class="gstats" id="gstats"></div>
+      </div>
+      <div class="whatif">
+        <label for="wiSip"><span class="row"><span>Extra monthly SIP</span><output id="wiSipO"></output></span><input id="wiSip" type="range" min="0" max="200000" step="5000" value="0"></label>
+        <label for="wiEq"><span class="row"><span>Shift debt into Indian equity</span><output id="wiEqO"></output></span><input id="wiEq" type="range" min="-40" max="30" step="5" value="0"></label>
+        <label for="wiHair"><span class="row"><span>Return haircut (stress)</span><output id="wiHairO"></output></span><input id="wiHair" type="range" min="0" max="4" step="0.5" value="0"></label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="holdH">
+      <div class="panel-head"><h2 id="holdH">Holdings</h2><span class="sub" id="holdSub"></span></div>
+      <div class="scroll-x"><table class="tbl" id="holdings"></table></div>
+    </section>
+
+    <section class="panel" aria-labelledby="howH">
+      <div class="panel-head"><h2 id="howH">How the AI is wired</h2><span class="sub">Proof-of-concept architecture</span></div>
+      <div class="how">
+        <div><span class="n">1 · ENGINE</span><b>Numbers are computed, not generated</b><p>Allocation, tax, Monte Carlo and stress tests run as deterministic code in this page.</p></div>
+        <div><span class="n">2 · REASONING</span><b>The local AI works through tools</b><p>The co-pilot calls the engine's functions and explains the results. Each call shows in the chat.</p></div>
+        <div><span class="n">3 · APPROVAL</span><b>The adviser decides</b><p>Recommendations land in an approval queue. Nothing executes on the AI's say-so.</p></div>
+        <div><span class="n">4 · AUDIT</span><b>Every step is logged</b><p>Tool calls, inputs, results and approvals are time-stamped for compliance review.</p></div>
+      </div>
+      <details class="assume"><summary>Capital-market assumptions (illustrative)</summary><div class="scroll-x"><table class="tbl" id="cma"></table></div></details>
+    </section>
+  </section>
+
+  <aside class="copilot" aria-labelledby="cpH">
+    <div class="cp-head">
+      <h2 id="cpH">Co-pilot</h2>
+      <span class="pill" id="aiStatus">Connecting</span>
+      <span class="grow"></span>
+      <label class="muted" for="tier" style="font-size:12px">Model</label>
+      <select id="tier"><option value="default" selected>Fast · 3B</option><option value="complex">Better · 7B</option></select>
+    </div>
+    <div class="cp-tabs" role="tablist">
+      <button role="tab" id="tabChat" aria-selected="true" data-tab="chat">Chat</button>
+      <button role="tab" id="tabQueue" aria-selected="false" data-tab="queue">Approvals<span class="count" id="qCount" hidden>0</span></button>
+      <button role="tab" id="tabAudit" aria-selected="false" data-tab="audit">Audit trail</button>
+    </div>
+    <div class="cp-body" id="paneChat">
+      <div class="brief" id="brief"></div>
+      <div id="log" style="display:grid;gap:14px"></div>
+    </div>
+    <div class="cp-body" id="paneQueue" hidden></div>
+    <div class="cp-body" id="paneAudit" hidden></div>
+    <div class="cp-foot" id="cpFoot">
+      <div class="chips" id="chips"></div>
+      <form class="composer" id="composer">
+        <textarea id="ask" rows="2" placeholder="Ask about this household…" aria-label="Message the co-pilot"></textarea>
+        <button class="btn primary" id="sendBtn" type="submit">Send</button>
+      </form>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const nf = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+const rs = n => (n < 0 ? "−" : "") + "₹" + nf.format(Math.abs(Math.round(n)));
+function rc(n, signed = false) {
+  const a = Math.abs(n); let s;
+  if (a >= 1e7) s = (a / 1e7).toFixed(2) + " Cr";
+  else if (a >= 1e5) s = (a / 1e5).toFixed(1) + " L";
+  else s = nf.format(Math.round(a));
+  return (n < 0 ? "−" : signed && n > 0 ? "+" : "") + "₹" + s;
+}
+const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+const pp = x => (x > 0.0005 ? "+" : x < -0.0005 ? "−" : "") + Math.abs(x * 100).toFixed(1) + " pp";
+
+/* ---------------- Engine: assumptions ---------------- */
+const AS_OF = { y: 2026, m: 9 }, AS_OF_LABEL = "25 Sep 2026", FY = "FY 2026-27", EXEMPT = 125000;
+const KEYS = ["in_eq", "intl_eq", "debt", "gold", "reit", "cash"];
+const CLS = {
+  in_eq:   { name: "Indian equity",        color: "--c1", mu: .115, vol: .17,  tax: { lt: 12, ltRate: .125, st: .20, s112a: true }, buy: "Nifty 50 Index Fund" },
+  intl_eq: { name: "International equity", color: "--c2", mu: .100, vol: .16,  tax: { lt: 24, ltRate: .125, st: "slab" }, buy: "S&P 500 Index Fund of Fund" },
+  debt:    { name: "Debt",                 color: "--c3", mu: .072, vol: .03,  tax: { lt: Infinity, st: "slab" }, buy: "Corporate Bond Fund" },
+  gold:    { name: "Gold",                 color: "--c4", mu: .080, vol: .14,  tax: { lt: 12, ltRate: .125, st: "slab" }, buy: "Gold ETF" },
+  reit:    { name: "REITs",                color: "--c5", mu: .090, vol: .12,  tax: { lt: 12, ltRate: .125, st: .20, s112a: true }, buy: "Listed Office REIT" },
+  cash:    { name: "Cash and liquid",      color: "--c6", mu: .065, vol: .005, tax: { lt: Infinity, st: "slab" }, buy: "Liquid Fund" },
+};
+const CORR = [
+  [1, .55, .05, -.05, .45, 0],
+  [.55, 1, .05, .10, .35, 0],
+  [.05, .05, 1, .15, .20, .30],
+  [-.05, .10, .15, 1, .05, 0],
+  [.45, .35, .20, .05, 1, 0],
+  [0, 0, .30, 0, 0, 1],
+];
+const TARGETS = {
+  Conservative: { in_eq: .25, intl_eq: .05, debt: .50, gold: .08, reit: .02, cash: .10 },
+  Balanced:     { in_eq: .45, intl_eq: .10, debt: .30, gold: .07, reit: .03, cash: .05 },
+  Growth:       { in_eq: .65, intl_eq: .15, debt: .10, gold: .05, reit: 0,   cash: .05 },
+};
+const VOL_BAND = { Conservative: [0, .07], Balanced: [.07, .115], Growth: [.105, .16] };
+const SCEN = {
+  equity_crash:     { name: "Equity crash, 2008-style", shock: { in_eq: -.38, intl_eq: -.28, debt: .03, gold: .12, reit: -.20, cash: 0 } },
+  rate_shock:       { name: "Rate shock, +200 bp",      shock: { in_eq: -.10, intl_eq: -.08, debt: -.045, gold: -.03, reit: -.12, cash: .005 } },
+  inr_depreciation: { name: "Rupee falls 12%",          shock: { in_eq: -.05, intl_eq: .11, debt: -.01, gold: .10, reit: -.03, cash: 0 } },
+  stagflation:      { name: "Stagflation",              shock: { in_eq: -.22, intl_eq: -.15, debt: -.06, gold: .15, reit: -.15, cash: 0 } },
+};
+
+/* ---------------- Sample households (fictional) ---------------- */
+const CLIENTS = {
+  mehta: {
+    id: "mehta", name: "Mehta household", members: "Rohan (42) and Neha (40)", city: "Mumbai", risk: "Balanced", slab: .312, ltcgBooked: 38000,
+    note: "Salaried plus consulting income. Prefers index funds.",
+    holdings: [
+      { name: "Nifty 50 Index Fund", cls: "in_eq", units: 18500, cost: 142, nav: 268, buy: "2019-08" },
+      { name: "Flexi Cap Fund", cls: "in_eq", units: 52000, cost: 48, nav: 92, buy: "2020-11" },
+      { name: "Midcap 150 Index Fund", cls: "in_eq", units: 96000, cost: 21.5, nav: 27.1, buy: "2023-06" },
+      { name: "Small Cap Fund", cls: "in_eq", units: 6500, cost: 188, nav: 161, buy: "2025-12" },
+      { name: "Nasdaq 100 Fund of Fund", cls: "intl_eq", units: 41000, cost: 38, nav: 33.5, buy: "2025-02" },
+      { name: "S&P 500 Index Fund of Fund", cls: "intl_eq", units: 28000, cost: 14.2, nav: 22.8, buy: "2022-03" },
+      { name: "Corporate Bond Fund", cls: "debt", units: 1120, cost: 2980, nav: 3412, buy: "2023-09" },
+      { name: "Gilt Fund", cls: "debt", units: 14000, cost: 88, nav: 101.4, buy: "2024-05" },
+      { name: "Gold ETF", cls: "gold", units: 12000, cost: 47.9, nav: 124, buy: "2021-11" },
+      { name: "Listed Office REIT", cls: "reit", units: 1900, cost: 318, nav: 402, buy: "2023-02" },
+      { name: "Liquid Fund", cls: "cash", units: 240, cost: 3600, nav: 4020, buy: "2025-10" },
+      { name: "Savings and sweep FD", cls: "cash", units: 1, cost: 600000, nav: 600000, buy: "2026-04" },
+    ],
+    goals: [
+      { id: "education", name: "Anaya's degree abroad", year: 2034, amount: 7500000, infl: .08, earmark: .25, sip: 40000, stepup: .05 },
+      { id: "retirement", name: "Retirement at 58", year: 2042, amount: 60000000, infl: .06, earmark: .75, sip: 110000, stepup: .07 },
+    ],
+  },
+  rao: {
+    id: "rao", name: "Kabir Rao", members: "Kabir (31), single", city: "Bengaluru", risk: "Growth", slab: .312, ltcgBooked: 0,
+    note: "Product manager. Wants to buy a flat in 2029. Picks sector themes himself.",
+    holdings: [
+      { name: "Flexi Cap Fund", cls: "in_eq", units: 9800, cost: 71, nav: 92, buy: "2023-01" },
+      { name: "Small Cap Fund", cls: "in_eq", units: 5200, cost: 172, nav: 161, buy: "2024-09" },
+      { name: "Midcap 150 Index Fund", cls: "in_eq", units: 22000, cost: 19.8, nav: 27.1, buy: "2022-10" },
+      { name: "Defence Sector Fund", cls: "in_eq", units: 48000, cost: 17.9, nav: 14.6, buy: "2025-06" },
+      { name: "Nasdaq 100 Fund of Fund", cls: "intl_eq", units: 18000, cost: 29, nav: 33.5, buy: "2024-01" },
+      { name: "Liquid Fund", cls: "cash", units: 150, cost: 3850, nav: 4020, buy: "2025-04" },
+    ],
+    goals: [
+      { id: "home", name: "Flat down payment", year: 2029, amount: 3500000, infl: .06, earmark: .40, sip: 35000, stepup: 0 },
+      { id: "retirement", name: "Retirement at 55", year: 2050, amount: 40000000, infl: .06, earmark: .60, sip: 60000, stepup: .10 },
+    ],
+  },
+};
+
+/* ---------------- Engine: portfolio analytics ---------------- */
+function holdingInfo(h) {
+  const [y, m] = h.buy.split("-").map(Number);
+  const months = (AS_OF.y - y) * 12 + (AS_OF.m - m);
+  const value = h.units * h.nav, costValue = h.units * h.cost, gain = value - costValue;
+  return { ...h, value, costValue, gain, gainPct: gain / costValue, months, lt: months >= CLS[h.cls].tax.lt };
+}
+function stats(w) {
+  let mu = 0, v = 0;
+  KEYS.forEach((a, i) => { mu += w[a] * CLS[a].mu; KEYS.forEach((b, j) => { v += w[a] * w[b] * CLS[a].vol * CLS[b].vol * CORR[i][j]; }); });
+  return { mu, sigma: Math.sqrt(v) };
+}
+const aCache = {};
+function analyze(c) {
+  if (aCache[c.id]) return aCache[c.id];
+  const hs = c.holdings.map(holdingInfo);
+  const byClass = Object.fromEntries(KEYS.map(k => [k, 0]));
+  let total = 0, cost = 0;
+  hs.forEach(h => { byClass[h.cls] += h.value; total += h.value; cost += h.costValue; });
+  const w = Object.fromEntries(KEYS.map(k => [k, byClass[k] / total]));
+  const t = TARGETS[c.risk], { mu, sigma } = stats(w);
+  return aCache[c.id] = { hs, byClass, total, cost, gain: total - cost, w, t, mu, sigma,
+    var95: Math.max(0, total * (1.645 * sigma - mu)), maxDrift: Math.max(...KEYS.map(k => Math.abs(w[k] - t[k]))) };
+}
+const rateFor = (c, h) => { const r = h.lt ? CLS[h.cls].tax.ltRate : CLS[h.cls].tax.st; return r === "slab" ? c.slab : r; };
+
+function rebalance(c, mode = "tax_aware", newCash = 0) {
+  const a = analyze(c); newCash = Math.max(0, Number(newCash) || 0);
+  const total = a.total + newCash, trades = [], sells = {}, needs = {};
+  let exemptLeft = Math.max(0, EXEMPT - c.ltcgBooked), proceeds = 0, tax = 0, lossBooked = 0, gainBooked = 0, skippedST = 0, exemptUsed = 0;
+  KEYS.forEach(k => {
+    const d = a.t[k] * total - a.byClass[k];
+    if (d < 0 && mode !== "no_sell") { if (mode === "tax_aware" && Math.abs(a.w[k] - a.t[k]) < .02) return; sells[k] = -d; }
+    else if (d > 0) needs[k] = d;
+  });
+  for (const k in sells) {
+    let left = sells[k];
+    const lots = a.hs.filter(h => h.cls === k).sort((x, y) => x.gainPct - y.gainPct);
+    for (const h of lots) {
+      if (left < 1) break;
+      if (mode === "tax_aware" && !h.lt && h.gain > 0) { skippedST += Math.min(left, h.value); continue; }
+      const amt = Math.min(left, h.value), g = h.gain * amt / h.value;
+      let t = 0;
+      if (g > 0) {
+        let taxable = g;
+        if (h.lt && CLS[k].tax.s112a) { const use = Math.min(exemptLeft, g); exemptLeft -= use; exemptUsed += use; taxable -= use; }
+        t = taxable * rateFor(c, h); gainBooked += g;
+      } else lossBooked -= g;
+      tax += t; proceeds += amt; left -= amt;
+      trades.push({ side: "Sell", fund: h.name, cls: k, amount: amt, gain: g, term: h.lt ? "Long-term" : "Short-term", tax: t });
+    }
+  }
+  const avail = proceeds + newCash, need = Object.values(needs).reduce((s, v) => s + v, 0);
+  const scale = need > 0 ? Math.min(1, avail / need) : 0;
+  let bought = 0;
+  for (const k in needs) {
+    const amt = needs[k] * scale;
+    if (amt >= 1) {
+      const existing = a.hs.filter(h => h.cls === k).sort((x, y) => y.value - x.value)[0];
+      trades.push({ side: "Buy", fund: existing ? existing.name : CLS[k].buy, cls: k, amount: amt, gain: 0, tax: 0, term: "" });
+      bought += amt;
+    }
+  }
+  const after = { ...a.byClass };
+  trades.forEach(t => { after[t.cls] += t.side === "Buy" ? t.amount : -t.amount; });
+  after.cash += avail - bought;
+  const tot2 = KEYS.reduce((s, k) => s + after[k], 0);
+  const wAfter = Object.fromEntries(KEYS.map(k => [k, after[k] / tot2]));
+  return { mode, newCash, trades, proceeds, bought, tax, lossBooked, gainBooked, exemptUsed, skippedST, wAfter,
+    maxDriftBefore: a.maxDrift, maxDriftAfter: Math.max(...KEYS.map(k => Math.abs(wAfter[k] - a.t[k]))) };
+}
+
+function taxOpps(c) {
+  const a = analyze(c);
+  const losses = a.hs.filter(h => h.gain < -25000).map(h => ({
+    fund: h.name, asset_class: CLS[h.cls].name, unrealised_loss: rc(h.gain), term: h.lt ? "long-term" : "short-term",
+    est_tax_value: rc(-h.gain * (h.lt ? .125 : (CLS[h.cls].tax.st === "slab" ? c.slab : CLS[h.cls].tax.st))),
+    note: h.lt ? "Long-term loss offsets only long-term gains." : "Short-term loss offsets short- or long-term gains.",
+    _loss: -h.gain,
+  }));
+  const remaining = Math.max(0, EXEMPT - c.ltcgBooked);
+  const eligible = a.hs.filter(h => h.lt && CLS[h.cls].tax.s112a && h.gain > 0).reduce((s, h) => s + h.gain, 0);
+  const harvest = Math.min(remaining, eligible);
+  return {
+    loss_harvest_candidates: losses,
+    section_112a: { financial_year: FY, annual_exemption: rs(EXEMPT), ltcg_booked_so_far: rs(c.ltcgBooked), exemption_remaining: rs(remaining),
+      eligible_unrealised_ltcg: rc(eligible), book_tax_free_now: rs(harvest), tax_saved_by_stepping_up_cost: rs(harvest * .125), _harvest: harvest },
+    reminder: "Losses can be carried forward 8 years if the return is filed on time. India has no wash-sale rule, but switching to a similar fund keeps market exposure.",
+  };
+}
+
+function stressTest(c, key) {
+  const s = SCEN[key]; if (!s) throw new Error("Unknown scenario " + key);
+  const a = analyze(c);
+  const rows = KEYS.filter(k => a.byClass[k] > 0).map(k => ({ asset_class: CLS[k].name, shock: pct(s.shock[k], 1), impact: rc(a.byClass[k] * s.shock[k], true) }));
+  const total = KEYS.reduce((t, k) => t + a.byClass[k] * s.shock[k], 0);
+  return { scenario: s.name, portfolio_before: rc(a.total), impact: rc(total, true), impact_pct: pct(total / a.total), portfolio_after: rc(a.total + total), by_class: rows };
+}
+
+/* ---------------- Engine: Monte Carlo ---------------- */
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const zCache = {};
+function Z(months) {
+  if (zCache[months]) return zCache[months];
+  const n = 2000 * months, r = mulberry32(20260925 + months), out = new Float64Array(n);
+  for (let i = 0; i < n; i += 2) {
+    const u = r() || 1e-12, v = r(), m = Math.sqrt(-2 * Math.log(u));
+    out[i] = m * Math.cos(2 * Math.PI * v); if (i + 1 < n) out[i + 1] = m * Math.sin(2 * Math.PI * v);
+  }
+  return zCache[months] = out;
+}
+const qtl = (s, p) => s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))];
+const pCache = new Map();
+function project(c, g, o = {}) {
+  const key = JSON.stringify([c.id, g.id, o.extraSip || 0, o.equityShift || 0, o.haircut || 0, o.paths || 2000, !!o.record]);
+  if (pCache.has(key)) return pCache.get(key);
+  const a = analyze(c), shift = (o.equityShift || 0) / 100, w = { ...a.w };
+  if (shift > 0) { const m = Math.min(shift, w.debt); w.debt -= m; w.in_eq += m; }
+  else if (shift < 0) { const m = Math.min(-shift, w.in_eq); w.in_eq -= m; w.debt += m; }
+  const st = stats(w), mu = st.mu - (o.haircut || 0) / 100, sigma = st.sigma;
+  const months = Math.max(12, (g.year - AS_OF.y) * 12), paths = o.paths || 2000, z = Z(months);
+  const target = g.amount * Math.pow(1 + g.infl, months / 12), sip0 = g.sip + (o.extraSip || 0);
+  const dm = (mu - sigma * sigma / 2) / 12, sm = sigma / Math.sqrt(12), years = Math.ceil(months / 12);
+  const snaps = o.record ? Array.from({ length: years + 1 }, () => new Float64Array(paths)) : null;
+  let hit = 0;
+  for (let i = 0; i < paths; i++) {
+    let v = a.total * g.earmark, sip = sip0; const off = i * months;
+    if (snaps) snaps[0][i] = v;
+    for (let t = 0; t < months; t++) {
+      if (t > 0 && t % 12 === 0) sip *= 1 + g.stepup;
+      v = v * Math.exp(dm + sm * z[off + t]) + sip;
+      if (snaps && (t + 1) % 12 === 0) snaps[(t + 1) / 12][i] = v;
+    }
+    if (snaps && months % 12) snaps[years][i] = v;
+    if (v >= target) hit++;
+  }
+  const res = { prob: hit / paths, target, months, mu, sigma, w, sip: sip0, eq: w.in_eq + w.intl_eq };
+  if (snaps) {
+    res.series = snaps.map(arr => { const s = arr.slice().sort(); return { p10: qtl(s, .1), p25: qtl(s, .25), p50: qtl(s, .5), p75: qtl(s, .75), p90: qtl(s, .9) }; });
+    const e = res.series[res.series.length - 1]; res.p10 = e.p10; res.p50 = e.p50; res.p90 = e.p90;
+  }
+  pCache.set(key, res);
+  return res;
+}
+function sipFor(c, g, o = {}, conf = .8) {
+  const base = { equityShift: o.equityShift || 0, haircut: o.haircut || 0, paths: 1000 };
+  const pr = x => project(c, g, { ...base, extraSip: x }).prob;
+  if (pr(0) >= conf) return { total: g.sip, extra: 0, onTrack: true };
+  let lo = 0, hi = Math.max(25000, g.sip), guard = 0;
+  while (pr(hi) < conf && guard++ < 8) { lo = hi; hi *= 2; }
+  if (pr(hi) < conf) return { total: null, extra: null, unreachable: true };
+  for (let i = 0; i < 12; i++) { const m = Math.round((lo + hi) / 2); if (pr(m) >= conf) hi = m; else lo = m; }
+  const extra = Math.ceil(hi / 500) * 500;
+  return { total: g.sip + extra, extra, onTrack: false };
+}
+const probTone = p => p >= .8 ? ["good", "On track"] : p >= .6 ? ["warning", "Watch"] : ["critical", "At risk"];
+
+/* ---------------- Engine: signals ---------------- */
+const SEV = { critical: 0, serious: 1, warning: 2, good: 3 };
+const SEV_LABEL = { critical: "Act now", serious: "High", warning: "Review", good: "OK" };
+function signals(c) {
+  const a = analyze(c), out = [];
+  c.goals.forEach(g => {
+    const r = project(c, g, { record: true }), yrs = g.year - AS_OF.y;
+    if (r.prob < .7) {
+      const need = sipFor(c, g);
+      out.push({ sev: r.prob < .5 ? "critical" : "serious", title: `${g.name}: ${pct(r.prob, 0)} chance of being funded`,
+        detail: `Median outcome ${rc(r.p50)} against ${rc(r.target)} needed in ${g.year}. ${need.unreachable ? "SIP alone cannot reach 80% confidence." : `A SIP of ${rs(need.total)} a month gets to 80% (now ${rs(g.sip)}).`}` });
+    }
+    if (yrs <= 5 && r.eq > .4) out.push({ sev: "serious", title: `${g.name} is ${yrs} years away with ${pct(r.eq, 0)} in equity`,
+      detail: "Near-term goal money usually moves to debt on a glide path so a market fall cannot derail it." });
+  });
+  KEYS.forEach(k => {
+    const d = a.w[k] - a.t[k];
+    if (Math.abs(d) >= .05) out.push({ sev: Math.abs(d) >= .08 ? "serious" : "warning", title: `${CLS[k].name} ${d > 0 ? "overweight" : "underweight"} by ${pp(d).replace("+", "").replace("−", "")}`,
+      detail: `${pct(a.w[k])} held against a ${pct(a.t[k], 0)} ${c.risk} model. Tolerance band is ±5 pp.` });
+  });
+  const [lo, hi] = VOL_BAND[c.risk];
+  if (a.sigma > hi) out.push({ sev: "serious", title: `Volatility ${pct(a.sigma)} is above the ${c.risk} band`, detail: `The profile allows ${pct(lo, 0)} to ${pct(hi, 1)}. Suitability needs review.` });
+  const big = a.hs.filter(h => h.value / a.total > .2);
+  big.forEach(h => out.push({ sev: "warning", title: `${h.name} is ${pct(h.value / a.total, 0)} of the portfolio`, detail: "Single-fund concentration above 20%. Acceptable for a broad index fund; review for active or sector funds." }));
+  a.hs.filter(h => h.cls === "in_eq" && /Sector/i.test(h.name)).forEach(h => out.push({ sev: "warning", title: `Thematic bet: ${h.name}`, detail: `${rc(h.value)} in one sector, currently ${pct(h.gainPct, 0)} on cost. Sector funds sit outside the model portfolio.` }));
+  const tx = taxOpps(c);
+  const lossTotal = tx.loss_harvest_candidates.reduce((s, l) => s + l._loss, 0);
+  if (lossTotal > 0) out.push({ sev: "warning", title: `${rc(lossTotal)} of losses available to harvest`, detail: `${tx.loss_harvest_candidates.map(l => l.fund).join(" and ")}. Booking them offsets gains from rebalancing.` });
+  if (tx.section_112a._harvest > 10000) out.push({ sev: "good", title: `${rs(tx.section_112a._harvest)} of long-term gains can be booked tax-free`, detail: `Section 112A headroom left for ${FY}. Sell and rebuy to step up the cost base before 31 March.` });
+  if (a.w.cash > a.t.cash * 2 && a.w.cash > .06) out.push({ sev: "warning", title: `Cash is ${pct(a.w.cash, 0)} of the portfolio`, detail: `Model holds ${pct(a.t.cash, 0)}. Idle cash drags long-run returns unless it is earmarked.` });
+  return out.sort((x, y) => SEV[x.sev] - SEV[y.sev]);
+}
+
+/* ---------------- View state ---------------- */
+const S = { clientId: "mehta", mode: "tax_aware", newCash: 0, goalIdx: 0, wi: { extraSip: 0, equityShift: 0, haircut: 0 } };
+const client = () => CLIENTS[S.clientId];
+const swatch = k => `<span class="sw" style="background:var(${CLS[k].color})"></span>`;
+
+function renderClientSeg() {
+  $("#clientSeg").innerHTML = Object.values(CLIENTS).map(c => `<button data-id="${c.id}" aria-pressed="${c.id === S.clientId}">${esc(c.name)}</button>`).join("");
+}
+function renderHead() {
+  const c = client(), a = analyze(c), [lo, hi] = VOL_BAND[c.risk];
+  const band = a.sigma > hi ? ["serious", "Above band"] : a.sigma < lo ? ["warning", "Below band"] : ["good", "Within band"];
+  $("#clientHead").innerHTML = `
+    <div class="client-top"><h1>${esc(c.name)}</h1><span class="pill info">${esc(c.risk)} profile</span></div>
+    <div class="client-meta"><span>${esc(c.members)}</span><span>${esc(c.city)}</span><span>Tax slab ${pct(c.slab)} incl. cess</span><span>LTCG booked ${FY}: ${rs(c.ltcgBooked)}</span><span class="muted">${esc(c.note)}</span></div>
+    <div class="kpis">
+      <div class="kpi"><span class="eyebrow">Portfolio value</span><span class="v tnum">${rc(a.total)}</span><span class="s">${a.hs.length} holdings</span></div>
+      <div class="kpi"><span class="eyebrow">Unrealised gain</span><span class="v tnum">${rc(a.gain, true)}</span><span class="s">${pct(a.gain / a.cost)} on cost of ${rc(a.cost)}</span></div>
+      <div class="kpi"><span class="eyebrow">Expected return · risk</span><span class="v tnum">${pct(a.mu)} · ${pct(a.sigma)}</span><span class="s"><span class="pill ${band[0]}">${band[1]}</span> ${c.risk} ${pct(lo, 0)}–${pct(hi, 1)}</span></div>
+      <div class="kpi"><span class="eyebrow">1-year loss, 95% VaR</span><span class="v tnum">${rc(-a.var95)}</span><span class="s">1 year in 20 could be worse</span></div>
+    </div>`;
+}
+function renderSignals() {
+  const sigs = signals(client());
+  $("#signals").innerHTML = sigs.map(s => `<div class="sig ${s.sev}"><span class="stripe"></span><div><b>${esc(s.title)}</b><span class="d">${esc(s.detail)}</span></div><span class="pill ${s.sev}">${SEV_LABEL[s.sev]}</span></div>`).join("");
+}
+function renderAlloc() {
+  const c = client(), a = analyze(c);
+  $("#allocSub").textContent = `${c.risk} model · largest drift ${pct(a.maxDrift)}`;
+  $("#stack").setAttribute("aria-label", "Current allocation: " + KEYS.filter(k => a.w[k] > 0).map(k => `${CLS[k].name} ${pct(a.w[k])}`).join(", "));
+  $("#stack").innerHTML = KEYS.filter(k => a.w[k] > 0).map(k => `<div title="${CLS[k].name} ${pct(a.w[k])}" style="flex:${a.w[k]};background:var(${CLS[k].color})"></div>`).join("");
+  const max = Math.max(...KEYS.map(k => Math.max(a.w[k], a.t[k]))) * 1.08;
+  $("#arows").innerHTML = `<div class="arow hdr"><span>Asset class</span><span class="trk">Held · target tick</span><span class="num">Held</span><span class="num">Target</span><span class="num">Drift</span></div>` +
+    KEYS.map(k => {
+      const d = a.w[k] - a.t[k], tone = Math.abs(d) >= .08 ? "serious" : Math.abs(d) >= .05 ? "warning" : "good";
+      return `<div class="arow"><span class="nm">${swatch(k)}<span>${CLS[k].name}</span></span>
+        <span class="track"><span class="fill" style="width:${a.w[k] / max * 100}%;background:var(${CLS[k].color})"></span><span class="tick" style="left:calc(${a.t[k] / max * 100}% - 1px)"></span></span>
+        <span class="num">${pct(a.w[k])}</span><span class="num muted">${pct(a.t[k], 0)}</span><span class="drift"><span class="pill ${tone}">${pp(d)}</span></span></div>`;
+    }).join("");
+  renderRebal();
+}
+function renderRebal() {
+  const c = client(), r = rebalance(c, S.mode, S.newCash);
+  document.querySelectorAll("#rebalSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
+  $("#newCash").value = S.newCash;
+  const turnover = r.proceeds + r.bought;
+  $("#rebalSum").innerHTML = r.trades.length ? `
+    <span>Sell <b class="tnum">${rc(r.proceeds)}</b></span><span>Buy <b class="tnum">${rc(r.bought)}</b></span>
+    <span>Est. tax <b class="tnum">${rs(r.tax)}</b></span>${r.exemptUsed ? `<span>112A exemption used <b class="tnum">${rs(r.exemptUsed)}</b></span>` : ""}
+    ${r.lossBooked ? `<span>Losses booked <b class="tnum">${rc(r.lossBooked)}</b></span>` : ""}
+    <span>Largest drift <b class="tnum">${pct(r.maxDriftBefore)} → ${pct(r.maxDriftAfter)}</b></span>
+    ${r.skippedST ? `<span class="muted">Held back ${rc(r.skippedST)} of short-term gains</span>` : ""}`
+    : `<span class="muted">${S.mode === "no_sell" ? "Enter new money to see how it would be deployed." : "No trades needed. Every class is inside its band."}</span>`;
+  $("#trades").innerHTML = r.trades.length ? `<thead><tr><th>Trade</th><th>Fund</th><th>Class</th><th class="num">Amount</th><th class="num">Gain booked</th><th>Term</th><th class="num">Est. tax</th></tr></thead><tbody>` +
+    r.trades.map(t => `<tr><td><span class="side ${t.side.toLowerCase()}">${t.side}</span></td><td class="fund">${esc(t.fund)}</td><td><span class="nm" style="display:flex;gap:6px;align-items:center">${swatch(t.cls)}${CLS[t.cls].name}</span></td>
+      <td class="num">${rs(t.amount)}</td><td class="num ${t.gain < 0 ? "neg" : ""}">${t.side === "Sell" ? rs(t.gain) : ""}</td><td>${t.term}</td><td class="num">${t.side === "Sell" ? rs(t.tax) : ""}</td></tr>`).join("") + `</tbody>` : "";
+  return { r, turnover };
+}
+function renderGoals() {
+  const c = client(), g = c.goals[S.goalIdx];
+  $("#goalSeg").innerHTML = c.goals.map((x, i) => `<button data-i="${i}" aria-pressed="${i === S.goalIdx}">${esc(x.name)}</button>`).join("");
+  $("#wiSip").value = S.wi.extraSip; $("#wiEq").value = S.wi.equityShift; $("#wiHair").value = S.wi.haircut;
+  $("#wiSipO").textContent = S.wi.extraSip ? "+" + rs(S.wi.extraSip) : "None";
+  $("#wiEqO").textContent = S.wi.equityShift ? (S.wi.equityShift > 0 ? "+" : "−") + Math.abs(S.wi.equityShift) + " pp" : "None";
+  $("#wiHairO").textContent = S.wi.haircut ? "−" + S.wi.haircut.toFixed(1) + "% a year" : "None";
+  const r = project(c, g, { ...S.wi, record: true }), need = sipFor(c, g, S.wi), [tone, lab] = probTone(r.prob);
+  $("#gstats").innerHTML = `
+    <div class="gstat"><span class="eyebrow">Chance of funding</span><span class="big tnum">${pct(r.prob, 0)}</span><span><span class="pill ${tone}">${lab}</span></span></div>
+    <div class="gstat"><span class="eyebrow">Needed in ${g.year}</span><span class="v tnum">${rc(r.target)}</span><span class="note">${rc(g.amount)} today at ${pct(g.infl, 0)} inflation</span></div>
+    <div class="gstat"><span class="eyebrow">Median · weak case (P10)</span><span class="v tnum">${rc(r.p50)} · ${rc(r.p10)}</span></div>
+    <div class="gstat"><span class="eyebrow">SIP for 80% confidence</span><span class="v tnum">${need.unreachable ? "Out of reach" : need.onTrack ? "Current plan is enough" : rs(need.total) + " /mo"}</span><span class="note">Plan today ${rs(g.sip)}/mo, +${pct(g.stepup, 0)} a year · ${pct(g.earmark, 0)} of corpus earmarked · ${pct(r.eq, 0)} equity</span></div>`;
+  drawFan(r, g);
+}
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+function axisMoney(v) { return v === 0 ? "0" : v >= 1e7 ? "₹" + +(v / 1e7).toFixed(1) + " Cr" : "₹" + +(v / 1e5).toFixed(0) + " L"; }
+function drawFan(r, g) {
+  const W = 640, H = 260, L = 60, R = 70, T = 14, B = 28, s = r.series, n = s.length;
+  const step = niceStep(Math.max(s[n - 1].p90, r.target) * 1.04 / 4), ymax = step * Math.ceil(Math.max(s[n - 1].p90, r.target) * 1.04 / step);
+  const x = i => L + (W - L - R) * i / (n - 1), y = v => T + (H - T - B) * (1 - Math.min(v, ymax) / ymax);
+  const band = (lo, hi) => "M" + s.map((p, i) => `${x(i).toFixed(1)},${y(p[hi]).toFixed(1)}`).join("L") + "L" + s.map((p, i) => `${x(i).toFixed(1)},${y(p[lo]).toFixed(1)}`).reverse().join("L") + "Z";
+  const line = "M" + s.map((p, i) => `${x(i).toFixed(1)},${y(p.p50).toFixed(1)}`).join("L");
+  let grid = "";
+  for (let v = 0; v <= ymax + 1; v += step) grid += `<line class="${v === 0 ? "base-l" : "grid-l"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${axisMoney(v)}</text>`;
+  const every = n > 16 ? 4 : n > 8 ? 2 : 1;
+  let xt = "";
+  for (let i = 0; i < n; i++) if (i % every === 0 || i === n - 1) { if (i !== n - 1 && n - 1 - i < every / 2 + .1 && i !== 0) continue; xt += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${AS_OF.y + i}</text>`; }
+  const tx = x(n - 1), ty = y(r.target);
+  $("#fan").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected corpus for ${esc(g.name)} from ${AS_OF.y} to ${g.year}. Median ${rc(r.p50)}, goal ${rc(r.target)}.">
+    <g class="ax">${grid}${xt}</g>
+    <path class="band-o" d="${band("p10", "p90")}"/><path class="band-i" d="${band("p25", "p75")}"/><path class="med" d="${line}"/>
+    <line class="tgt-l" x1="${L}" x2="${tx}" y1="${ty}" y2="${ty}"/>
+    <rect class="tgt-m" x="${tx - 5}" y="${ty - 5}" width="10" height="10" transform="rotate(45 ${tx} ${ty})"/>
+    <text class="tgt-t" x="${tx + 10}" y="${ty - 2}">Goal</text><text class="ax" x="${tx + 10}" y="${ty + 12}" style="fill:var(--muted);font-size:11px">${rc(r.target)}</text>
+    <circle class="xh-dot" cx="${tx}" cy="${y(s[n - 1].p50)}" r="4"/>
+    <g id="xh" style="display:none"><line class="xh" y1="${T}" y2="${H - B}"/><circle class="xh-dot" r="4"/></g>
+    <rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/>
+  </svg><div class="tip" id="fanTip" hidden></div>`;
+  const svg = $("#fan svg"), xh = $("#xh"), tip = $("#fanTip");
+  const move = e => {
+    const b = svg.getBoundingClientRect(), sx = (e.clientX - b.left) * W / b.width;
+    const i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / (W - L - R) * (n - 1)))), p = s[i];
+    xh.style.display = ""; xh.querySelector("line").setAttribute("x1", x(i)); xh.querySelector("line").setAttribute("x2", x(i));
+    const dot = xh.querySelector("circle"); dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(p.p50));
+    tip.hidden = false; tip.style.left = Math.min(Math.max(x(i) * b.width / W, 80), b.width - 80) + "px"; tip.style.top = (y(p.p90) * b.height / H - 8) + "px";
+    tip.innerHTML = `<b>${AS_OF.y + i}</b><div><span>90th pct</span><span>${rc(p.p90)}</span></div><div><span>Median</span><span>${rc(p.p50)}</span></div><div><span>10th pct</span><span>${rc(p.p10)}</span></div>`;
+  };
+  const leave = () => { xh.style.display = "none"; tip.hidden = true; };
+  const hit = svg.querySelector(".hit");
+  hit.addEventListener("pointermove", move); hit.addEventListener("pointerleave", leave);
+}
+function renderHoldings() {
+  const c = client(), a = analyze(c), hs = [...a.hs].sort((x, y) => y.value - x.value);
+  $("#holdSub").textContent = `${hs.length} positions · holding period decides the tax rate on a sale`;
+  $("#holdings").innerHTML = `<thead><tr><th>Fund</th><th>Class</th><th class="num">Held</th><th class="num">Value</th><th class="num">Gain</th><th class="num">Return</th><th class="num">Weight</th><th>If sold today</th></tr></thead><tbody>` +
+    hs.map(h => `<tr><td class="fund">${esc(h.name)}</td><td><span style="display:flex;gap:6px;align-items:center">${swatch(h.cls)}${CLS[h.cls].name}</span></td>
+      <td class="num">${Math.floor(h.months / 12)}y ${h.months % 12}m</td><td class="num">${rs(h.value)}</td><td class="num ${h.gain < 0 ? "neg" : ""}">${rs(h.gain)}</td>
+      <td class="num ${h.gain < 0 ? "neg" : ""}">${pct(h.gainPct)}</td><td class="num">${pct(h.value / a.total)}</td>
+      <td>${h.gain < 0 ? `<span class="pill warning">${h.lt ? "LT" : "ST"} loss</span>` : `<span class="pill ${h.lt ? "good" : "serious"}">${h.lt ? "Long-term" : "Short-term"}</span>`}</td></tr>`).join("") + `</tbody>`;
+}
+function renderCMA() {
+  $("#cma").innerHTML = `<thead><tr><th>Asset class</th><th class="num">Expected return</th><th class="num">Volatility</th><th>Long-term after</th></tr></thead><tbody>` +
+    KEYS.map(k => `<tr><td><span style="display:flex;gap:6px;align-items:center">${swatch(k)}${CLS[k].name}</span></td><td class="num">${pct(CLS[k].mu)}</td><td class="num">${pct(CLS[k].vol)}</td><td>${CLS[k].tax.lt === Infinity ? "Always slab rate" : CLS[k].tax.lt + " months"}</td></tr>`).join("") +
+    `</tbody>`;
+}
+function renderAll() { renderClientSeg(); renderHead(); renderSignals(); renderAlloc(); renderGoals(); renderHoldings(); renderChat(); renderBrief(); renderChips(); }
+
+/* ---------------- Events: analytics ---------------- */
+$("#clientSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || b.dataset.id === S.clientId) return;
+  if (ai.busy) ai.ctl?.abort();
+  S.clientId = b.dataset.id; S.mode = "tax_aware"; S.newCash = 0; S.goalIdx = 0; S.wi = { extraSip: 0, equityShift: 0, haircut: 0 };
+  renderAll();
+});
+$("#rebalSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.mode = b.dataset.mode; renderRebal(); });
+$("#newCash").addEventListener("change", e => { S.newCash = Math.max(0, Number(e.target.value) || 0); renderRebal(); });
+$("#goalSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.goalIdx = +b.dataset.i; renderGoals(); });
+let raf = 0;
+const onWi = () => { S.wi = { extraSip: +$("#wiSip").value, equityShift: +$("#wiEq").value, haircut: +$("#wiHair").value }; cancelAnimationFrame(raf); raf = requestAnimationFrame(renderGoals); };
+["#wiSip", "#wiEq", "#wiHair"].forEach(id => $(id).addEventListener("input", onWi));
+
+/* ---------------- AI: data the model sees ---------------- */
+function overviewData() {
+  const c = client(), a = analyze(c);
+  return {
+    household: c.name, members: c.members, city: c.city, risk_profile: c.risk, tax_slab: pct(c.slab), ltcg_booked_this_fy: rs(c.ltcgBooked), adviser_note: c.note,
+    portfolio_value: rc(a.total), unrealised_gain: rc(a.gain, true),
+    allocation: KEYS.map(k => ({ asset_class: CLS[k].name, held: pct(a.w[k]), target: pct(a.t[k], 0), drift: pp(a.w[k] - a.t[k]) })),
+    expected_return: pct(a.mu), volatility: pct(a.sigma), profile_volatility_band: VOL_BAND[c.risk].map(v => pct(v)).join(" to "), var95_one_year: rc(a.var95),
+    goals: c.goals.map(g => { const r = project(c, g, { record: true }); return { goal_id: g.id, name: g.name, target_year: g.year, cost_today: rc(g.amount), inflation: pct(g.infl, 0),
+      earmarked_share_of_portfolio: pct(g.earmark, 0), monthly_sip: rs(g.sip), sip_annual_stepup: pct(g.stepup, 0), funding_probability: pct(r.prob, 0), median_corpus: rc(r.p50), needed_inflated: rc(r.target) }; }),
+    signals: signals(c).map(s => `[${SEV_LABEL[s.sev]}] ${s.title}`),
+  };
+}
+function rebalData(r) {
+  return { method: r.mode, new_money: rs(r.newCash), total_sold: rc(r.proceeds), total_bought: rc(r.bought), estimated_tax: rs(r.tax), section_112a_exemption_used: rs(r.exemptUsed),
+    losses_booked: rc(r.lossBooked), short_term_gains_held_back: rc(r.skippedST), largest_drift_before: pct(r.maxDriftBefore), largest_drift_after: pct(r.maxDriftAfter),
+    trades: r.trades.map(t => ({ side: t.side, fund: t.fund, asset_class: CLS[t.cls].name, amount: rs(t.amount), ...(t.side === "Sell" ? { gain: rs(t.gain), term: t.term, tax: rs(t.tax) } : {}) })) };
+}
+function goalData(c, g, o) {
+  const r = project(c, g, { ...o, record: true }), need = sipFor(c, g, o);
+  return { goal: g.name, target_year: g.year, scenario: { extra_monthly_sip: rs(o.extraSip || 0), equity_shift_pp: o.equityShift || 0, return_haircut_pct: o.haircut || 0 },
+    equity_share_used: pct(r.eq, 0), expected_return_used: pct(r.mu), volatility_used: pct(r.sigma), needed_inflated: rc(r.target),
+    funding_probability: pct(r.prob, 0), p10: rc(r.p10), median: rc(r.p50), p90: rc(r.p90),
+    monthly_sip_for_80pct: need.unreachable ? "not reachable with SIP alone" : need.onTrack ? "current SIP already enough" : rs(need.total), current_monthly_sip: rs(g.sip), paths: 2000 };
+}
+function fullSnapshot() {
+  const c = client(), o = overviewData(), tx = taxOpps(c);
+  tx.loss_harvest_candidates.forEach(l => delete l._loss); delete tx.section_112a._harvest;
+  return { ...o, tax_aware_rebalance: rebalData(rebalance(c, "tax_aware", 0)), tax_opportunities: tx, goal_detail: c.goals.map(g => goalData(c, g, {})) };
+}
+
+/* ---------------- AI: tools the model may call ---------------- */
+function buildTools() {
+  const c = client();
+  const T = [
+    { name: "get_client_overview", description: "Returns the household profile, allocation against the model, expected return, volatility, 1-year 95% VaR, each goal's base-case funding probability, and the engine's rule-based signals.",
+      run: () => overviewData(), sum: () => "overview loaded" },
+    { name: "get_holdings", description: "Returns every holding: fund, asset class, value, cost, unrealised gain, months held, and whether a sale today would be short- or long-term for tax.",
+      run: () => analyze(c).hs.map(h => ({ fund: h.name, asset_class: CLS[h.cls].name, value: rs(h.value), cost: rs(h.costValue), gain: rs(h.gain), return: pct(h.gainPct), months_held: h.months, sale_today: h.lt ? "long-term" : "short-term" })),
+      sum: r => r.length + " holdings" },
+    { name: "simulate_rebalance", description: "Simulates trades back to the model allocation with Indian capital-gains tax. mode tax_aware sells losses and long-term lots first and holds back short-term gains; full goes exactly to target; no_sell only invests new money. Also shows the trades on the adviser's screen.",
+      inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["tax_aware", "full", "no_sell"] }, new_money_inr: { type: "number", description: "Fresh money to invest, in rupees. Default 0." } }, required: ["mode"] },
+      args: i => `${i.mode || "tax_aware"}${i.new_money_inr ? " · +" + rc(i.new_money_inr) : ""}`,
+      run: i => { const mode = ["tax_aware", "full", "no_sell"].includes(i.mode) ? i.mode : "tax_aware"; S.mode = mode; S.newCash = Math.max(0, Number(i.new_money_inr) || 0); const r = rebalance(c, mode, S.newCash); renderRebal(); return rebalData(r); },
+      sum: r => `tax ${r.estimated_tax} · drift ${r.largest_drift_after}` },
+    { name: "project_goal", description: "Monte Carlo projection (2,000 paths) for one goal. Returns funding probability, 10th/50th/90th percentile corpus in the target year, the inflated target, and the monthly SIP needed for 80% confidence. Optional what-ifs: extra SIP, moving debt into Indian equity (negative moves equity into debt), and a return haircut. Also shows the chart to the adviser.",
+      inputSchema: { type: "object", properties: {
+        goal_id: { type: "string", enum: c.goals.map(g => g.id) },
+        extra_monthly_sip_inr: { type: "number", description: "Added to the current monthly SIP, 0 to 200000." },
+        equity_shift_pp: { type: "number", description: "Percentage points moved from debt into Indian equity; negative moves equity into debt. -40 to 30." },
+        return_haircut_pct: { type: "number", description: "Percentage points taken off expected annual return, 0 to 4." } }, required: ["goal_id"] },
+      args: i => [i.goal_id, i.extra_monthly_sip_inr ? "+" + rs(i.extra_monthly_sip_inr) + "/mo" : "", i.equity_shift_pp ? (i.equity_shift_pp > 0 ? "+" : "") + i.equity_shift_pp + " pp equity" : "", i.return_haircut_pct ? "−" + i.return_haircut_pct + "% return" : ""].filter(Boolean).join(" · "),
+      run: i => {
+        const gi = c.goals.findIndex(g => g.id === String(i.goal_id)); if (gi < 0) throw new Error("Unknown goal_id. Use one of " + c.goals.map(g => g.id).join(", "));
+        const clamp = (v, lo, hi, st) => Math.round(Math.max(lo, Math.min(hi, Number(v) || 0)) / st) * st;
+        const o = { extraSip: clamp(i.extra_monthly_sip_inr, 0, 200000, 5000), equityShift: clamp(i.equity_shift_pp, -40, 30, 5), haircut: clamp(i.return_haircut_pct, 0, 4, .5) };
+        S.goalIdx = gi; S.wi = o; renderGoals(); return goalData(c, c.goals[gi], o);
+      },
+      sum: r => `${r.funding_probability} funded` },
+    { name: "find_tax_opportunities", description: "Lists tax-loss harvesting candidates and the remaining Section 112A long-term gains exemption for this financial year, with estimated tax value.",
+      run: () => { const t = taxOpps(c); t.loss_harvest_candidates.forEach(l => delete l._loss); delete t.section_112a._harvest; return t; },
+      sum: r => `${r.loss_harvest_candidates.length} loss lots · ${r.section_112a.book_tax_free_now} tax-free` },
+    { name: "stress_test", description: "Applies an instant market shock to the current portfolio and returns the rupee impact by asset class.",
+      inputSchema: { type: "object", properties: { scenario: { type: "string", enum: Object.keys(SCEN) } }, required: ["scenario"] },
+      args: i => String(i.scenario || ""), run: i => stressTest(c, String(i.scenario)), sum: r => `${r.impact} (${r.impact_pct})` },
+    { name: "propose_plan", description: "Sends a recommended action plan to the adviser's approval queue. Nothing executes until the adviser approves. Call at most once per answer, after running the analysis that supports it.",
+      inputSchema: { type: "object", properties: { title: { type: "string", description: "Under 10 words." }, rationale: { type: "string", description: "Two or three sentences citing tool numbers." },
+        actions: { type: "array", items: { type: "object", properties: { description: { type: "string" }, amount_inr: { type: "number" } }, required: ["description"] } } }, required: ["title", "rationale", "actions"] },
+      args: i => String(i.title || "").slice(0, 60),
+      run: i => { const acts = Array.isArray(i.actions) ? i.actions.slice(0, 8) : []; if (!acts.length) throw new Error("actions must list at least one step");
+        const item = { id: "P" + (queue.length + 1), client: c.name, title: String(i.title || "Plan").slice(0, 90), rationale: String(i.rationale || "").slice(0, 600),
+          actions: acts.map(x => ({ description: String(x.description || "").slice(0, 200), amount: Number(x.amount_inr) || 0 })), status: "pending", at: new Date() };
+        queue.unshift(item); logAudit("plan", `Plan ${item.id} queued: ${item.title}`); renderQueue(); return { queued: item.id, status: "awaiting adviser approval" }; },
+      sum: r => `${r.queued} queued for approval` },
+  ];
+  return T.map(t => ({ name: t.name, description: t.description, ...(t.inputSchema ? { inputSchema: t.inputSchema } : {}),
+    execute: async input => {
+      const chip = addCall(t.name, t.args ? t.args(input || {}) : "");
+      try { const out = t.run(input || {}); chip(t.sum(out), false); logAudit("tool", `${t.name}(${JSON.stringify(input || {})})`, t.sum(out)); return out; }
+      catch (e) { chip(e.message, true); logAudit("tool", `${t.name} failed`, e.message); throw e; }
+    } }));
+}
+
+/* ---------------- AI: runtime ---------------- */
+const ai = { sample: null, tools: false, maxTools: 0, ready: false, busy: false, ctl: null, off: false };
+const chats = {}; const queue = []; const audit = [];
+const chat = () => chats[S.clientId] ||= { msgs: [], turns: [] };
+let currentTrace = null;
+
+function setStatus(kind) {
+  const el = $("#aiStatus");
+  if (kind === "on") { el.className = "pill good"; el.textContent = ai.tools ? "Live · tools on" : "Live"; }
+  else if (kind === "busy") { el.className = "pill info"; el.textContent = "Working"; }
+  else if (kind === "off") { el.className = "pill"; el.textContent = "Unavailable here"; }
+  else { el.className = "pill"; el.textContent = "Connecting"; }
+  const dis = !ai.ready || ai.off;
+  $("#ask").disabled = dis; $("#tier").disabled = dis;
+  $("#sendBtn").disabled = dis && !ai.busy;
+  document.querySelectorAll("#chips .chip, #brief .btn").forEach(b => b.disabled = dis || ai.busy);
+}
+function disableAI(msg) { ai.off = true; setStatus("off"); renderChat(msg); renderBrief(); }
+
+/* ---------------- Local AI adapter: AIWealth Advisor on this PC ---------------- */
+// Same call shape the co-pilot code already uses (sample(input, {tools, onText, signal, modelTier}),
+// sample.json, sample.limits), backed by the private Ollama instance on port 11535.
+const LOCAL_AI = { url: "http://127.0.0.1:11535", models: { quick: "aiwealth-advisor:3b", default: "aiwealth-advisor:3b", complex: "aiwealth-advisor:7b" } };
+function localSample() {
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  async function chat(model, messages, tools, signal, format) {
+    let res;
+    try {
+      res = await fetch(LOCAL_AI.url + "/api/chat", {
+        method: "POST", signal, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, stream: false, keep_alive: "30m", options: { temperature: 0.2, num_ctx: 8192 },
+          ...(tools.length ? { tools } : {}), ...(format ? { format } : {}) }),
+      });
+    } catch (e) {
+      if (signal?.aborted) throw fail("cancelled", "Stopped");
+      throw fail("local_unavailable", String(e));
+    }
+    if (!res.ok) throw fail("local_unavailable", await res.text());
+    return res.json();
+  }
+  // Small models sometimes write the tool call as text; recover it when it names an offered tool.
+  function textToolCall(content, names) {
+    const m = content.match(/<tool_call>\s*(\{[\s\S]*\})\s*<\/tool_call>/) || content.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/);
+    const raw = (m ? m[1] : content).trim();
+    if (!raw.startsWith("{")) return null;
+    try {
+      const j = JSON.parse(raw);
+      return names.includes(j.name) ? { function: { name: j.name, arguments: j.arguments || j.parameters || {} } } : null;
+    } catch { return null; }
+  }
+  async function sample(input, opts = {}) {
+    const model = LOCAL_AI.models[opts.modelTier] || LOCAL_AI.models.default;
+    const turns = typeof input === "string" ? [{ role: "user", content: input }] : input.map(t => ({ role: t.role, content: t.content }));
+    // The page sends its standing instructions as the first user turn; a local model follows them best as a system message.
+    if (turns.length > 1) turns[0].role = "system";
+    const offered = opts.tools || [];
+    const tools = offered.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: "object", properties: {} } } }));
+    const names = offered.map(t => t.name);
+    for (let round = 0; round < 6; round++) {
+      const r = await chat(model, turns, tools, opts.signal, opts.format);
+      const msg = r.message || {};
+      let calls = msg.tool_calls || [];
+      if (!calls.length && names.length) { const c = textToolCall(msg.content || "", names); if (c) calls = [c]; }
+      if (!calls.length) {
+        const text = (msg.content || "").trim();
+        if (!text) throw fail("empty_completion", "empty");
+        opts.onText?.({ text, delta: text });
+        return { text, truncated: r.done_reason === "length", modelTierApplied: model };
+      }
+      turns.push({ role: "assistant", content: msg.content || "", tool_calls: calls });
+      for (const c of calls) {
+        const tool = offered.find(t => t.name === c.function.name);
+        let out;
+        try { out = tool ? await tool.execute(c.function.arguments || {}, { signal: opts.signal }) : { error: "Unknown tool " + c.function.name }; }
+        catch (e) { out = { error: String(e.message || e) }; }
+        turns.push({ role: "tool", tool_name: c.function.name, content: typeof out === "string" ? out : JSON.stringify(out) });
+      }
+    }
+    const text = "The co-pilot stopped after the maximum number of tool calls. Try a narrower question.";
+    opts.onText?.({ text, delta: text });
+    return { text, truncated: false, modelTierApplied: model };
+  }
+  sample.json = async (input, opts = {}) => {
+    const { text } = await sample(input, { ...opts, tools: [], format: "json" });
+    try { return JSON.parse(text); } catch {
+      const m = text.match(/[\[{][\s\S]*[\]}]/);
+      if (m) { try { return JSON.parse(m[0]); } catch { /* fall through */ } }
+      throw fail("invalid_json", text);
+    }
+  };
+  sample.limits = async () => ({ maxPromptBytes: 65536, tools: { maxCount: 16 } });
+  sample.available = async () => {
+    try {
+      const j = await (await fetch(LOCAL_AI.url + "/api/tags")).json();
+      return (j.models || []).some(m => m.name === LOCAL_AI.models.default);
+    } catch { return false; }
+  };
+  return sample;
+}
+
+(async () => {
+  ai.sample = localSample();
+  if (!(await ai.sample.available())) {
+    disableAI(location.protocol === "file:"
+      ? "Open this dashboard through the AIWealthSimulator web app (/demo/arthya.html) so it can reach AIWealth Advisor."
+      : "AIWealth Advisor isn't running. Start it with LocalAI\\start-ai.ps1, then reload this page.");
+    return;
+  }
+  ai.tools = true; ai.maxTools = 16; ai.ready = true;
+  setStatus("on"); renderChat(); renderBrief(); renderChips();
+})();
+
+function errCopy(code) {
+  return ({ local_unavailable: "AIWealth Advisor isn't reachable. Start it with LocalAI\\start-ai.ps1 and try again.",
+    empty_completion: "The local AI returned nothing. Ask a narrower question.", invalid_json: "The brief came back in the wrong format. Try again.",
+    prompt_too_large: "The conversation is too long. Switch clients and back to start fresh." }[code]) || "Connection problem. Try again.";
+}
+const FATAL = [];
+
+function rules() {
+  return `You are the AI co-pilot inside Arthya, a wealth-management desk. You help a SEBI-registered investment adviser in India review one client household. You are talking to the adviser, not the client.
+
+Rules:
+- Every figure you state must come from a tool result or CONTEXT. Never estimate returns, tax or probabilities yourself: call a tool.
+- Before recommending trades, call simulate_rebalance and quote its estimated tax.
+- For goal questions call project_goal, and test a fix (extra SIP, equity shift) before recommending it.
+- When you recommend concrete actions, call propose_plan once. It goes to the adviser's approval queue and nothing executes without approval; say so in one short line.
+- Use ₹ with lakh (L) and crore (Cr). Capital-market assumptions are illustrative; say so when a conclusion depends on them.
+- Be brief: under 170 words unless asked for more. Short paragraphs or up to 5 "- " bullets. **bold** is allowed. No tables, no headings.${ai.tools ? "" : "\n- Tools are unavailable in this view. Answer from CONTEXT only, and say when you would need a calculation you do not have."}
+
+CONTEXT (from the analytics engine, NAVs as of ${AS_OF_LABEL}):
+${JSON.stringify(ai.tools ? overviewData() : fullSnapshot())}`;
+}
+
+function md(s) {
+  const inline = t => t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  let html = "", list = null;
+  for (const raw of esc(s).split("\n")) {
+    const l = raw.trimEnd(), ul = l.match(/^\s*[-*•]\s+(.*)/), ol = l.match(/^\s*\d+[.)]\s+(.*)/);
+    const m = ul || ol, kind = ul ? "ul" : "ol";
+    if (m) { if (list !== kind) { if (list) html += `</${list}>`; html += `<${kind}>`; list = kind; } html += `<li>${inline(m[1])}</li>`; continue; }
+    if (list) { html += `</${list}>`; list = null; }
+    if (l.trim()) html += `<p>${inline(l.replace(/^#+\s+/, ""))}</p>`;
+  }
+  if (list) html += `</${list}>`;
+  return html;
+}
+
+function msgHTML(m) {
+  if (m.role === "user") return `<div class="msg user"><span class="who">Adviser</span><div class="body">${esc(m.text).replace(/\n/g, "<br>")}</div></div>`;
+  return `<div class="msg ai"><span class="who">Co-pilot</span><div class="trace">${(m.trace || []).map(callHTML).join("")}</div>
+    <div class="body">${m.text ? md(m.text) : m.pending ? `<p class="thinking">${m.trace?.length ? "Working" : "Thinking"}</p>` : ""}${m.error ? `<p class="note">${esc(m.error)}</p>` : ""}</div>
+    ${m.meta ? `<div class="meta">${esc(m.meta)}</div>` : ""}</div>`;
+}
+const callHTML = t => `<div class="tcall ${t.state}"><span class="fn">${esc(t.fn)}</span>${t.args ? `<span class="args">${esc(t.args)}</span>` : ""}<span class="res">${esc(t.res || "running")}</span></div>`;
+
+function renderChat(offMsg) {
+  const ch = chat(), log = $("#log");
+  const intro = ai.off
+    ? `<div class="off-note">${esc(offMsg || "AIWealth Advisor isn't running, so the AI co-pilot is switched off.")} The analytics on the left work without it.</div>`
+    : `<div class="msg ai"><span class="who">Co-pilot</span><div class="body"><p>Ask me about ${esc(client().name)}. I run the engine's rebalance, tax, Monte Carlo and stress-test functions and show each call here, so every number traces back to a calculation.</p><p>Plans I recommend go to <strong>Approvals</strong> for your sign-off.</p></div></div>`;
+  log.innerHTML = intro + ch.msgs.map(msgHTML).join("");
+  scrollChat();
+}
+function scrollChat() { const b = $("#paneChat"); b.scrollTop = b.scrollHeight; }
+let liveMsg = null, liveEl = null;
+function updateLive() { if (!liveEl) return; const tmp = document.createElement("div"); tmp.innerHTML = msgHTML(liveMsg); liveEl.replaceWith(tmp.firstElementChild); liveEl = $("#log").lastElementChild; scrollChat(); }
+function addCall(fn, args) {
+  const rec = { fn, args, state: "run", res: "" };
+  if (liveMsg) { liveMsg.trace.push(rec); updateLive(); }
+  return (res, err) => { rec.state = err ? "err" : "ok"; rec.res = res; if (liveMsg) updateLive(); };
+}
+
+async function send(text) {
+  text = text.trim(); if (!text || ai.busy || !ai.ready || ai.off) return;
+  const ch = chat(), cid = S.clientId;
+  ch.turns.push({ role: "user", content: text }); ch.msgs.push({ role: "user", text });
+  liveMsg = { role: "ai", text: "", trace: [], pending: true }; ch.msgs.push(liveMsg);
+  renderChat(); liveEl = $("#log").lastElementChild;
+  ai.busy = true; ai.ctl = new AbortController(); setBusy(true);
+  const tier = $("#tier").value;
+  const opts = { signal: ai.ctl.signal, modelTier: tier, onText: ({ text }) => { if (S.clientId !== cid) return; liveMsg.text = text; updateLive(); } };
+  if (ai.tools) { let tl = buildTools(); if (ai.maxTools && tl.length > ai.maxTools) tl = tl.slice(0, ai.maxTools); opts.tools = tl; } else opts.cache = false;
+  const t0 = performance.now();
+  try {
+    const res = await ai.sample([{ role: "user", content: rules() }, ...ch.turns.slice(-12)], opts);
+    liveMsg.text = res.text; liveMsg.pending = false;
+    liveMsg.meta = `${esc(res.modelTierApplied)} on this PC · ${liveMsg.trace.length} tool call${liveMsg.trace.length === 1 ? "" : "s"} · ${((performance.now() - t0) / 1000).toFixed(0)} s${res.truncated ? " · cut short" : ""}`;
+    ch.turns.push({ role: "assistant", content: res.text });
+  } catch (e) {
+    liveMsg.pending = false;
+    if (e?.code === "refused") liveMsg.text = ""; else liveMsg.text = e?.text || "";
+    if (e?.code !== "cancelled") liveMsg.error = errCopy(e?.code); else liveMsg.meta = "Stopped";
+    if (liveMsg.text) ch.turns.push({ role: "assistant", content: liveMsg.text });
+    if (e?.code === "tools_unavailable") ai.tools = false;
+    if (FATAL.includes(e?.code)) { ai.busy = false; setBusy(false); disableAI(errCopy(e.code)); return; }
+  } finally {
+    if (S.clientId === cid) updateLive();
+    liveMsg = null; liveEl = null; ai.busy = false; setBusy(false);
+  }
+}
+function setBusy(b) {
+  const btn = $("#sendBtn");
+  btn.textContent = b ? "Stop" : "Send"; btn.type = b ? "button" : "submit"; btn.classList.toggle("primary", !b);
+  setStatus(b ? "busy" : ai.off ? "off" : ai.ready ? "on" : "wait");
+}
+$("#sendBtn").addEventListener("click", e => { if (ai.busy) { e.preventDefault(); ai.ctl?.abort(); } });
+$("#composer").addEventListener("submit", e => { e.preventDefault(); const v = $("#ask").value; if (v.trim() && !ai.busy) { $("#ask").value = ""; send(v); } });
+$("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#composer").requestSubmit(); } });
+
+function renderChips() {
+  const c = client(), g0 = c.goals[0], g1 = c.goals[c.goals.length - 1];
+  const list = [`Is ${g0.name.toLowerCase()} on track? What would fix it?`, "Rebalance tax-efficiently and queue a plan for me", `How would a 2008-style crash hit ${c.id === "rao" ? "Kabir" : "the Mehtas"}?`, "Any tax savings to act on before 31 March?", `Stress ${g1.name.toLowerCase()} with 2% lower returns`];
+  $("#chips").innerHTML = list.map(q => `<button class="chip" type="button">${esc(q)}</button>`).join("");
+  setStatus(ai.busy ? "busy" : ai.off ? "off" : ai.ready ? "on" : "wait");
+}
+$("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b && !b.disabled) send(b.textContent); });
+
+/* ---------------- AI: brief ---------------- */
+const briefs = {};
+function renderBrief() {
+  const b = briefs[S.clientId], el = $("#brief");
+  const head = `<div class="brief-top"><h3>Household brief</h3><button class="btn sm ${b?.data ? "" : "primary"}" id="briefBtn" type="button" ${!ai.ready || ai.off || b?.loading ? "disabled" : ""}>${b?.loading ? "Writing" : b?.data ? "Regenerate" : "Generate"}</button></div>`;
+  let body;
+  if (b?.loading) body = `<p class="thinking" style="margin:0">The local AI is reading the engine's numbers</p>`;
+  else if (b?.data) body = `<p style="margin:0;font-weight:500">${esc(b.data.headline)}</p>` + b.data.insights.map((x, i) => {
+      const tone = { high: "critical", medium: "warning", low: "good" }[x.severity] || "info";
+      return `<div class="ins"><div class="ins-h"><span>${esc(x.title)}</span><span class="pill ${tone}">${esc(({ high: "High", medium: "Medium", low: "Low" })[x.severity] || "Note")}</span></div><p>${esc(x.why)}</p><p class="act">${esc(x.action)}</p><button class="linkbtn" data-i="${i}" type="button">Ask the co-pilot about this</button></div>`;
+    }).join("");
+  else body = `<p class="note" style="margin:0">${b?.error ? esc(b.error) : "An AI-written summary of what matters most for this household, drawn only from the engine's numbers."}</p>`;
+  el.innerHTML = head + body;
+}
+$("#brief").addEventListener("click", async e => {
+  const lb = e.target.closest(".linkbtn");
+  if (lb) { const x = briefs[S.clientId]?.data?.insights[+lb.dataset.i]; if (x) send(`Walk me through "${x.title}". Check the numbers with your tools and tell me what you would do.`); return; }
+  if (!e.target.closest("#briefBtn") || ai.busy) return;
+  const cid = S.clientId, regen = !!briefs[cid]?.data;
+  briefs[cid] = { loading: true }; renderBrief();
+  const prompt = `You write the morning brief for an Indian investment adviser about one client household. Use only numbers that appear in DATA; do not compute new ones.
+Reply with only JSON of this shape:
+{"headline": string (at most 16 words), "insights": [{"title": string (at most 9 words), "severity": "high" | "medium" | "low", "why": string (1-2 sentences quoting numbers from DATA), "action": string (one concrete next step for the adviser)}]}
+Give 3 or 4 insights, most important first. Use ₹ with L and Cr.
+
+DATA:
+${JSON.stringify(fullSnapshot())}`;
+  try {
+    const out = await ai.sample.json(prompt, { modelTier: $("#tier").value, cache: regen ? { gcTime: 300000, refresh: true } : { gcTime: 300000 } });
+    const ins = Array.isArray(out?.insights) ? out.insights.filter(x => x && x.title).slice(0, 4).map(x => ({ title: String(x.title), severity: String(x.severity || "").toLowerCase(), why: String(x.why || ""), action: String(x.action || "") })) : [];
+    if (!ins.length) throw { code: "invalid_json" };
+    briefs[cid] = { data: { headline: String(out.headline || ""), insights: ins } };
+    logAudit("brief", `Brief generated for ${CLIENTS[cid].name}`, `${ins.length} insights`);
+  } catch (err) {
+    briefs[cid] = { error: errCopy(err?.code) };
+    if (FATAL.includes(err?.code)) { if (S.clientId === cid) renderBrief(); disableAI(errCopy(err.code)); return; }
+  }
+  if (S.clientId === cid) renderBrief();
+});
+
+/* ---------------- Approvals and audit ---------------- */
+const hhmm = d => d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+function logAudit(kind, what, result) { audit.unshift({ at: new Date(), kind, what, result, client: client().name }); renderAudit(); }
+function renderQueue() {
+  const pend = queue.filter(q => q.status === "pending").length, cnt = $("#qCount");
+  cnt.hidden = !pend; cnt.textContent = pend;
+  $("#paneQueue").innerHTML = queue.length ? queue.map(q => `<div class="qitem">
+      <div class="qrow" style="justify-content:space-between"><span class="muted" style="font-size:12px">${esc(q.id)} · ${esc(q.client)} · ${hhmm(q.at)}</span>
+      <span class="pill ${q.status === "approved" ? "good" : q.status === "rejected" ? "critical" : "warning"}">${q.status === "pending" ? "Awaiting you" : q.status === "approved" ? "Approved" : "Rejected"}</span></div>
+      <h3>${esc(q.title)}</h3><p class="r">${esc(q.rationale)}</p>
+      <ul>${q.actions.map(a => `<li>${esc(a.description)}${a.amount ? ` <span class="tnum muted">(${rs(a.amount)})</span>` : ""}</li>`).join("")}</ul>
+      ${q.status === "pending" ? `<div class="qrow"><button class="btn sm primary" data-act="approve" data-id="${q.id}" type="button">Approve</button><button class="btn sm" data-act="reject" data-id="${q.id}" type="button">Reject</button><span class="note">Approval records your sign-off. This POC sends no orders.</span></div>` : ""}
+    </div>`).join("") : `<p class="empty">No plans yet. When the co-pilot recommends actions, they wait here for your approval.</p>`;
+}
+$("#paneQueue").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const q = queue.find(x => x.id === b.dataset.id); if (!q || q.status !== "pending") return;
+  q.status = b.dataset.act === "approve" ? "approved" : "rejected";
+  logAudit("approval", `Adviser ${q.status} ${q.id}: ${q.title}`); renderQueue();
+});
+function renderAudit() {
+  $("#paneAudit").innerHTML = audit.length ? `<div class="audit">${audit.map(a => `<div class="aud"><time>${hhmm(a.at)}</time><div>${a.kind === "tool" ? `<code>${esc(a.what)}</code>` : `<b>${esc(a.what)}</b>`}${a.result ? `<div class="muted">→ ${esc(a.result)}</div>` : ""}<div class="muted" style="font-size:11px">${esc(a.client)} · ${a.kind}</div></div></div>`).join("")}</div>`
+    : `<p class="empty">Every tool call, brief and approval is recorded here with its inputs and result.</p>`;
+}
+document.querySelector(".cp-tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  document.querySelectorAll(".cp-tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  $("#paneChat").hidden = b.dataset.tab !== "chat"; $("#paneQueue").hidden = b.dataset.tab !== "queue"; $("#paneAudit").hidden = b.dataset.tab !== "audit";
+  $("#cpFoot").hidden = b.dataset.tab !== "chat";
+});
+
+renderCMA(); renderAll(); renderQueue(); renderAudit(); setStatus("wait");
+})();
+</script>
+
+</body>
+</html>

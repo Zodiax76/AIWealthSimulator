@@ -1,0 +1,38 @@
+@model OnboardingStepPage<KycInput>
+@{
+    ViewData["Title"] = "KYC";
+}
+<partial name="_Steps" model="Model.Context" />
+<form asp-action="Kyc" method="post" class="panel p-4" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+    <p class="text-muted-2">SEBI rules require KYC before any mutual-fund investment. In this simulator, operations verifies your PAN against a mock KRA.</p>
+    @if (Model.Context.Kyc is { } kyc)
+    {
+        <p>Current status: <span class="pill @Ui.StatusTone(kyc.KycStatus)">@kyc.KycStatus</span> @if (!string.IsNullOrEmpty(kyc.Remarks)) { <span class="small text-muted-2">· @kyc.Remarks</span> }</p>
+    }
+    <div class="row g-3">
+        <div class="col-md-5">
+            <label asp-for="Input.PAN" class="form-label"></label>
+            <input asp-for="Input.PAN" class="form-control text-uppercase" maxlength="10" placeholder="ABCPE1234F" autocomplete="off" />
+            <span asp-validation-for="Input.PAN" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.AadhaarLast4" class="form-label"></label>
+            <input asp-for="Input.AadhaarLast4" class="form-control" maxlength="4" inputmode="numeric" autocomplete="off" />
+            <span asp-validation-for="Input.AadhaarLast4" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <div class="form-check">
+                <input asp-for="Input.Consent" class="form-check-input" />
+                <label asp-for="Input.Consent" class="form-check-label"></label>
+            </div>
+            <span asp-validation-for="Input.Consent" class="text-danger small"></span>
+        </div>
+    </div>
+    <p class="small text-muted-2 mt-3 mb-0">Changing KYC details sends them back for verification.</p>
+    <div class="d-flex justify-content-between mt-4">
+        <a class="btn btn-outline-secondary" asp-action="Personal">Back</a>
+        <button class="btn btn-primary" type="submit">Save and continue</button>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -1,0 +1,75 @@
+@model GoalPlanViewModel
+@using System.Globalization
+@{
+    // Server-rendered SVG: 10th-90th and 25th-75th percentile bands, the median line,
+    // and the inflated goal as a marker in the target year.
+    var years = Model.Projection.Years;
+    const double W = 720, H = 290, L = 72, R = 110, T = 16, B = 32;
+    var top = (double)Math.Max(years[^1].P90, Model.Projection.TargetInflated) * 1.06;
+    var rawStep = top / 4;
+    var mag = Math.Pow(10, Math.Floor(Math.Log10(rawStep)));
+    var step = new[] { 1, 2, 2.5, 5, 10 }.Select(f => f * mag).First(s => s >= rawStep);
+    var yMax = step * Math.Ceiling(top / step);
+    var n = years.Count;
+    double X(int i) => L + (W - L - R) * i / Math.Max(1, n - 1);
+    double Y(decimal v) => T + (H - T - B) * (1 - (double)v / yMax);
+    string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+    string Band(Func<YearBand, decimal> hi, Func<YearBand, decimal> lo) =>
+        "M" + string.Join("L", years.Select((b, i) => $"{F(X(i))},{F(Y(hi(b)))}")) +
+        "L" + string.Join("L", years.Select((b, i) => $"{F(X(i))},{F(Y(lo(b)))}").Reverse()) + "Z";
+    var median = "M" + string.Join("L", years.Select((b, i) => $"{F(X(i))},{F(Y(b.P50))}"));
+    var every = n > 16 ? 4 : n > 8 ? 2 : 1;
+    var startYear = Model.StartYear;
+    var tx = X(n - 1); var ty = Y(Model.Projection.TargetInflated);
+}
+<svg class="fan" viewBox="0 0 @F(W) @F(H)" role="img" aria-labelledby="fanTitle">
+    <title id="fanTitle">Projected corpus for @Model.Goal.Name from @startYear to @(startYear + n - 1). Median @Inr.Compact(years[^1].P50), goal @Inr.Compact(Model.Projection.TargetInflated).</title>
+    <g class="axis">
+        @for (var v = 0.0; v <= yMax + 1; v += step)
+        {
+            <g>
+                <line class="grid" x1="@F(L)" x2="@F(W - R)" y1="@F(Y((decimal)v))" y2="@F(Y((decimal)v))" />
+                <text x="@F(L - 8)" y="@F(Y((decimal)v) + 4)" text-anchor="end">@Inr.Compact((decimal)v)</text>
+            </g>
+        }
+        @for (var i = 0; i < n; i++)
+        {
+            if (i % every == 0 || i == n - 1)
+            {
+                if (i != n - 1 && i != 0 && n - 1 - i < every) { continue; }
+                <g><text x="@F(X(i))" y="@F(H - 9)" text-anchor="middle">@(startYear + i)</text></g>
+            }
+        }
+    </g>
+    <path class="band-outer" d="@Band(b => b.P90, b => b.P10)" />
+    <path class="band-inner" d="@Band(b => b.P75, b => b.P25)" />
+    <path class="median" d="@median" />
+    <line class="target" x1="@F(L)" x2="@F(tx)" y1="@F(ty)" y2="@F(ty)" />
+    <circle class="target-dot" cx="@F(tx)" cy="@F(ty)" r="6" />
+    <text class="target-label" x="@F(tx + 12)" y="@F(ty - 2)">Goal</text>
+    <text class="axis" x="@F(tx + 12)" y="@F(ty + 13)"><tspan style="fill:var(--muted);font-size:11px">@Inr.Compact(Model.Projection.TargetInflated)</tspan></text>
+    @for (var i = 0; i < n; i++)
+    {
+        <circle class="point" cx="@F(X(i))" cy="@F(Y(years[i].P50))" r="7"><title>@(startYear + i): median @Inr.Compact(years[i].P50), range @Inr.Compact(years[i].P10) to @Inr.Compact(years[i].P90)</title></circle>
+    }
+</svg>
+<div class="alloc-legend">
+    <span><i class="swatch" style="background:var(--accent);opacity:.22"></i>25th to 75th percentile</span>
+    <span><i class="swatch" style="background:var(--accent);opacity:.13"></i>10th to 90th percentile</span>
+    <span><i class="swatch" style="background:var(--accent)"></i>Median</span>
+    <span><i class="swatch" style="background:var(--gold)"></i>Goal, inflated to @Model.Goal.TargetYear</span>
+</div>
+<details class="mt-2 small">
+    <summary>Year-by-year table</summary>
+    <div class="table-responsive">
+        <table class="table table-sm table-app mt-2">
+            <thead><tr><th>Year</th><th class="num">10th percentile</th><th class="num">Median</th><th class="num">90th percentile</th></tr></thead>
+            <tbody>
+                @for (var i = 0; i < n; i++)
+                {
+                    <tr><td>@(startYear + i)</td><td class="num">@Inr.Format(years[i].P10)</td><td class="num">@Inr.Format(years[i].P50)</td><td class="num">@Inr.Format(years[i].P90)</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</details>

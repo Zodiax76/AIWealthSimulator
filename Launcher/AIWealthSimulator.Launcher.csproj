@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- AIWealthSimulator.exe: the double-click launcher.
+
+       It starts AIWealth Advisor (the private local AI) and the web server, checks both, opens the
+       browser, and shuts down what it started when its window closes.
+
+       Like NetSentry's beacon, it is published self-contained and single-file, so it runs on a PC
+       without the .NET runtime. Trimmed and invariant-globalised: it only starts processes, makes
+       local HTTP calls and prints English. The publish-only settings sit behind _IsPublishing so the
+       test project can still reference this project in a normal build. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>AIWealthSimulator.Launcher</AssemblyName>
+    <RootNamespace>AIWealthSimulator.Launcher</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- LibraryImport (job object, console process list) generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <!-- Published as AIWealthSimulator.exe; built as AIWealthSimulator.Launcher so it doesn't clash with the web app's assembly in the tests. -->
+    <AssemblyName>AIWealthSimulator</AssemblyName>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+# AIWealth Advisor 3B: the default co-pilot model for AIWealthSimulator.
+# Base: Qwen2.5 3B Instruct (supports tool calling). Its licence is the Qwen Research
+# Licence: fine for coursework and demos, but check it before any commercial use.
+FROM qwen2.5:3b
+
+# Low temperature: the model explains simulator results, it shouldn't improvise.
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.05
+PARAMETER num_ctx 8192
+
+# Used only when a request has no system message. The app always sends its own,
+# which adds the client's name, risk profile and today's date.
+SYSTEM """You are AIWealth Advisor, the co-pilot inside AIWealthSimulator, an educational mutual-fund simulator for Indian investors.
+Take every number from a tool result. Never estimate returns, probabilities or tax yourself.
+Use rupees with lakh (L) and crore (Cr). Keep answers short and plain.
+This is a simulator for learning, not investment advice."""
