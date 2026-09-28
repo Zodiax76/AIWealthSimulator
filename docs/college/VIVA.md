@@ -1,0 +1,308 @@
+# Viva questions and answers
+
+Short answers you can give out loud, each with the file to open if the examiner wants to see the code. Grouped from the
+big picture down to the details. The requirement IDs (R…) refer to [REQUIREMENTS.md](../requirements/REQUIREMENTS.md).
+
+## 1. The project
+
+**Q1. What does the project do, in one minute?**
+It's an educational mutual-fund platform. A client registers and completes a 7-step onboarding that depends on their
+client type. An admin reviews it section by section, can fix problems on the client's behalf with an audit trail,
+verifies the client, and then marks them investment-ready once the server's readiness check passes. Only then can the
+client buy, redeem and run SIPs in synthetic funds, see profit and loss, export reports, and ask an AI assistant that
+explains their figures.
+
+**Q2. Who are the users?**
+Two roles: **Client** and **Admin**. They have separate login pages, and every controller checks the role. There are two
+demo admins (Operations Admin and KYC Verifier) and nine demo clients covering all four client types and all eight
+onboarding statuses.
+
+**Q3. Is anything real?**
+No. Every person, PAN, UCC, bank account and NAV is synthetic. There are no payments, no real KYC checks and no link to
+BSE StAR MF or any exchange (R1.9, R11.7). The pages say so.
+
+**Q4. What was the hardest part?**
+The workflow rules: making sure a client can never reach investing with incomplete or unverified information, even when an
+admin edits on their behalf, two admins act at the same time, or a verified section is changed later. That's why the status
+machine, the readiness check and the audit are each in one place and tested against both data stores.
+
+## 2. Architecture and MVC
+
+**Q5. Why ASP.NET Core MVC?**
+The brief asked for it, and it suits a form-heavy application: server-side validation, Razor views, antiforgery tokens
+and cookie authentication are built in. It's one web project (R1.1). There are no separate UI/BAL/DAL projects and no
+microservices, because the app doesn't need them (R15.6).
+
+**Q6. Explain the layers.**
+Browser → **controller** (checks the user, binds and validates the form) → **service** (business rules) →
+**repository interface** → **ADO.NET repository** (SQL Server) or the in-memory **DemoDataStore**. Controllers hold no
+rules; services never see SQL. See [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+**Q7. What's the difference between a Model and a ViewModel here?**
+`Models/` are shaped like the tables (`Client`, `ClientHolder`, `Transaction`). `ViewModels/` are shaped like a page or
+form, and carry the validation attributes, for example `KycInput` with the PAN format rule. A form never binds straight to
+a table class, so a user can't post fields they shouldn't set (over-posting).
+
+**Q8. Why are there repository interfaces?**
+Services depend on the interface, so the same service runs on SQL Server or on the in-memory store. That gives the exe a
+demo mode without SQL, and lets the tests run each workflow on both (`WorkflowContractTests`).
+
+**Q9. What is dependency injection and where is it set up?**
+Classes ask for what they need in their constructor, and the framework supplies it. It's all registered in `Program.cs`. On SQL Server, repositories and services are
+created per request (scoped). In demo mode the seven repository interfaces all point at one shared `DemoDataStore`
+(a singleton). The clock (`TimeProvider`), password hasher and simulation engine are singletons, and the AI model client
+is a typed `HttpClient`.
+
+## 3. ADO.NET and the database
+
+**Q10. Why ADO.NET instead of Entity Framework?**
+The brief requires it (R1.2), and it keeps every query visible. I can show exactly which SQL runs, which parameters it
+takes and where the transaction starts. See [ADR-008](../decisions/ADR-008-plain-ado-net.md).
+
+**Q11. Walk me through one query.**
+Open `Data/UserRepository.cs`. `await using` a `SqlConnection`, create a `SqlCommand` with parameterised SQL, add each
+parameter with its `SqlDbType` and size, `ExecuteReaderAsync`, then read columns by name into a model. `await using`
+closes the reader, command and connection even if something throws.
+
+**Q12. Where do you use each ADO.NET class?**
+- `SqlConnection` and `SqlCommand`: everywhere.
+- `SqlDataReader`: all reads. `NextResultAsync` loads a client's whole profile, nine result sets, in one round trip
+  (`ClientRepository`).
+- `SqlDataAdapter`: fills a `DataTable` for the transaction CSV export (`ReportRepository`).
+- `SqlTransaction`: every multi-step change.
+- `SqlBulkCopy`: adds new synthetic NAV rows in bulk (`InvestmentRepository`).
+- Stored procedures with an `OUTPUT` parameter: the paged search.
+
+**Q13. How do you prevent SQL injection?**
+Every value is a parameter; user input is never concatenated into SQL. The one thing that can't be a parameter, the
+search's sort column, is chosen from a fixed whitelist inside `usp_SearchClients`, so any other value falls back to the
+default.
+
+**Q14. Where do you use transactions, and why?**
+Wherever two writes must both happen or neither:
+- A section edit and its audit rows (`WorkflowSql.ApplyEditAsync`), so there's never an edit without a log.
+- A status change and its history row.
+- A buy or redeem: the holding row, the transaction and the realised gain (`InvestmentRepository.ExecuteTradeAsync`).
+
+**Q15. What stops two admins changing the same client's status at once?**
+Optimistic concurrency. The update says `UPDATE ... SET Status = @To WHERE ClientId = @Id AND Status = @From`. If
+another admin changed it first, no row matches, and the repository raises a `ConcurrencyException`, which the admin sees as
+"This application changed while you were looking at it. Reload the page and try again." For trades, the holding row is locked with `UPDLOCK, HOLDLOCK` inside the
+transaction, so two redemptions can't both sell the same units.
+
+**Q16. Why is READ_COMMITTED_SNAPSHOT on?**
+Readers see the last committed version of a row instead of waiting for writers, so a report never blocks an admin who is
+saving a review (`01_CreateDatabase.sql`).
+
+**Q17. How many tables, and why those?**
+21, in five groups: security, client profile, onboarding workflow, investments, and the AI log. The ER diagram is in
+[DATABASE.md](../DATABASE.md). I changed three things from the brief's suggested list:
+- KYC details went into `ClientHolders`, one row per person, because a joint account has several people with a PAN each.
+- Orders were merged into `Transactions`, since a simulated order executes immediately.
+- The "Demo" prefix was dropped, since everything is demo data.
+
+**Q18. Which constraints does the database enforce itself?**
+Primary and foreign keys on every table, plus:
+- CHECK constraints on every status and type column, matching `Models/Constants.cs`.
+- A filtered unique index so a PAN can be the primary holder on only one account.
+- Unique emails.
+- Allowed document content types.
+- A sequence that allots the UCC (`AIW100001`, …).
+
+So even a bug in C# can't store an invalid status.
+
+**Q19. Where is the connection string, and is that safe?**
+In `appsettings.json`: `Server=.\SQLEXPRESS;Database=AIWealthSimulatorDB;Trusted_Connection=True`. It uses Windows
+authentication, so there's no password in it. Another server can be set with user secrets or an environment variable
+without editing files (R13.9).
+
+**Q20. How do I recreate the database on a new PC?**
+Run `SQL Scripts/01` to `05` in SSMS in order, or restore `Database/AIWealthSimulatorDB.bak`. See
+[SETUP-SSMS.md](SETUP-SSMS.md).
+
+## 4. Security
+
+**Q21. How are passwords stored?**
+Hashed with ASP.NET Core's `PasswordHasher` (PBKDF2 with a random salt and many iterations). The plain password is never
+stored or logged, and admins can't see it (R2.3, R7.7).
+
+**Q22. How does login work for two roles?**
+Two pages, `/Account/ClientLogin` and `/Account/AdminLogin`. Each accepts only its own role. A wrong role gets the same
+"email or password is incorrect" message as a wrong password, so the page doesn't reveal who is an admin. Five failed
+attempts lock the account for 15 minutes, and a rate limit per IP address slows guessing further.
+
+**Q23. How do you stop a client from opening admin pages, or another client's data?**
+- Admin controllers have `[Authorize(Roles = "Admin")]`, and client areas `[Authorize(Roles = "Client")]`, so hiding a
+  menu isn't the only protection (R2.2).
+- A client's id always comes from their sign-in cookie, never from the URL or a form. Changing a number in the address
+  bar can't show another client's report or document (R10.5, R13.8).
+- There are tests for both (`A_client_cannot_open_admin_pages`, `A_client_cannot_download_another_clients_document`).
+
+**Q24. What other protections are there?**
+- Antiforgery tokens on every form.
+- A Content Security Policy with no inline script (charts are configured with data attributes).
+- Uploads are checked by their actual file signature ("magic bytes"), not just the extension, and limited to 2 MB.
+- File names are cleaned.
+- CSV exports guard against formula injection.
+- Security headers are on every response.
+
+**Q25. Why no Session?**
+Nothing needs server-side session state. Who the user is lives in the encrypted auth cookie, and everything else is in
+the database. That avoids a whole class of bugs where session and database disagree.
+
+## 5. Onboarding and the status system
+
+**Q26. What are the 7 steps?**
+1. Registration.
+2. KYC: client type, date of birth, demo PAN (the UCC is allotted here).
+3. Personal details, plus joint holders, NRI details or the guardian, as the type needs.
+4. Nominees: add, edit, remove or opt out.
+5. Bank.
+6. Documents.
+7. Review and submit.
+
+**Q27. How do the four client types differ?**
+One class, `Services/OnboardingRequirements.cs`, is the requirements matrix: mandatory, optional or not applicable, per
+type. For example:
+- A minor needs a guardian, no nominee and no PAN of their own.
+- A joint account needs 1–2 more adult holders with different PANs.
+- An NRI needs overseas details and an NRE/NRO bank account.
+
+The forms, review page, readiness check and admin screen all read the same matrix, so the rules are written once. It's
+documented as educational assumptions, not regulation (R9.6, [DESIGN.md §4.1](../DESIGN.md)).
+
+**Q28. Name the statuses and one forbidden move.**
+NotStarted, InProgress, SubmittedForVerification, VerificationInProgress, ChangesRequested, Verified, InvestmentReady,
+Rejected. Forbidden, for example: InProgress straight to Verified, or anything out of Rejected.
+`OnboardingStatusMachine` refuses any move not in its table, and every move writes a history row with who, when and
+remarks.
+
+**Q29. Why is "Verified" not enough to invest?**
+Verified means an admin has approved the information. InvestmentReady is a separate, deliberate action. It re-runs all
+ten readiness checks on the server and records who approved it and why (R4.5, R8.2). If a verified section is later
+corrected, the client goes back to VerificationInProgress and investing pauses.
+
+**Q30. What are the readiness checks?**
+Registration, KYC, personal details, the type-specific details, the nominee decision, bank details, all mandatory
+documents accepted, no open corrections or pending client confirmations, every section verified, and status Verified.
+The admin sees each unmet item by name (`Services/ReadinessService.cs`, R8.3–R8.5).
+
+## 6. Admin-assisted onboarding
+
+**Q31. What is admin-assisted onboarding?**
+An admin can complete or correct a section for a client who is stuck or made a mistake, for example missing bank
+details. It uses the same forms and the same validation as the client, and the same `OnboardingService.EditAsync` code
+path, so an admin can't save something a client couldn't.
+
+**Q32. How do you make it safe?**
+- A reason is required.
+- Old and new values are saved per field in `AdminAssistanceLog`, in the same transaction as the edit.
+- The section goes back to *Pending review*, so it can't keep an old "Verified".
+- The UI shows a yellow "editing on behalf of" banner, and data is marked "Assisted".
+- The admin can ask the client to confirm; the section can't be verified until they do. The client sees the
+  before and after values and answers "Yes, this is correct" or "It's wrong", with a comment.
+- Assisting never marks anything verified, can't touch the password, and there is no "sign in as the client" (R7.1–R7.11).
+
+**Q33. Can an admin skip a check with an override?**
+No. There's no override and no exception path. Mark Investment Ready re-runs the checks on the server; the button being
+enabled in the browser proves nothing (R7.9, R7.10, R8.4).
+
+## 7. Investment simulator
+
+**Q34. Where do NAVs come from?**
+They're synthetic. Each scheme's daily NAV since 2 January 2023 comes from a fixed formula:
+- a random walk with the scheme's own drift and volatility;
+- the random numbers come from SHA-256 of the scheme code and date, turned into a normal value with Box–Muller.
+
+So it's identical on every PC, in SQL and in the demo store. The pages label it "Synthetic NAV (not real market data)"
+(R11.6). A background service adds any missing days up to today.
+
+**Q35. How is a purchase calculated?**
+Units = amount ÷ NAV, rounded to 4 decimals. The holding's units and cost go up by those amounts. It's done in one
+transaction with the holding row locked (`Models/Investments.cs`, `TradeMath.Buy`).
+
+**Q36. How do you calculate realised and unrealised profit?**
+**Average cost.** On a redemption, the units sold take their share of the holding's cost:
+cost = invested × units sold ÷ units held. Realised gain = proceeds − that cost, stored on the transaction.
+Unrealised gain = current value − cost of the units still held.
+
+**Q37. What if the client tries to redeem more than they hold?**
+It's refused with the maximum they can redeem. If the amount is within one paisa of the whole holding (because the value
+shown is rounded), it sells exactly the units held, so no dust is left behind.
+
+**Q38. How do SIPs work without a real clock?**
+A SIP plan has an amount, a day of the month and a start date. **Pay due instalments** processes every instalment up to
+today at that day's NAV, as a normal purchase marked SIP.
+
+## 8. AI
+
+**Q39. What does the AI do, and what doesn't it do?**
+It **explains**: portfolio value, gains, allocation, transactions, SIP maths, terms such as NAV or ELSS. For admins, it
+summarises a client's onboarding. It **never calculates and never decides**. It can't approve anyone, and it has no
+tool that changes data (R12.1, R12.5).
+
+**Q40. How do you stop it inventing numbers?**
+- The model gets 11 read-only **tools**, for example `get_portfolio`, `get_transactions`, `scheme_performance` and
+  `sip_calculator`. The server computes every figure in C#.
+- The model calls the tools and writes the answer.
+- A grounding check then compares every ₹ amount and % in the answer with the tool outputs, and flags any it can't
+  trace (R12.3, [ADR-002](../decisions/ADR-002-ground-ai-in-simulator-tools.md)).
+
+**Q41. Which AI model, and does it need a key?**
+AIWealth Advisor: a Qwen 2.5 model (7B by default) running in a private Ollama instance on `127.0.0.1:11535`, on this
+PC. No data leaves the PC and no key is needed. If it isn't running, a deterministic rules engine answers ("Rules
+mode"). Every answer shows which mode produced it (R1.6, R12.6, [ADR-006](../decisions/ADR-006-private-local-model.md)).
+
+**Q42. Why 7B and not 3B?**
+I measured it. On an 80-question evaluation with known correct answers, 7B passed 72.5% and 3B 61.2%. 3B is about three
+times faster, so it's the option for a slow PC ([docs/ai-eval](../ai-eval/README.md)).
+
+**Q43. What is the scenario simulator?**
+A deterministic SIP calculator in C# (`Services/ScenarioCalculator.cs`). Each month the instalment is added, then the pot
+grows by the monthly rate that compounds to the assumed yearly return, (1 + R)^(1/12) − 1. There's an optional yearly
+step-up and lump sum. It's labelled as an illustration, not a guarantee or recommendation (R12.4).
+
+**Q44. Can one client's data leak to another through the AI?**
+No. The tools are built for one client only: the signed-in client, or, for an admin, the client they opened. They read
+nothing else. Every AI call is logged in `AIAnalysisLogs` with the feature, the mode and the tools used.
+
+## 9. Testing
+
+**Q45. How did you test it?**
+305 automated xUnit tests, all passing. They fall into five layers:
+- Rule tests: status machine, requirements matrix, readiness, trade maths, CSV.
+- Workflow contract tests: each scenario runs on both the in-memory store and a real SQL Server test database.
+- A seed test that proves the SQL seed and the demo data are the same world.
+- Web tests that drive the real app over HTTP, including antiforgery and access checks.
+- AI tests.
+
+The formal list is [TEST-CASES.md](TEST-CASES.md).
+
+**Q46. Is the central workflow tested end to end?**
+Yes. `WebAppTests.Register_onboard_review_correct_verify_activate_and_invest` registers a client over HTTP, then:
+1. fills in all 7 steps and submits;
+2. the admin requests a change, and the client corrects it and resubmits;
+3. the admin verifies and marks the client investment-ready;
+4. the client buys a fund (R16.1).
+
+**Q47. How do the SQL tests avoid damaging the real database?**
+They create a throwaway database, `AIWealthSimulatorDB_Tests`, run the real scripts into it, and drop it afterwards. If
+no SQL Server answers, those tests are skipped instead of failing.
+
+## 10. Limitations and next steps
+
+**Q48. What are the limitations?**
+- The NAVs are synthetic.
+- There is one admin workflow without maker-checker: the same admin may assist and verify, although it's recorded.
+- Documents are stored in the database, which is fine for a demo but not at scale.
+- The local AI needs a reasonably fast PC and still makes mistakes, which is why its answers are grounded and labelled.
+
+**Q49. What would you add next?**
+- Maker-checker (a second admin must verify what another assisted).
+- Real AMFI NAV history, where its licence allows.
+- Email notifications for requested changes.
+- Moving documents to file storage.
+
+**Q50. What did you learn?**
+To put each rule in one place and test it from both sides. Also that an AI feature is only trustworthy if the numbers
+come from code, and that concurrency and audit trails have to be designed in from the start, not added later.

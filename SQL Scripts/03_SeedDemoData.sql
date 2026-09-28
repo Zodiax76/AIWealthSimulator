@@ -343,7 +343,7 @@ VALUES
    The daily log return is  (mu - sigma^2/2)/252 + sigma/sqrt(252) * z,  where z is a standard normal number made
    from a SHA-256 hash of the scheme code and date (Box-Muller). The NAV on a date is
        StartNav * EXP(sum of the daily returns up to that date),
-   so the same date always has the same NAV on every PC. Services/NavGenerator.cs uses the same formula to add new days.
+   so the same date always has the same NAV on every PC. Models/NavGenerator.cs uses the same formula to add new days.
 */
 DECLARE @NavStart DATE = '2023-01-02', @Today DATE = CAST(SYSDATETIME() AS DATE);
 

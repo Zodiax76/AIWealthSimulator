@@ -7,182 +7,187 @@ Status: ☐ not started · ◐ in progress · ☑ done and verified · ✎ chang
 
 Brief sections 19 and 20 set the way of working, not features. They are covered by the phase plan in [DESIGN.md](../DESIGN.md).
 
+Last audited 28 Sep 2026 against commit `acdd969`: `dotnet test AIWealthSimulator.slnx` passed 305 of 305, none skipped, with SQL Server Express running.
+Test names are `Class.Method`. `WorkflowContractTests.*` are written once and run twice, as `InMemoryWorkflowTests` and
+`SqlWorkflowTests` (ADO.NET on a throwaway SQL Server database). `StatusMachineTests`, `RequirementsMatrixTests`,
+`DocumentValidatorTests`, `ScenarioCalculatorTests`, `NavGeneratorTests` and `DemoSeederTests` are in `RulesTests.cs`.
+
 ## 1. Environment and stack
 
-| ID | Requirement | Status |
-|---|---|---|
-| R1.1 | ASP.NET Core MVC, C#, a single web project (no separate UI/BAL/DAL projects) | ☐ |
-| R1.2 | ADO.NET for all database access: `SqlConnection`, `SqlCommand`, `SqlDataReader`, `SqlDataAdapter` where it fits, `SqlTransaction` for all-or-nothing work. No Entity Framework | ☐ |
-| R1.3 | SQL Server database `AIWealthSimulatorDB`, built from scripts | ☐ |
-| R1.4 | HTML, CSS, Bootstrap, JavaScript. Chart.js for charts where useful | ☐ |
-| R1.5 | Git and GitHub, repository `AIWealthSimulator` | ☐ |
-| R1.6 | AI that works in demo mode without a paid API key | ☐ |
-| R1.7 | Nothing needs installing without a stated reason | ☐ |
-| R1.8 | Folders: Controllers, Models, Views, Data (ADO.NET), Services (only where useful), wwwroot, SQL Scripts, Tests. Each folder and major class explained in simple language | ☐ |
-| R1.9 | Educational simulator only: no real investments, payments or links to real transaction systems | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R1.1 | ASP.NET Core MVC, C#, a single web project (no separate UI/BAL/DAL projects) | ☑ | `AIWealthSimulator.csproj` is the only web project; `Launcher/` is just the start-up exe, not a layer |
+| R1.2 | ADO.NET for all database access: `SqlConnection`, `SqlCommand`, `SqlDataReader`, `SqlDataAdapter` where it fits, `SqlTransaction` for all-or-nothing work. No Entity Framework | ☑ | `Data/Db.cs`; `Data/ReportRepository.cs` (SqlDataAdapter); `Data/InvestmentRepository.cs` (SqlTransaction); only package is Microsoft.Data.SqlClient; `SqlWorkflowTests.*` |
+| R1.3 | SQL Server database `AIWealthSimulatorDB`, built from scripts | ☑ | `SQL Scripts/01..04`, `Data/SqlScriptRunner.cs`; `SqlSeedTests.*` build it from the scripts |
+| R1.4 | HTML, CSS, Bootstrap, JavaScript. Chart.js for charts where useful | ☑ | `wwwroot/lib/bootstrap`, `wwwroot/lib/chartjs`, `wwwroot/js/site.js`; charts on `Views/Admin/Index`, `Reports/Overview`, `Investment/Scheme`, `Investment/Calculator` |
+| R1.5 | Git and GitHub, repository `AIWealthSimulator` | ☑ | Private repo `Zodiax76/AIWealthSimulator`; `origin/college-brief` = local HEAD (checked with `git ls-remote`) |
+| R1.6 | AI that works in demo mode without a paid API key | ✎ | `Services/LocalChatModel.cs` (local model), `RuleBasedInsights` in `Services/AIService.cs`; `AdvisorTests.With_the_local_AI_switched_off_the_service_answers_from_rules` |
+| R1.7 | Nothing needs installing without a stated reason | ☑ | One NuGet package; installs listed in "Decisions"; `LocalAI/README.md` says why the optional AI engine is needed |
+| R1.8 | Folders: Controllers, Models, Views, Data (ADO.NET), Services (only where useful), wwwroot, SQL Scripts, Tests. Each folder and major class explained in simple language | ☑ | `docs/DESIGN.md` §2; a class-level `/// <summary>` in every file in `Controllers/`, `Services/`, `Data/`, `Models/` |
+| R1.9 | Educational simulator only: no real investments, payments or links to real transaction systems | ☑ | Footer in `Views/Shared/_Layout.cshtml`; the only outbound call is the local AI: `LocalAiTests.Requests_go_to_the_private_instance_with_model_options_and_tools` |
 
 ## 2. Portal, login and security (brief §4)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R2.1 | Landing page with two separate options: **Admin Login** and **Client Login** | ☐ |
-| R2.2 | Role-based authorisation on controller actions, not just hidden menus. Clients can't reach admin pages | ☐ |
-| R2.3 | Hashed passwords (never plaintext), auth cookies, roles or policies, session where needed, proper logout | ☐ |
-| R2.4 | Demo admin created only by a development seed. No production credentials or secrets in git | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R2.1 | Landing page with two separate options: **Admin Login** and **Client Login** | ☑ | `Views/Home/Index.cshtml`, `AccountController`; `WebAppTests.The_landing_page_offers_separate_admin_and_client_sign_in` |
+| R2.2 | Role-based authorisation on controller actions, not just hidden menus. Clients can't reach admin pages | ☑ | `[Authorize(Roles = ...)]` on every controller; `WebAppTests.A_client_cannot_open_admin_pages`, `Signed_out_visitors_are_sent_to_the_right_sign_in_page` |
+| R2.3 | Hashed passwords (never plaintext), auth cookies, roles or policies, session where needed, proper logout | ☑ | `Program.cs` (PasswordHasher, cookie); `WorkflowContractTests.Registration_creates_the_login_account_onboarding_and_section_rows`, `Five_wrong_passwords_lock_the_account_even_against_the_right_one` (logout has no test) |
+| R2.4 | Demo admin created only by a development seed. No production credentials or secrets in git | ☑ | `SQL Scripts/03_SeedDemoData.sql`, `Data/DemoSeeder.cs`; `SqlSeedTests.The_seeded_demo_logins_work_through_the_ADO_NET_repositories` |
 
 ## 3. Client onboarding (brief §5)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R3.1 | Step 1, registration: full name, email, mobile, password, confirm password. Required fields checked; duplicate accounts blocked | ☐ |
-| R3.2 | Step 2, KYC: demo UCC, PAN-like demo identifier, date of birth, client type (Individual, Joint, NRE/NRO, Minor). Synthetic identifiers only, never checked against real databases | ☐ |
-| R3.3 | Step 3, personal information that depends on the client type | ☐ |
-| R3.4 | Step 4, nominees: add one or more, edit, remove, or record an allowed opt-out | ☐ |
-| R3.5 | Step 5, synthetic bank details. No real credentials, PINs or OTPs | ☐ |
-| R3.6 | Step 6, demo document upload with file type and size checks. Labelled as a demo; never claims real KYC verification | ☐ |
-| R3.7 | Step 7, review of everything entered, with edit links, then submit. Status becomes `SubmittedForVerification` | ☐ |
-| R3.8 | The client can see their progress and any action they need to take | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R3.1 | Step 1, registration: full name, email, mobile, password, confirm password. Required fields checked; duplicate accounts blocked | ☑ | `ViewModels/RegistrationViewModel.cs`; `WorkflowContractTests.The_same_email_cannot_register_twice` |
+| R3.2 | Step 2, KYC: demo UCC, PAN-like demo identifier, date of birth, client type (Individual, Joint, NRE/NRO, Minor). Synthetic identifiers only, never checked against real databases | ✎ | `Views/Onboarding/Kyc.cshtml`, `OnboardingService.SaveKycAsync`; `WorkflowContractTests.A_PAN_can_be_the_primary_holder_of_only_one_account` |
+| R3.3 | Step 3, personal information that depends on the client type | ☑ | `Views/Onboarding/Personal.cshtml`; `WorkflowContractTests.Every_client_type_can_complete_onboarding_and_submit` |
+| R3.4 | Step 4, nominees: add one or more, edit, remove, or record an allowed opt-out | ◐ | `OnboardingController.SaveNominee/RemoveNominee/OptOut`; `RequirementsMatrixTests.Nominee_shares_can_never_exceed_100_percent`. No test edits, removes or opts out |
+| R3.5 | Step 5, synthetic bank details. No real credentials, PINs or OTPs | ☑ | `Views/Onboarding/Bank.cshtml` (warning, last 4 digits only); `WorkflowContractTests.An_assisted_edit_records_old_and_new_values_the_reason_and_the_admin` (masked) |
+| R3.6 | Step 6, demo document upload with file type and size checks. Labelled as a demo; never claims real KYC verification | ☑ | `Services/DocumentValidator.cs`, banner in `Views/Onboarding/Documents.cshtml`; `DocumentValidatorTests.*` |
+| R3.7 | Step 7, review of everything entered, with edit links, then submit. Status becomes `SubmittedForVerification` | ☑ | `Views/Onboarding/Review.cshtml`, `OnboardingService.SubmitAsync`; `WorkflowContractTests.Every_client_type_can_complete_onboarding_and_submit` |
+| R3.8 | The client can see their progress and any action they need to take | ☑ | `Views/Shared/_OnboardingHeader.cshtml`, `Views/Client/Dashboard.cshtml`; `WebAppTests.Every_client_sees_their_own_status_and_the_onboarding_pages` |
 
 ## 4. Onboarding status system (brief §6)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R4.1 | Statuses: NotStarted, InProgress, SubmittedForVerification, VerificationInProgress, ChangesRequested, Verified, InvestmentReady, Rejected | ☐ |
-| R4.2 | Allowed transitions defined and enforced | ☐ |
-| R4.3 | Client dashboard shows: current status, completed steps, pending steps, admin verification status, requested corrections, next action, and whether investing is available | ☐ |
-| R4.4 | No simulated investing until the client is `InvestmentReady` | ☐ |
-| R4.5 | `Verified` alone doesn't allow investing if any required step is incomplete | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R4.1 | Statuses: NotStarted, InProgress, SubmittedForVerification, VerificationInProgress, ChangesRequested, Verified, InvestmentReady, Rejected | ☑ | `Models/Constants.cs` (OnboardingStatuses), SQL CHECK; `StatusMachineTests.Every_status_is_in_the_table_and_every_target_is_a_real_status` |
+| R4.2 | Allowed transitions defined and enforced | ☑ | `Services/OnboardingStatusMachine.cs`; `StatusMachineTests.Shortcuts_are_refused`, `WorkflowContractTests.A_status_move_based_on_an_old_status_is_refused` |
+| R4.3 | Client dashboard shows: current status, completed steps, pending steps, admin verification status, requested corrections, next action, and whether investing is available | ☑ | `Views/Client/Dashboard.cshtml`; `WebAppTests.Arjun_sees_the_corrections_operations_asked_for`, `Every_client_sees_their_own_status_and_the_onboarding_pages` |
+| R4.4 | No simulated investing until the client is `InvestmentReady` | ☑ | `PortfolioService.BlockedReason`; `WorkflowContractTests.Investing_is_blocked_until_the_client_is_investment_ready` |
+| R4.5 | `Verified` alone doesn't allow investing if any required step is incomplete | ☑ | `ReadinessService.Evaluate`; `WorkflowContractTests.Verify_and_Mark_Investment_Ready_are_separate_and_each_is_checked_on_the_server` |
 
 ## 5. Admin dashboard, search and list (brief §7)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R5.1 | Summary cards: total clients, awaiting verification, incomplete onboarding, changes requested, verified, investment-ready | ☐ |
-| R5.2 | Search by UCC, PAN/demo id, full name, email, mobile, client type or onboarding status | ☐ |
-| R5.3 | Filtering, sorting, pagination, and a clear search/reset | ☐ |
-| R5.4 | Search runs as parameterised SQL on the server (no loading every record to filter in the browser) | ☐ |
-| R5.5 | List columns: name, UCC, email, mobile, client type, registration date, onboarding status, verification status, investment-ready status, actions | ☐ |
-| R5.6 | Actions: view details, review onboarding, assist client, request corrections, verify, mark investment-ready (only when all conditions are met), view reports | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R5.1 | Summary cards: total clients, awaiting verification, incomplete onboarding, changes requested, verified, investment-ready | ☑ | `Views/Admin/Index.cshtml`, `SQL Scripts/04_StoredProcedures.sql` (usp_GetAdminDashboardCounts); `WorkflowContractTests.The_dashboard_counts_clients_in_each_state` |
+| R5.2 | Search by UCC, PAN/demo id, full name, email, mobile, client type or onboarding status | ☑ | `04_StoredProcedures.sql` (usp_SearchClients); `WorkflowContractTests.Admin_search_finds_clients_by_UCC_PAN_name_type_and_status_one_page_at_a_time` (mobile not tested) |
+| R5.3 | Filtering, sorting, pagination, and a clear search/reset | ☑ | `Views/Admin/Clients.cshtml`; same search test (sort, page size), `WebAppTests.Every_admin_page_renders_for_every_demo_client` |
+| R5.4 | Search runs as parameterised SQL on the server (no loading every record to filter in the browser) | ☑ | usp_SearchClients with `OFFSET/FETCH`, `Data/AdminRepository.cs`; `SqlWorkflowTests.Admin_search_finds_clients_by_UCC_PAN_name_type_and_status_one_page_at_a_time` |
+| R5.5 | List columns: name, UCC, email, mobile, client type, registration date, onboarding status, verification status, investment-ready status, actions | ☑ | `Views/Admin/Clients.cshtml`; `WebAppTests.Every_admin_page_renders_for_every_demo_client` |
+| R5.6 | Actions: view details, review onboarding, assist client, request corrections, verify, mark investment-ready (only when all conditions are met), view reports | ◐ | List rows have View, Review, Assist, Reports. Request corrections, Verify and Mark ready are only on the client record (`Views/Admin/Client.cshtml`) |
 
 ## 6. Admin client detail and verification (brief §8)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R6.1 | Profile in sections or tabs: registration, KYC, personal, joint holders, NRE/NRO, guardian and minor, nominees, bank, documents, onboarding progress, verification history, reports, admin notes and activity | ☐ |
-| R6.2 | Each section marked Pending review, Verified, Changes required, or Not applicable | ☐ |
-| R6.3 | Remarks when requesting changes or verifying | ☐ |
-| R6.4 | Who did each action, and when, is recorded | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R6.1 | Profile in sections or tabs: registration, KYC, personal, joint holders, NRE/NRO, guardian and minor, nominees, bank, documents, onboarding progress, verification history, reports, admin notes and activity | ☑ | Tabs in `Views/Admin/Client.cshtml`, section cards in `Views/Shared/_ProfileSections.cshtml`; `WebAppTests.Every_admin_page_renders_for_every_demo_client` |
+| R6.2 | Each section marked Pending review, Verified, Changes required, or Not applicable | ☑ | `ReviewStatuses`, table `OnboardingSectionStatus`; `WorkflowContractTests.Registration_creates_the_login_account_onboarding_and_section_rows`, `A_rejected_document_sends_the_documents_section_back` |
+| R6.3 | Remarks when requesting changes or verifying | ☑ | `VerificationService` (remark required for changes, optional for verify); `WorkflowContractTests.Requested_corrections_go_back_to_the_client_who_fixes_them_and_resubmits` |
+| R6.4 | Who did each action, and when, is recorded | ☑ | Tables `ClientVerificationHistory`, `AdminActivityLog`; `WorkflowContractTests.Verify_and_Mark_Investment_Ready_are_separate_and_each_is_checked_on_the_server` |
 
 ## 7. Admin-assisted onboarding (brief §9, a core feature)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R7.1 | Workflow: search, open the record, find the incomplete or wrong section, **Assist Client / Edit Onboarding**, save, audit log, progress recalculated, client sees the update and remarks, verification continues | ☐ |
-| R7.2 | Covers: registered but no personal details, no nominee, no bank details, wrong information, an invalid document, and a submission needing corrections | ☐ |
-| R7.3 | Never silently overwrites: previous and new values recorded for important changes | ☐ |
-| R7.4 | Log records admin id, time, client id, section and reason | ☐ |
-| R7.5 | Client-entered and admin-assisted information are told apart | ☐ |
-| R7.6 | The admin can ask the client to confirm sensitive corrections | ☐ |
-| R7.7 | The admin can't impersonate the client or see their password | ☐ |
-| R7.8 | The admin can't mark unverified information as verified to skip onboarding | ☐ |
-| R7.9 | Investment-ready is impossible while mandatory requirements are incomplete | ☐ |
-| R7.10 | Any allowed exception needs a reason, is recorded, and never skips essential checks | ☐ |
-| R7.11 | The UI makes it obvious when an admin is editing on a client's behalf | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R7.1 | Workflow: search, open the record, find the incomplete or wrong section, **Assist Client / Edit Onboarding**, save, audit log, progress recalculated, client sees the update and remarks, verification continues | ☑ | `Controllers/AssistController.cs`, `OnboardingService`; `WebAppTests.An_admin_fills_in_a_stuck_clients_bank_details_and_the_change_is_logged` |
+| R7.2 | Covers: registered but no personal details, no nominee, no bank details, wrong information, an invalid document, and a submission needing corrections | ◐ | Assist pages exist for every step. Tested: bank, KYC, personal, holder. No test for an assisted nominee, an assisted upload, or `ResumeReview` |
+| R7.3 | Never silently overwrites: previous and new values recorded for important changes | ☑ | Table `AdminAssistanceLog` (OldValue, NewValue); `WorkflowContractTests.An_assisted_edit_records_old_and_new_values_the_reason_and_the_admin` |
+| R7.4 | Log records admin id, time, client id, section and reason | ☑ | `AdminAssistanceLog` columns; same test, plus `WorkflowContractTests.An_assisted_edit_needs_a_reason_and_must_change_something` |
+| R7.5 | Client-entered and admin-assisted information are told apart | ☑ | `EnteredByRole`, `LastEditedByRole`, "Assisted" tag in `_ProfileSections.cshtml`; `WorkflowContractTests.An_assisted_edit_records_old_and_new_values_the_reason_and_the_admin` |
+| R7.6 | The admin can ask the client to confirm sensitive corrections | ☑ | `OnboardingController.Respond`; `WorkflowContractTests.A_change_waiting_for_the_clients_confirmation_cannot_be_verified_until_confirmed`, `A_disputed_change_sends_the_section_back_with_the_clients_comment` |
+| R7.7 | The admin can't impersonate the client or see their password | ☑ | `AssistController` has no password field and no sign-in-as route. No test: there is nothing to call |
+| R7.8 | The admin can't mark unverified information as verified to skip onboarding | ☑ | `VerificationService.ReviewSectionAsync`; `WorkflowContractTests.An_admin_cannot_verify_a_section_that_is_incomplete` |
+| R7.9 | Investment-ready is impossible while mandatory requirements are incomplete | ☑ | `VerificationService.MarkInvestmentReadyAsync`; `WorkflowContractTests.Verify_and_Mark_Investment_Ready_are_separate_and_each_is_checked_on_the_server` |
+| R7.10 | Any allowed exception needs a reason, is recorded, and never skips essential checks | ✎ | No override path exists in `VerificationService` or `ReadinessService`; see "Decisions" |
+| R7.11 | The UI makes it obvious when an admin is editing on a client's behalf | ◐ | Banner in `Views/Shared/_OnboardingHeader.cshtml`. No test checks that it appears on the assist pages |
 
 ## 8. Verification and investment readiness (brief §10)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R8.1 | Workflow: registration, onboarding, submission, admin review, corrections, verification, investment ready | ☐ |
-| R8.2 | Separate **Verify Client** and **Mark Investment Ready** actions | ☐ |
-| R8.3 | Readiness checks: required details, type-specific details, nominee decision, bank details, document checks, no open mandatory corrections, required sections approved by an admin | ☐ |
-| R8.4 | Readiness worked out on the server, never trusted from the browser | ☐ |
-| R8.5 | If not ready, the admin sees exactly what's missing | ☐ |
-| R8.6 | Once ready: status updated, approving admin, time and notes recorded, investing unlocked | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R8.1 | Workflow: registration, onboarding, submission, admin review, corrections, verification, investment ready | ☑ | `WebAppTests.Register_onboard_review_correct_verify_activate_and_invest` |
+| R8.2 | Separate **Verify Client** and **Mark Investment Ready** actions | ☑ | `AdminController.Verify`, `AdminController.MarkReady`; `WorkflowContractTests.Verify_and_Mark_Investment_Ready_are_separate_and_each_is_checked_on_the_server` |
+| R8.3 | Readiness checks: required details, type-specific details, nominee decision, bank details, document checks, no open mandatory corrections, required sections approved by an admin | ☑ | `Services/ReadinessService.cs` (10 checks); `DemoSeederTests.Every_ready_client_passes_readiness_and_the_verified_minor_can_be_made_ready` |
+| R8.4 | Readiness worked out on the server, never trusted from the browser | ☑ | `MarkReady` takes only the id and notes, then re-runs `ReadinessService`; `WorkflowContractTests.Verify_and_Mark_Investment_Ready_are_separate_and_each_is_checked_on_the_server` |
+| R8.5 | If not ready, the admin sees exactly what's missing | ☑ | Readiness checklist on the Overview tab of `Views/Admin/Client.cshtml`; the "Not ready" error lists each unmet check (same test) |
+| R8.6 | Once ready: status updated, approving admin, time and notes recorded, investing unlocked | ☑ | `ClientOnboarding.InvestmentReadyAt/ByUserId/Notes`; same test checks the admin and the notes |
 
 ## 9. Client types (brief §11)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R9.1 | Individual: one person | ☐ |
-| R9.2 | Joint: several holders, one marked primary | ☐ |
-| R9.3 | NRE/NRO: extra demo fields for the NRI case | ☐ |
-| R9.4 | Minor: minor's details plus guardian details | ☐ |
-| R9.5 | Forms and checks depend on the type (not every field for every type) | ☐ |
-| R9.6 | A requirements matrix (mandatory, optional, not applicable) per type, documented as educational assumptions rather than regulation | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R9.1 | Individual: one person | ☑ | `OnboardingRequirements`; `WorkflowContractTests.Every_client_type_can_complete_onboarding_and_submit` (Individual) |
+| R9.2 | Joint: several holders, one marked primary | ☑ | `ClientHolders.HolderRole` (Primary, Second, Third); same test (Joint), `WorkflowContractTests.Changing_the_client_type_removes_details_that_no_longer_apply` |
+| R9.3 | NRE/NRO: extra demo fields for the NRI case | ☑ | Table `ClientNriDetails`; `RequirementsMatrixTests.An_NRI_account_needs_an_NRE_or_NRO_bank_account_matching_its_details` |
+| R9.4 | Minor: minor's details plus guardian details | ☑ | Guardian row in `ClientHolders`; `RequirementsMatrixTests.A_minor_must_be_under_18_and_an_individual_18_or_over` |
+| R9.5 | Forms and checks depend on the type (not every field for every type) | ☑ | `OnboardingRequirements.Applies`; `RequirementsMatrixTests.Type_specific_sections_apply_only_to_their_type_and_minors_have_no_nominees` |
+| R9.6 | A requirements matrix (mandatory, optional, not applicable) per type, documented as educational assumptions rather than regulation | ☑ | `docs/DESIGN.md` §4.1, `Services/OnboardingRequirements.cs`; `RequirementsMatrixTests.Each_client_type_has_its_own_mandatory_documents` |
 
 ## 10. Reports (brief §12)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R10.1 | Per client: profile, onboarding completion, verification history, investment summary, holdings, transactions, profit/loss, SIP summary | ☐ |
-| R10.2 | Filters: date range and transaction type | ☐ |
-| R10.3 | View on screen, plus CSV or PDF export where practical | ☐ |
-| R10.4 | Clients see only their own reports; admins see everyone's | ☐ |
-| R10.5 | Changing an id in the URL never exposes another client | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R10.1 | Per client: profile, onboarding completion, verification history, investment summary, holdings, transactions, profit/loss, SIP summary | ☑ | `Services/ReportService.cs` (7 reports), `Views/Reports/Client.cshtml`; `WebAppTests.Every_client_page_renders_for_an_investment_ready_client` |
+| R10.2 | Filters: date range and transaction type | ☑ | Filter form in `Views/Reports/Client.cshtml`; `WorkflowContractTests.Transactions_can_be_filtered_by_date_and_type` |
+| R10.3 | View on screen, plus CSV or PDF export where practical | ☑ | `ReportService.ExportCsvAsync`; Print / Save as PDF uses the browser (`@media print` in `site.css`); `WorkflowContractTests.Transactions_export_as_CSV` |
+| R10.4 | Clients see only their own reports; admins see everyone's | ☑ | `ReportsController` (client id from the cookie; `/Reports/Admin/*` is Admin-only); `WebAppTests.A_client_cannot_open_admin_pages` |
+| R10.5 | Changing an id in the URL never exposes another client | ☑ | Client routes take no client id; `WebAppTests.A_client_cannot_download_another_clients_document` |
 
 ## 11. Investment simulator (brief §13)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R11.1 | Available only once the client is investment-ready | ☐ |
-| R11.2 | Demo schemes, scheme details and NAV history | ☐ |
-| R11.3 | Buy and redeem simulation | ☐ |
-| R11.4 | Transaction history, holdings, current value, invested amount, unrealised and realised profit/loss | ☐ |
-| R11.5 | SIP simulation | ☐ |
-| R11.6 | NAV data is AMFI history where allowed, or synthetic and clearly labelled. Never presented as live prices | ☐ |
-| R11.7 | No link to BSE StAR MF, payment systems or any real execution provider | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R11.1 | Available only once the client is investment-ready | ☑ | `PortfolioService.BlockedReason`; `WorkflowContractTests.Investing_is_blocked_until_the_client_is_investment_ready` |
+| R11.2 | Demo schemes, scheme details and NAV history | ☑ | `Views/Investment/Schemes.cshtml`, `Scheme.cshtml`; `NavGeneratorTests.*`, `WebAppTests.Every_client_page_renders_for_an_investment_ready_client` |
+| R11.3 | Buy and redeem simulation | ☑ | `InvestmentRepository.ExecuteTradeAsync`; `WorkflowContractTests.Buying_and_redeeming_use_average_cost_and_book_the_realised_gain`, `Redeeming_more_than_is_held_is_refused_and_changes_nothing` |
+| R11.4 | Transaction history, holdings, current value, invested amount, unrealised and realised profit/loss | ☑ | `Views/Investment/Holdings.cshtml`, `Transactions.cshtml`; `WorkflowContractTests.Buying_and_redeeming_use_average_cost_and_book_the_realised_gain` |
+| R11.5 | SIP simulation | ☑ | `PortfolioService.RunDueInstalmentsAsync`; `WorkflowContractTests.Due_SIP_instalments_are_paid_once_each_at_that_days_NAV` |
+| R11.6 | NAV data is AMFI history where allowed, or synthetic and clearly labelled. Never presented as live prices | ☑ | Synthetic, labelled on `Schemes`, `Scheme` and `Trade` pages; `SqlSeedTests.Every_seeded_NAV_matches_the_CSharp_generator_exactly` |
+| R11.7 | No link to BSE StAR MF, payment systems or any real execution provider | ☑ | `Services/PortfolioService.cs`; the only HttpClient is the local AI (`Program.cs`) |
 
 ## 12. AI features (brief §14)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R12.1 | AI never does the financial calculations and never approves onboarding | ☐ |
-| R12.2 | Client assistant: explain portfolio, value changes, allocation, invested vs current value, transaction history, SIP maths, and terminology | ☐ |
-| R12.3 | Portfolio explanation uses values the server calculated; the AI can't invent holdings, returns, NAVs, transactions or client data | ☐ |
-| R12.4 | Scenario simulator: monthly SIP, duration, assumed annual return, worked out in deterministic C#, labelled as an illustration and not a guarantee or recommendation | ☐ |
-| R12.5 | Admin AI summaries: onboarding progress, incomplete sections, verification remarks, client report summaries. Only an admin can verify or approve | ☐ |
-| R12.6 | Synthetic data only; nothing sent to an outside AI service; no leaks between clients; no keys in code; mock mode without a key; AI content labelled; AI output explanatory, not authoritative | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R12.1 | AI never does the financial calculations and never approves onboarding | ☑ | `AdvisorToolbox` read-only tools; `AdvisorTests.project_goal_returns_exactly_what_the_simulator_computes`, `WebAppTests.The_admin_AI_summary_answers_in_mock_mode_without_changing_anything` |
+| R12.2 | Client assistant: explain portfolio, value changes, allocation, invested vs current value, transaction history, SIP maths, and terminology | ◐ | Local model does all of it through tools (`LocalAiTests.lookup_knowledge_returns_approved_explanations`). Mock mode ignores the question and repeats the same portfolio observations |
+| R12.3 | Portfolio explanation uses values the server calculated; the AI can't invent holdings, returns, NAVs, transactions or client data | ☑ | `Services/GroundingCheck.cs` flags (doesn't block) unsupported figures; `LocalAiTests.Figures_no_tool_produced_are_flagged` |
+| R12.4 | Scenario simulator: monthly SIP, duration, assumed annual return, worked out in deterministic C#, labelled as an illustration and not a guarantee or recommendation | ☑ | `Services/ScenarioCalculator.cs` (Disclaimer), `Views/Investment/Calculator.cshtml`; `ScenarioCalculatorTests.A_flat_SIP_matches_the_future_value_of_an_annuity_due` |
+| R12.5 | Admin AI summaries: onboarding progress, incomplete sections, verification remarks, client report summaries. Only an admin can verify or approve | ◐ | `AIService.SummariseClientAsync`; `WebAppTests.The_admin_AI_summary_answers_in_mock_mode_without_changing_anything`. The summary covers onboarding only: no report summary (portfolio, transactions, P&L) |
+| R12.6 | Synthetic data only; nothing sent to an outside AI service; no leaks between clients; no keys in code; mock mode without a key; AI content labelled; AI output explanatory, not authoritative | ☑ | Client id from the cookie in `AIController`; "Local AI"/"Mock mode" labels in `_Copilot.cshtml`; `WorkflowContractTests.AI_requests_are_logged_with_their_mode` |
 
 ## 13. Database (brief §15–16)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R13.1 | New database `AIWealthSimulatorDB`, normalised, with no redundant tables | ☐ |
-| R13.2 | Every table has a primary key, foreign keys, types, required fields, constraints, and indexes where useful | ☐ |
-| R13.3 | Scripts `01_CreateDatabase.sql`, `02_CreateTables.sql`, `03_SeedDemoData.sql`, plus stored procedures and sample queries | ☐ |
-| R13.4 | Synthetic seed clients covering all four types and several onboarding states | ☐ |
-| R13.5 | Exact steps for running the scripts in SSMS | ☐ |
-| R13.6 | ADO.NET operations: register, authenticate, search clients, load profile, save onboarding section, update details, record verification, update status, mark investment-ready, load reports, create simulated order, update portfolio, load AI context | ☐ |
-| R13.7 | Parameterised queries only; `using` for every resource; async where it fits; transactions for multi-step money operations | ☐ |
-| R13.8 | Authorisation never trusts a user id sent by the browser | ☐ |
-| R13.9 | Connection string kept out of committed source | ☐ |
-| R13.10 | ADO.NET code explained simply, for the viva | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R13.1 | New database `AIWealthSimulatorDB`, normalised, with no redundant tables | ✎ | `SQL Scripts/02_CreateTables.sql` (21 tables); table list differs from the brief, see "Decisions" |
+| R13.2 | Every table has a primary key, foreign keys, types, required fields, constraints, and indexes where useful | ☑ | `02_CreateTables.sql`: 21 primary keys, 39 foreign keys, 60 CHECKs, 15 extra indexes; `SqlSeedTests.*` run it |
+| R13.3 | Scripts `01_CreateDatabase.sql`, `02_CreateTables.sql`, `03_SeedDemoData.sql`, plus stored procedures and sample queries | ☑ | `SQL Scripts/01..05` (`04_StoredProcedures.sql`, `05_SampleQueries.sql`); `SqlSeedTests.*` |
+| R13.4 | Synthetic seed clients covering all four types and several onboarding states | ☑ | `03_SeedDemoData.sql` (9 clients, 4 types, 8 statuses); `SqlSeedTests.The_SQL_seed_and_the_in_memory_demo_world_have_the_same_clients_and_statuses` |
+| R13.5 | Exact steps for running the scripts in SSMS | ☑ | `docs/college/SETUP-SSMS.md`; run order in the `01_CreateDatabase.sql` header |
+| R13.6 | ADO.NET operations: register, authenticate, search clients, load profile, save onboarding section, update details, record verification, update status, mark investment-ready, load reports, create simulated order, update portfolio, load AI context | ☑ | `Data/*Repository.cs` (an order is a `Transactions` row); every `SqlWorkflowTests.*` scenario goes through them |
+| R13.7 | Parameterised queries only; `using` for every resource; async where it fits; transactions for multi-step money operations | ☑ | `Data/Db.cs` (AddParam), `await using` throughout; `SqlWorkflowTests.Redeeming_more_than_is_held_is_refused_and_changes_nothing` |
+| R13.8 | Authorisation never trusts a user id sent by the browser | ☑ | `User.GetClientId()` from the cookie in every client controller; `WebAppTests.A_client_cannot_download_another_clients_document` |
+| R13.9 | Connection string kept out of committed source | ✎ | `appsettings.json` holds a Windows-authentication string with no password; see "Decisions" |
+| R13.10 | ADO.NET code explained simply, for the viva | ☑ | `docs/college/VIVA.md`, `docs/DESIGN.md` §13, the pattern comment in `Data/Db.cs` |
 
 ## 14. GitHub (brief §17)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R14.1 | Guide: local solution, `git init`, create the GitHub repo, connect, commit, push, clone on another PC, restore and run, recreate the database | ☐ |
-| R14.2 | Repo holds source, SQL scripts, seed data, setup steps and docs, and no passwords, keys, real data, secrets or production connection strings | ☐ |
-| R14.3 | Never ask for the GitHub password or token; never claim a push that wasn't verified | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R14.1 | Guide: local solution, `git init`, create the GitHub repo, connect, commit, push, clone on another PC, restore and run, recreate the database | ☑ | `docs/college/GITHUB-GUIDE.md` |
+| R14.2 | Repo holds source, SQL scripts, seed data, setup steps and docs, and no passwords, keys, real data, secrets or production connection strings | ✎ | `Database/AIWealthSimulatorDB.bak` is committed on purpose; see "Decisions" |
+| R14.3 | Never ask for the GitHub password or token; never claim a push that wasn't verified | ☑ | Way-of-working rule; the last push was checked with `git ls-remote origin college-brief` |
 
 ## 15. Project quality (brief §18)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R15.1 | Clear home page, separate logins, professional responsive Bootstrap dashboards | ☐ |
-| R15.2 | Validation messages, error handling, loading indicators, search and filters, progress indicators | ☐ |
-| R15.3 | Demo data and useful charts | ☐ |
-| R15.4 | Meaningful comments | ☐ |
-| R15.5 | README, setup steps, project report outline, database relationship diagram, workflow diagram, test cases, viva questions and answers | ☐ |
-| R15.6 | No needless enterprise architecture, microservices or paid infrastructure | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R15.1 | Clear home page, separate logins, professional responsive Bootstrap dashboards | ☑ | `Views/Home/Index.cshtml`, `Views/Admin/Index.cshtml`, `Views/Client/Dashboard.cshtml`; `WebAppTests.Every_admin_page_renders_for_every_demo_client` |
+| R15.2 | Validation messages, error handling, loading indicators, search and filters, progress indicators | ☑ | ViewModel attributes, `/Home/Error`, busy buttons in `site.js`, onboarding stepper; `WebAppTests.An_assisted_edit_without_a_reason_is_refused` |
+| R15.3 | Demo data and useful charts | ☑ | `03_SeedDemoData.sql`, `Data/DemoSeeder.cs`; Chart.js funnel, client types, AUM, NAV and calculator charts |
+| R15.4 | Meaningful comments | ☑ | XML summaries on every class; "why" comments in `Data/`, `Services/` and the SQL scripts |
+| R15.5 | README, setup steps, project report outline, database relationship diagram, workflow diagram, test cases, viva questions and answers | ☑ | `README.md`, `docs/college/REPORT-OUTLINE.md`, ER diagram in `docs/DATABASE.md`, `docs/DESIGN.md` §5 and §7, `docs/college/TEST-CASES.md`, `docs/college/VIVA.md` |
+| R15.6 | No needless enterprise architecture, microservices or paid infrastructure | ☑ | One web project, one NuGet package, SQL Server Express, a free local AI (`docs/DESIGN.md` §1) |
 
 ## 16. Central workflow (final requirement)
 
-| ID | Requirement | Status |
-|---|---|---|
-| R16.1 | End to end: client registers, completes onboarding, admin searches and reviews, admin assists where needed, admin verifies, system checks readiness, admin activates investing, client uses the simulated fund portal and AI assistant. Proven by an automated test and a scripted demo | ☐ |
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R16.1 | End to end: client registers, completes onboarding, admin searches and reviews, admin assists where needed, admin verifies, system checks readiness, admin activates investing, client uses the simulated fund portal and AI assistant. Proven by an automated test and a scripted demo | ◐ | `WebAppTests.Register_onboard_review_correct_verify_activate_and_invest` and the demo in `README.md`. The automated test leaves out the assist step and the client's AI assistant |
 
 ## Decisions
 
@@ -192,3 +197,10 @@ Changes to the brief, with reasons. The owner asked for these calls to be made w
 |---|---|---|
 | 2026-09-26 | Evolve the existing `AIWealthSimulator` project instead of starting a new one | Chosen by the owner. The brief assumed there was no project yet |
 | 2026-09-26 | Install SQL Server Express, sqlcmd, SSMS, GitHub CLI and Visual Studio 2026 Community on this PC | Chosen by the owner. None were installed, and the database code can't be checked without SQL Server |
+| 2026-09-28 | R3.2: the system allots the demo UCC (`AIW` and 6 digits) at registration and shows it at step 2. The client doesn't type it in | As a broker would. It avoids clashes and made-up codes |
+| 2026-09-28 | R13.1: the brief's separate order table is merged into `Transactions` | A simulated order executes at once, so an order table would copy every transaction row |
+| 2026-09-28 | R13.1: KYC fields (PAN, date of birth) live on `ClientHolders`, not in a `ClientKYCDetails` table. `DemoClients` is called `Clients` | KYC belongs to a person, and a joint or minor account has several people. One row per person avoids repeated KYC columns. Everything is demo data, so the prefix added nothing |
+| 2026-09-28 | R1.6: the AI is AIWealth Advisor, a private local Ollama model on this PC (7B by default, 3B for slow PCs), not a paid cloud API. When it isn't running, a rule-based mock mode answers | Free, no key to manage, and no client data leaves the PC. The app still works without the model |
+| 2026-09-28 | R13.9: `appsettings.json` is committed with its connection string | It uses Windows authentication to `.\SQLEXPRESS`, so there is no user name or password in it. Anything secret goes in user secrets or `ConnectionStrings__WealthDb` |
+| 2026-09-28 | R14.2: the database backup `Database/AIWealthSimulatorDB.bak` is committed | The owner asked for it. The repo is private (the GitHub API returns 404 without sign-in), and the backup holds synthetic data only: every email in it ends `@aiwealth.local` |
+| 2026-09-28 | R7.10: there is no exception or override path at all. Verify and Mark Investment Ready always run the full readiness check | Nothing can skip a check, so there is nothing to record. The only allowances are rules every client gets: nominee opt-out, the optional bank proof, and an optional PAN for a minor |

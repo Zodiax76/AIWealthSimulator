@@ -1,59 +1,44 @@
-# AIWealthSimulator
+# AI Wealth Simulator
 
-An AI-driven mutual-fund wealth simulator for Indian investors, built with ASP.NET Core MVC (.NET 10), Dapper and SQL Server.
+An educational mutual-fund platform for Indian investors: client onboarding, back-office verification and a fund
+simulator, with an AI assistant that explains but never decides. Built with ASP.NET Core MVC (.NET 10), plain ADO.NET and
+SQL Server.
 
-A user opens a simulated account through a realistic six-step KYC onboarding, gets a SEBI-style risk profile, and invests
-in a catalogue of fictional mutual funds. Each financial goal is projected with a 2,000-path Monte Carlo simulation, and the
-user can try what-ifs and stress tests. An AI co-pilot, **AIWealth Advisor**, explains the results. It is a private
-local model that runs entirely on this PC. It calls the simulator as tools, so every number in its answer comes from the
-engine rather than the model's own arithmetic, and any figure it can't trace to a tool is flagged. An operations back office
-reviews applications and reports on AUM and the onboarding funnel.
+A client registers, completes a 7-step onboarding that adapts to their client type (Individual, Joint, NRE/NRO or Minor)
+and submits it. An admin searches for the client, reviews each section, fixes problems on the client's behalf where
+needed (every change is audited and the client can confirm or dispute it), verifies the client and, only when the
+server's readiness check passes, marks them investment-ready. The client can then buy, redeem and run SIPs in 12 synthetic
+schemes, see realised and unrealised profit and loss, export reports, and ask **AIWealth Advisor**, a private AI model
+that runs on this PC. Every figure the AI quotes comes from the server's own calculations.
 
-> Educational simulator. It places no real orders and is not investment advice. All funds, NAVs, people and PANs in the demo data are fictional.
+> Educational simulator. It places no real orders, takes no payments, performs no real KYC and is not investment advice.
+> Every person, PAN, UCC, bank account and NAV in it is synthetic.
 
 ## What it does
 
 | Area | Highlights |
 |---|---|
-| **Onboarding** | Personal details (18+ check), KYC with PAN validation (individual PANs only, duplicates blocked), bank account (only the last 4 digits stored), nominee, five-question risk profile, review and submit. Steps can't be skipped, and nothing can be edited while under review. |
-| **Readiness** | A weighted 0–100 score and a checklist. Investing unlocks only with verified KYC, a bank account, a risk profile and operations approval. |
-| **Investing** | Buy, SIP or redeem at the current NAV. Minimum amounts are enforced. Funds riskier than the client's profile (SEBI riskometer) need an explicit acknowledgement. Redemptions can't exceed the value held. |
-| **Goal planner** | Monte Carlo on the portfolio's return and risk, derived from correlated asset-class assumptions. Gives the probability of success, 10th/25th/50th/75th/90th percentile fan chart, the inflated target, and the SIP needed for an 80% chance. |
-| **What-if lab** | Extra SIP, pessimistic returns, or the model portfolio for the risk profile. Scenarios live in the URL so they can be bookmarked. |
-| **Stress tests** | 2008-style equity crash, +2% rate shock, rupee falling 12%, stagflation, applied per asset class to real holdings. |
-| **AI co-pilot** | AIWealth Advisor, a private local model (Qwen 2.5 3B or 7B on a separate Ollama instance, port 11535), with seven simulator tools: portfolio, goal projection, SIP simulator, stress test, risk metrics, fund comparison and an approved knowledge base. Every tool call is shown in the chat, and any ₹ or % figure the tools didn't produce is flagged. When the AI isn't running, a deterministic rules engine answers. |
-| **Adviser dashboard demo** | The Arthya wealth desk at `/demo/arthya.html`: tax-aware rebalancing, household goals and an AI co-pilot with an approval queue, using the same local AI. |
-| **Back office** | Client search (name, email, mobile, PAN, client code) with filters, application review with approve or reject and remarks, AUM by asset class, onboarding funnel, top funds. |
+| **Portal and login** | Landing page with separate **Client Login** and **Admin Login**. Hashed passwords, role checks on every controller, lockout after 5 failed attempts, a login rate limit. |
+| **Onboarding** | Registration, KYC, personal details, nominees, bank, documents, review and submit. The forms, checks and required documents depend on the client type. Progress is shown on every step. |
+| **Status system** | NotStarted → InProgress → SubmittedForVerification → VerificationInProgress ⇄ ChangesRequested → Verified → InvestmentReady, or Rejected. Any other move is refused, and every move is recorded. |
+| **Admin portal** | Dashboard cards and charts, server-side search by UCC, PAN, name, email or mobile, with filters, sorting and paging. Client record with a review status per section, remarks and full history. |
+| **Admin-assisted onboarding** | An admin can complete or correct any section for a client, with a required reason. Old and new values are logged per field, the UI marks it clearly, and the admin can ask the client to confirm. |
+| **Verification and readiness** | Separate **Verify Client** and **Mark Investment Ready** actions. A 10-point readiness check runs on the server and lists exactly what's missing. There is no override. |
+| **Investment simulator** | Unlocked only for investment-ready clients. Synthetic NAV history, buy and redeem in one database transaction, holdings, average-cost P&L, SIP plans, charts. |
+| **Reports** | Client report (profile, onboarding, history, holdings, transactions with date and type filters, SIPs), admin reports (AUM, funnel, clients by type and status, top schemes). CSV export and print to PDF. |
+| **AI** | Client assistant with 11 read-only tools, a deterministic SIP scenario calculator, admin onboarding summaries, a grounding check that flags any figure no tool produced, a rules-based mock mode, and a log of every AI call. |
 
-## Fastest start: AIWealthSimulator.exe
+## Run it
 
-Like NetSentry, the app has a double-click launcher. Build it once:
+### Option A: double-click (no SQL Server needed)
 
 ```powershell
-.\build-exe.ps1
+.\build-exe.ps1          # once: runs the tests and builds dist\
 ```
 
-Then double-click **`dist\AIWealthSimulator.exe`**. It needs no .NET, SQL Server or setup. It:
-
-1. starts AIWealth Advisor (the private local AI) if it's installed and not already running;
-2. starts the server on `http://127.0.0.1:5080`, reachable from this PC only;
-3. checks both, prints the data mode and AI status, and opens the browser.
-
-```
-  [1/3] Local AI (AIWealth Advisor)
-      ✓ started at 127.0.0.1:11535
-      ✓ model aiwealth-advisor:3b ready (7B also installed)
-  [2/3] Web server
-      ✓ started at http://127.0.0.1:5080
-  [3/3] Checks
-      ✓ data: built-in demo data (SQL Server not connected; changes last until the server stops)
-      ✓ AI co-pilot: aiwealth-advisor:3b on this PC
-
-  AIWealthSimulator is ready: http://127.0.0.1:5080
-  Press Ctrl+C or close this window to stop AIWealthSimulator.
-```
-
-Closing the window stops everything the launcher started. Anything that was already running is reused and left running.
+Then double-click **`dist\AIWealthSimulator.exe`**. It starts the local AI if it's installed, starts the site on
+`http://127.0.0.1:5080` (this PC only) and opens the browser. Without SQL Server it uses built-in demo data: the same
+people and portfolios as the SQL seed, kept in memory until the server stops. A banner on every page says when it's using demo data. See [ADR-007](docs/decisions/ADR-007-one-exe-launcher-and-demo-data.md).
 
 | Command | What it does |
 |---|---|
@@ -62,108 +47,124 @@ Closing the window stops everything the launcher started. Anything that was alre
 | `AIWealthSimulator.exe --stop` | Stop the server and the local AI started from this folder (no other Ollama is touched) |
 | `--port 5081` · `--no-browser` | Use another port · don't open the browser |
 
-**Data:** without SQL Server, the app uses built-in demo data, the same people and portfolios as `03_SeedDemoData.sql`. A banner on every page says so, and changes last until the server stops. With SQL Server set up (below), the app uses it automatically. To force one or the other, set `Data:Mode` to `Sql` or `Demo`; the default is `Auto`. See [ADR-007](docs/decisions/ADR-007-one-exe-launcher-and-demo-data.md).
+### Option B: developer setup with SQL Server
 
-To move the app to another PC, copy `dist\` (and `LocalAI\` for the AI co-pilot) into one folder. The launcher looks for `LocalAI\` beside it or up to three folders above it.
+1. Install the **.NET 10 SDK**, **SQL Server Express** and **SSMS** (or use Visual Studio 2026).
+2. Create the database: in SSMS, connect to `.\SQLEXPRESS` with Windows authentication and run the scripts in
+   `SQL Scripts\` in order, 01 to 05. Or restore `Database\AIWealthSimulatorDB.bak`. Step-by-step instructions, with what you should see after each script, are in [docs/college/SETUP-SSMS.md](docs/college/SETUP-SSMS.md).
+   From a terminal instead:
 
-## Quick start (developer setup with SQL Server)
+   ```powershell
+   sqlcmd -S .\SQLEXPRESS -E -i "SQL Scripts\01_CreateDatabase.sql"
+   foreach ($f in "02_CreateTables", "03_SeedDemoData", "04_StoredProcedures") {
+       sqlcmd -S .\SQLEXPRESS -E -d AIWealthSimulatorDB -i "SQL Scripts\$f.sql"
+   }
+   ```
 
-### 1. Prerequisites
+   `02_CreateTables.sql` drops and recreates every table, so re-running it resets the data. If the newer Go-based
+   `sqlcmd` can't find `.\SQLEXPRESS` (the SQL Browser service is off), use
+   `-S "np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query"` instead.
+3. Run the site: `dotnet run` (or F5 in Visual Studio) and open the URL it prints.
 
-- .NET SDK 10
-- SQL Server 2019+ (Developer, Express or LocalDB) and `sqlcmd`, SSMS or Azure Data Studio
-
-### 2. Create the database
-
-Run the four scripts in order. Scripts 02–04 can be re-run on a dev machine, but **02 drops every table**.
-
-```powershell
-sqlcmd -S "(localdb)\MSSQLLocalDB" -i "SQL Scripts\01_CreateDatabase.sql"
-sqlcmd -S "(localdb)\MSSQLLocalDB" -d AIWealthSimulator -i "SQL Scripts\02_CreateTables.sql"
-sqlcmd -S "(localdb)\MSSQLLocalDB" -d AIWealthSimulator -i "SQL Scripts\03_SeedDemoData.sql"
-sqlcmd -S "(localdb)\MSSQLLocalDB" -d AIWealthSimulator -i "SQL Scripts\04_StoredProcedures.sql"
-```
-
-### 3. Point the app at it
-
-`appsettings.Development.json` uses LocalDB. For another server, override the connection string without editing files:
+The connection string in `appsettings.json` is `Server=.\SQLEXPRESS;Database=AIWealthSimulatorDB;Trusted_Connection=True`
+(Windows authentication, no password). For another server, override it without editing files:
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:WealthDb" "Server=.;Database=AIWealthSimulator;Trusted_Connection=True;TrustServerCertificate=True"
+dotnet user-secrets set "ConnectionStrings:WealthDb" "Server=MYPC\SQL2022;Database=AIWealthSimulatorDB;Trusted_Connection=True;TrustServerCertificate=True"
 ```
 
-### 4. (Optional) Start the local AI
+`Data:Mode` is `Auto` by default: SQL Server if it answers within 3 seconds, otherwise the built-in demo data. Set it
+to `Sql` or `Demo` to force one.
+
+### Optional: the local AI
 
 ```powershell
 .\LocalAI\setup-ai.ps1    # once: downloads about 6.6 GB of models into LocalAI\models
-.\LocalAI\start-ai.ps1    # each session
+.\LocalAI\start-ai.ps1    # each session (the exe does this for you)
 ```
 
-AIWealth Advisor is completely separate from any other Ollama on the PC. See [LocalAI/README.md](LocalAI/README.md).
-Without it, the app works fully and the co-pilot shows **Rules mode**.
+AIWealth Advisor is a private Ollama instance on `127.0.0.1:11535`, separate from any other Ollama on the PC. Nothing
+leaves the PC and no API key is needed. Without it, the assistant runs in **Rules mode** and the rest of the app is
+unaffected. See [LocalAI/README.md](LocalAI/README.md).
 
-### 5. Run
+## Demo logins
 
-```powershell
-dotnet run
-```
+| Email | Password | Who | Status |
+|---|---|---|---|
+| `admin@aiwealth.local` | `Admin@123` | Operations Admin (Admin Login) | |
+| `verifier@aiwealth.local` | `Admin@123` | KYC Verifier (Admin Login) | |
+| `demo@aiwealth.local` | `Demo@1234` | Priya Sharma, Individual | InvestmentReady, with a portfolio, SIPs and goals |
+| `rohan@aiwealth.local` | `Demo@1234` | Rohan and Meera Kapoor, Joint | InvestmentReady, with a portfolio |
+| `lakshmi@aiwealth.local` | `Demo@1234` | Aarav Iyer (minor), guardian Lakshmi Iyer | Verified, not yet investment-ready |
+| `vikram@aiwealth.local` | `Demo@1234` | Vikram and Kavita Mehta, Joint | VerificationInProgress |
+| `rahul@aiwealth.local` | `Demo@1234` | Rahul Kulkarni, Individual | SubmittedForVerification |
+| `arjun@aiwealth.local` | `Demo@1234` | Arjun Nair, NRE/NRO | ChangesRequested (passport copy rejected) |
+| `anita@aiwealth.local` | `Demo@1234` | Anita Desai, Individual | InProgress, stopped at the bank step |
+| `sneha@aiwealth.local` | `Demo@1234` | Sneha Patil | NotStarted |
+| `farhan@aiwealth.local` | `Demo@1234` | Farhan Qureshi, Individual | Rejected |
 
-If the database can't be reached within 3 seconds, the app starts on the built-in demo data and says so in the console and on every page.
+These accounts exist only in the demo seed and the built-in demo data.
 
-Open the URL printed in the console.
+## A 10-minute demo
 
-| Login | Password | What you'll see |
-|---|---|---|
-| `demo@aiwealth.local` | `Demo@1234` | Priya, fully onboarded, portfolio of about ₹5 L, two goals |
-| `rahul@aiwealth.local` | `Demo@1234` | Application submitted, waiting for review |
-| `anita@aiwealth.local` | `Demo@1234` | Onboarding stopped at the bank step |
-| `admin@aiwealth.local` | `Admin@123` | Operations back office |
+1. **Client:** on the landing page choose **Client Login → Register**, create an account and fill in the 7 steps.
+   Choose *Joint* at KYC to see the form change. Submit for verification.
+2. **Admin:** sign in with **Admin Login** as `admin@aiwealth.local`. Search for the new client, open the record, request
+   changes on one section with a remark.
+3. **Assist:** open **Assist client** on that section, fix it with a reason, tick *Ask the client to confirm*. The
+   client's dashboard now shows the change and asks them to confirm.
+4. **Verify:** confirm as the client, then as the admin verify each section and click **Verify Client**. Try **Mark
+   Investment Ready**: the readiness panel shows anything still missing. Once everything passes, mark them ready.
+5. **Invest:** as the client, buy a scheme, start a SIP, open Holdings and the report, and export CSV.
+6. **AI:** ask the assistant "How much have I gained?" or "What if I invest ₹10,000 a month for 15 years at 12%?". Each
+   answer shows the tools it used and which mode produced it.
 
-A short demo: sign in as admin, approve Rahul, sign in as Rahul and make a first purchase, then sign in as Priya and open
-**Goal planner → Retire at 55**.
+The same journey runs as an automated test (`WebAppTests`, the full-workflow test).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `dotnet build AIWealthSimulator.slnx` | Builds the app and tests. Warnings fail the build. |
-| `dotnet test AIWealthSimulator.slnx` | Runs 257 unit and integration tests. No database or AI needed. |
+| `dotnet build AIWealthSimulator.slnx` | Builds the app, launcher and tests. Warnings fail the build. |
+| `dotnet test AIWealthSimulator.slnx` | Runs 305 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
 | `dotnet run` | Starts the site. |
 | `.\build-exe.ps1` | Runs the tests, then builds `dist\AIWealthSimulator.exe` and `dist\server\`. `-SkipTests` skips the tests. |
-| `.\LocalAI\start-ai.ps1` / `stop-ai.ps1` | Starts or stops AIWealth Advisor, the private local AI. |
+| `.\LocalAI\start-ai.ps1` / `stop-ai.ps1` | Starts or stops AIWealth Advisor. |
 | `.\LocalAI\run-eval.ps1` | Scores the local models on 80 questions. Reports go to `docs\ai-eval\`. |
-| `GET /health` · `GET /health/details` | Liveness check · data mode and local AI status (used by the launcher). |
+| `GET /health` · `GET /health/details` | Liveness check · data mode and local AI status. |
 
 ## Project structure
 
 ```
 AIWealthSimulator/
-├── Controllers/        Home, Account, Client, Onboarding, Admin, Reports, Investment, AI (JSON)
-├── Models/             Table-shaped classes (User, Client, ClientKYC, ...), Goal, report rows, status constants
-├── ViewModels/         Form inputs with validation, page models, Ui presentation helpers
-├── Data/               DbConnectionFactory + five Dapper repositories behind interfaces; DemoDataStore
-│                       (built-in demo data when SQL Server isn't there) and the data-mode switch
-├── Services/           Business logic: auth, onboarding, readiness, risk profiling, portfolio,
-│                       simulation engine, AI co-pilot (local model client, tools, grounding check,
-│                       knowledge base), rupee formatting
-├── Views/              Razor views; Shared/ has the SVG fan chart, allocation bar and co-pilot panel
-├── wwwroot/            site.css design system, site.js co-pilot client, Bootstrap 5, demo/arthya.html
-├── SQL Scripts/        01 database, 02 tables, 03 demo data, 04 stored procedures
-├── LocalAI/            AIWealth Advisor: scripts, Modelfiles, fine-tuning kit (engine and models not in git)
-├── Launcher/           AIWealthSimulator.exe: starts the AI and the server, cleans up on close
-├── build-exe.ps1       Builds the launcher and the published server into dist\ (not in git)
-├── Tests/              xUnit tests, plus AIWealthSimulator.Eval (80-question AI evaluation and dataset generator)
-└── docs/               Architecture, simulation maths, database, routes, testing, AI evaluation, ADRs
+├── Controllers/     Home, Account, Onboarding, Assist, Client, Investment, Reports, Admin, AI
+├── Models/          Table-shaped classes, status and role constants, NAV generator, trade maths
+├── ViewModels/      Form inputs with validation, page models, presentation helpers
+├── Data/            ADO.NET: Db helpers, 7 repositories, the in-memory DemoDataStore, the SQL script runner
+├── Services/        Business rules: onboarding and status machine, requirements matrix, readiness,
+│                    verification, admin, authentication, portfolio, reports, scenario calculator, AI
+├── Views/           Razor pages; Shared/ has the layout, onboarding header, assist banner and AI panel
+├── wwwroot/         site.css, site.js, Bootstrap 5, Chart.js 4.5 (all local, no CDN)
+├── SQL Scripts/     01 database, 02 tables, 03 demo data, 04 stored procedures, 05 sample queries
+├── Database/        AIWealthSimulatorDB.bak, a backup of the seeded database
+├── LocalAI/         AIWealth Advisor: scripts, Modelfiles, fine-tuning kit
+├── Launcher/        AIWealthSimulator.exe: starts the AI and the server, cleans up on close
+├── Tests/           xUnit tests, and AIWealthSimulator.Eval (the AI evaluation and dataset generator)
+└── docs/            Design, architecture, database, testing, college hand-in documents, ADRs
 ```
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md): layers, request flow, security, how the AI is grounded
-- [Simulation engine](docs/SIMULATION-ENGINE.md): the maths behind projections, required SIP, stress tests, readiness and suitability
-- [Database](docs/DATABASE.md): schema, constraints, stored procedures, demo data
-- [Routes and API](docs/ROUTES-AND-API.md): every page and the co-pilot JSON contract
-- [Testing](docs/TESTING.md): what is tested and how
-- [Local AI](LocalAI/README.md): running, separating, grounding and fine-tuning AIWealth Advisor
-- [AI evaluation](docs/ai-eval/README.md): how the local models are scored, and the results
-- [Decisions](docs/decisions/): the ADRs behind the main design choices
-- [Changelog](CHANGELOG.md)
+| Document | What's in it |
+|---|---|
+| [Requirements](docs/requirements/REQUIREMENTS.md) | Every requirement of the brief, with its status and evidence |
+| [Design](docs/DESIGN.md) | Folders, client-type matrix, status machine, admin workflows, readiness, reports |
+| [Architecture](docs/ARCHITECTURE.md) | Layers, request flow, security, how the AI is grounded |
+| [Database](docs/DATABASE.md) | ER diagram, tables, stored procedures, demo data, ADO.NET |
+| [Routes and API](docs/ROUTES-AND-API.md) | Every page and the AI JSON endpoints |
+| [Testing](docs/TESTING.md) · [Test cases](docs/college/TEST-CASES.md) | How it's tested, and the test-case table |
+| [SSMS setup](docs/college/SETUP-SSMS.md) · [GitHub guide](docs/college/GITHUB-GUIDE.md) | Database and repository step by step |
+| [Viva questions](docs/college/VIVA.md) · [Report outline](docs/college/REPORT-OUTLINE.md) | Preparation for the viva and the project report |
+| [Simulation engine](docs/SIMULATION-ENGINE.md) | Goal projection, stress tests and risk maths |
+| [Local AI](LocalAI/README.md) · [AI evaluation](docs/ai-eval/README.md) | Running and scoring AIWealth Advisor |
+| [Decisions](docs/decisions/) · [Changelog](CHANGELOG.md) | Why it's built this way, and what changed |

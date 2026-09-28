@@ -1,7 +1,7 @@
 # ADR-001: Dapper with stored procedures for data access
 
 ## Status
-Accepted
+Superseded by [ADR-008](ADR-008-plain-ado-net.md) on 2026-09-26: the college brief requires plain ADO.NET.
 
 ## Date
 2026-09-25

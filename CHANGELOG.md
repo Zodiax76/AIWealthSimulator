@@ -1,5 +1,69 @@
 # Changelog
 
+## [1.0.0] - 2026-09-28
+
+The college brief ("AI Wealth Simulator" master development prompt). Traceability for every requirement is in
+[docs/requirements/REQUIREMENTS.md](docs/requirements/REQUIREMENTS.md).
+
+### Changed
+- **Plain ADO.NET replaces Dapper** (ADR-008), over a new database, **`AIWealthSimulatorDB`**:
+  - 21 tables, a UCC sequence, a latest-NAV view and 7 stored procedures;
+  - scripts `01`–`05`, plus a backup in `Database/`.
+  - Seven repository interfaces, each implemented twice: in SQL Server and in the in-memory `DemoDataStore`.
+- **Separate Client Login and Admin Login**, with a Roles table, lockout after 5 failed attempts and a configurable
+  login rate limit (`Security:LoginAttemptsPerMinute`).
+- **Onboarding is 7 steps and depends on the client type**:
+  - The types are Individual, Joint, NRE/NRO and Minor.
+  - One requirements matrix (`OnboardingRequirements`) drives the forms, the review page, the readiness check and the
+    admin screens.
+  - Nominees can be added, edited, removed or opted out of.
+  - Demo documents are checked by file signature and size.
+- **Eight onboarding statuses with an enforced status machine.** Every move is recorded. Status changes are optimistic
+  (`WHERE Status = @From`), so two admins can't act over each other.
+- The local AI's default model is now `aiwealth-advisor:7b` (72.5% on the evaluation against 61.2% for 3B).
+- Data charts use Chart.js 4.5, stored locally and configured through `data-chart` attributes, so there is still no
+  inline script (ADR-009).
+
+### Added
+- **Admin portal:**
+  - dashboard cards and charts;
+  - paged server-side client search (`usp_SearchClients`: whitelisted sort, `OFFSET/FETCH`, total count as an `OUTPUT`
+    parameter);
+  - a client record with a review status and remarks per section, document review, history and notes.
+- **Admin-assisted onboarding:**
+  - an admin completes or corrects any section with a required reason, through the same validation as the client;
+  - old and new values are logged per field, in the same transaction as the edit;
+  - an "editing on behalf of" banner is shown;
+  - the admin can ask the client to confirm, and the client confirms or disputes the change from their dashboard.
+- **Separate Verify Client and Mark Investment Ready actions.** A 10-point readiness check runs on the server and names
+  every unmet item; there is no override.
+- **Investment simulator** for investment-ready clients only:
+  - 12 synthetic schemes with NAV history from 2 January 2023;
+  - a hosted service tops up missing NAV days;
+  - buy and redeem in one `SqlTransaction` with the holding row locked;
+  - average-cost realised and unrealised P&L;
+  - SIP plans with "Pay due instalments".
+- **Reports:**
+  - a client report (profile, onboarding, history, holdings, transactions with date and type filters, SIPs);
+  - admin reports (AUM by asset class, onboarding funnel, clients by type and status, top schemes);
+  - CSV export (UTF-8 with a BOM and a formula-injection guard), and print to PDF.
+- **AI:**
+  - 11 read-only tools, including transactions, scheme performance, onboarding status and a deterministic SIP calculator;
+  - a scenario calculator page;
+  - admin onboarding summaries;
+  - every AI call is logged in `AIAnalysisLogs`;
+  - a rules-based mock mode when the model isn't running.
+- College documents in `docs/college/`: viva questions and answers, test cases, report outline, SSMS setup and a GitHub
+  guide. Also a rewritten README, design, architecture, database and routes documentation, and ADR-008 and ADR-009.
+
+### Tests
+- 305 tests:
+  - `WorkflowContractTests` runs every workflow scenario on both the in-memory store and a throwaway SQL Server database.
+  - `SqlSeedTests` proves the SQL seed and the demo data are the same world, NAV for NAV.
+  - `WebAppTests` drive the real app over HTTP, including the full journey: register, 7 steps, submit, request changes,
+    correct, verify, mark ready, buy.
+- The AI evaluation and the fine-tuning dataset generator run on the seeded demo world. All 80 evaluation cases resolve.
+
 ## [0.3.0] - 2026-09-26
 
 ### Added

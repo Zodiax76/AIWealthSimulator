@@ -1,43 +1,186 @@
 # Routes and API
 
-Every POST needs an antiforgery token: the hidden form field, or the `RequestVerificationToken` header for JSON calls.
+Routes come from two places in the code:
+
+- **Conventional routing** in `Program.cs`: `{controller=Home}/{action=Index}/{id?}`. Most pages use this.
+- **Attribute routes**: `AssistController` (`[Route("Admin/Assist/{clientId:int}")]`) and the three admin actions of
+  `ReportsController` (`[HttpGet("Reports/Admin…")]`).
+
+Rules that apply everywhere:
+
+- Every POST needs an antiforgery token: the hidden form field, or the `RequestVerificationToken` header for JSON
+  calls. A global `AutoValidateAntiforgeryTokenAttribute` filter checks it.
+- "Client" and "Admin" are the two roles (`Roles.Client`, `Roles.Admin`). There are no named policies.
+- If you aren't signed in, admin pages send you to `/Account/AdminLogin`, `/AI/*` returns `401`, and everything else
+  sends you to `/Account/ClientLogin`. Signed in with the wrong role, you see `/Account/AccessDenied`.
+- A client's own id always comes from their cookie (the `aiw:client_id` claim). Routes that name a client id are
+  admin-only.
+- Many page actions (for example `Admin/Index`, `Investment/Schemes` and the onboarding GET pages) have no HTTP method
+  attribute. Under conventional routing they would answer a POST too, but they only read data. The tables list the
+  method each one is meant for.
 
 ## Pages
 
-| Route | Who | Purpose |
-|---|---|---|
-| `GET /` | Anyone | Landing page. Signed-in users are redirected to their home |
-| `GET /Home/Privacy` | Anyone | Data handling and capital-market assumptions |
-| `GET, POST /Account/Login` | Anyone | Sign in (rate limited) |
-| `GET, POST /Account/Register` | Anyone | Create a client account, then go to onboarding (rate limited) |
-| `POST /Account/Logout` | Signed in | Sign out |
-| `GET /Account/AccessDenied` | Anyone | Shown for the wrong role |
-| `GET /Client/Dashboard` | Client | KPIs, allocation, goal odds, holdings, AI co-pilot |
-| `GET /Onboarding` | Client | Redirects to the current step |
-| `GET, POST /Onboarding/Personal` · `/Kyc` · `/Bank` · `/Nominee` · `/Risk` | Client | Wizard steps. Fields use the `Input.` prefix. Skipping ahead, by GET or POST, redirects to the current step |
-| `GET /Onboarding/Review` · `POST /Onboarding/Submit` | Client | Review, readiness checklist, submit |
-| `GET /Investment/Funds` | Client | Catalogue with suitability and holdings |
-| `GET, POST /Investment/Transact?fundId=&type=` | Client | Purchase, SIP or redemption |
-| `GET /Investment/Transactions` | Client | Latest transactions |
-| `GET /Investment/Goals?edit=` · `POST /Investment/SaveGoal` · `POST /Investment/DeleteGoal/{id}` | Client | Goal list and form |
-| `GET /Investment/Planner/{id}?extraSip=&haircut=&model=` | Client | Monte Carlo planner with what-ifs (bookmarkable) |
-| `GET /Investment/StressTest` | Client | All four scenarios on current holdings |
-| `GET /Admin?SearchText=&KycStatus=&OnboardingStatus=&Page=` | Admin | Client search |
-| `GET /Admin/Client/{id}` · `POST /Admin/Review` | Admin | Application detail and approve/reject (fields use the `Review.` prefix) |
-| `GET /Reports` | Admin | AUM, funnel, top funds |
-| `GET /demo/arthya.html` | Anyone | Arthya adviser dashboard demo. Its co-pilot calls AIWealth Advisor directly |
-| `GET /health` | Anyone | Liveness |
-| `GET /health/details` | Anyone | `{"status":"healthy","dataMode":"demo"\|"sql","localAi":{"available":true,"model":"aiwealth-advisor:3b","url":"http://127.0.0.1:11535"}}`. Used by the launcher. It has no client data. |
+### Public
 
-## Co-pilot JSON API
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/` | Anyone | Landing page with the two sign-in options. A signed-in admin goes to `/Admin`, a client to `/Client/Dashboard`. |
+| GET | `/Home/Privacy` | Anyone | Data handling and the simulator's assumptions |
+| any | `/Home/Error` | Anyone | Error page (the exception handler outside Development), not cached |
+| GET | `/demo/arthya.html` | Anyone | Static Arthya adviser dashboard demo. Its co-pilot calls AIWealth Advisor directly. |
 
-Client role only, rate limited to 12 calls a minute. Property names are camelCase. Tool outputs inside `toolCalls[].output` are snake_case JSON strings.
+### Account
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/Account/Login?returnUrl=` | Anyone | Redirects to `/Account/ClientLogin` |
+| GET, POST | `/Account/ClientLogin?returnUrl=` | Anyone | Client sign-in. The POST is rate limited (`login`). |
+| GET, POST | `/Account/AdminLogin?returnUrl=` | Anyone | Admin sign-in. The POST is rate limited (`login`). |
+| GET, POST | `/Account/Register` | Anyone | Onboarding step 1: create a client account, then go to `/Onboarding/Kyc`. The POST is rate limited (`login`). |
+| POST | `/Account/Logout` | Signed in | Sign out |
+| GET | `/Account/AccessDenied` | Anyone | Shown for the wrong role |
+
+### Client onboarding (`OnboardingController`)
+
+Form fields use a prefix: `Input.` for the main form, `Holder.` for a joint holder or guardian, and `Nri.` for NRE/NRO
+details.
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/Onboarding` | Client | Opens the first step that still needs something, or the review page |
+| GET, POST | `/Onboarding/Kyc` | Client | Step 2: client type, holding mode, name, date of birth, gender, demo PAN |
+| GET, POST | `/Onboarding/Personal` | Client | Step 3: personal details and address |
+| POST | `/Onboarding/SaveHolder` | Client | Step 3: add or change a joint holder or the guardian |
+| POST | `/Onboarding/RemoveHolder` | Client | Step 3: remove a joint holder or the guardian (`role`) |
+| POST | `/Onboarding/Nri` | Client | Step 3: NRE/NRO details |
+| GET | `/Onboarding/Nominees?edit=` | Client | Step 4: nominee list and form |
+| POST | `/Onboarding/SaveNominee` | Client | Step 4: add or change a nominee |
+| POST | `/Onboarding/RemoveNominee` | Client | Step 4: remove a nominee (`id`) |
+| POST | `/Onboarding/OptOut` | Client | Step 4: record the choice not to nominate |
+| GET, POST | `/Onboarding/Bank` | Client | Step 5: demo bank account (only the last 4 digits are kept) |
+| GET | `/Onboarding/Documents` | Client | Step 6: required documents and their review status |
+| POST | `/Onboarding/Upload` | Client | Step 6: upload a document (`documentType`, `file`; PDF, JPG or PNG, up to 2 MB) |
+| GET | `/Onboarding/Document/{id}` | Client | Download one of the client's own documents |
+| GET | `/Onboarding/Review` | Client | Step 7: every section, the readiness checklist and history |
+| POST | `/Onboarding/Submit` | Client | Step 7: submit, or resubmit after corrections |
+| POST | `/Onboarding/Respond` | Client | Confirm or dispute a change operations made (`batchId`, `confirmed`, `comment`) |
+
+A client can edit only while the status is `NotStarted`, `InProgress` or `ChangesRequested`. `OnboardingService`
+enforces this on every POST.
+
+### Client dashboard, investment and reports
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/Client/Dashboard` | Client | Onboarding status, steps, history, changes to confirm, next action, the portfolio once investing is open, and the AI co-pilot |
+| GET | `/Investment/Schemes` | Client | Scheme catalogue with 1-year return, suitability and amount held |
+| GET | `/Investment/Scheme/{id}?range=` | Client | One scheme: NAV chart (`1M`, `6M`, `1Y`, `3Y`, `Max`), returns, holding |
+| GET | `/Investment/Trade?schemeId=&type=` | Client | Buy or redeem form (`Purchase` or `Redemption`) |
+| POST | `/Investment/Trade` | Client | Simulated buy or redemption at today's NAV |
+| GET | `/Investment/Holdings` | Client | Holdings, allocation and profit or loss |
+| GET | `/Investment/Transactions?from=&to=&type=` | Client | Transaction history with filters |
+| GET | `/Investment/Sip` | Client | SIP plans and the new-SIP form |
+| POST | `/Investment/CreateSip` | Client | Set up a SIP (fields use the `Input.` prefix) |
+| POST | `/Investment/SipStatus` | Client | Pause, restart or cancel a SIP (`id`, `status` = `Active`, `Paused` or `Cancelled`) |
+| POST | `/Investment/RunSip` | Client | Pay every instalment due up to today, each at its own day's NAV |
+| GET, POST | `/Investment/RiskProfile` | Client | Risk questionnaire |
+| GET | `/Investment/Goals?edit=` | Client | Goal list and form |
+| POST | `/Investment/SaveGoal` | Client | Add or change a goal |
+| POST | `/Investment/DeleteGoal/{id}` | Client | Delete a goal |
+| GET | `/Investment/Planner/{id}?extraSip=&haircut=&model=` | Client | Monte Carlo goal planner with what-ifs. It can be bookmarked. |
+| GET | `/Investment/StressTest` | Client | All four stress scenarios on the current holdings |
+| GET | `/Investment/Calculator?MonthlySip=&Years=&AnnualReturnPercent=&StepUpPercent=&LumpSum=` | Client | Deterministic SIP calculator with an assumed return |
+| GET | `/Reports?report=&from=&to=&type=` | Client | The client's own reports: `profile`, `onboarding`, `verification`, `investments`, `holdings`, `transactions`, `sip` |
+| GET | `/Reports/Export?report=&from=&to=&type=` | Client | CSV of `transactions`, `holdings`, `verification`, `onboarding` or `sip` (404 for the others) |
+
+Investing, SIPs and trades are refused unless the status is `InvestmentReady` and a risk profile exists.
+
+### Admin
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/Admin` | Admin | Dashboard: counts, funnel, client types, who is waiting for review or needs help |
+| GET | `/Admin/Clients?Q=&Type=&Status=&Sort=&Dir=&Page=` | Admin | Client search. The filters are in the query string, so a search can be bookmarked. |
+| GET | `/Admin/Client/{id}?tab=` | Admin | Client detail. Tabs: `overview`, `onboarding`, `history`, `assistance`, `activity`, `portfolio`, `ai`. Opening it is logged. |
+| GET | `/Admin/Document?clientId=&id=` | Admin | Download a client's document. Logged. |
+| POST | `/Admin/StartReview` | Admin | Take a submitted application into review (`id`) |
+| POST | `/Admin/ReviewSection` | Admin | Verify a section or mark it as needing changes (`id`, `section`, `decision` = `verify` or other, `remarks`) |
+| POST | `/Admin/ReviewDocument` | Admin | Accept or reject a document (`id`, `documentId`, `decision` = `accept` or other, `remarks`) |
+| POST | `/Admin/RequestChanges` | Admin | Send the application back to the client (`id`, `remarks`) |
+| POST | `/Admin/ResumeReview` | Admin | Carry on reviewing after operations fixed the changes itself (`id`) |
+| POST | `/Admin/Verify` | Admin | Verify the client (`id`, `remarks`) |
+| POST | `/Admin/MarkReady` | Admin | Mark investment-ready after re-running the readiness check (`id`, `notes` of 5+ characters) |
+| POST | `/Admin/Reject` | Admin | Reject the application (`id`, `reason` of 10+ characters) |
+| POST | `/Admin/AddNote` | Admin | Add a note to the activity log (`id`, `note`) |
+| GET | `/Reports/Admin` | Admin | Admin reports: AUM by asset class, onboarding funnel, clients by type and status, top schemes |
+| GET | `/Reports/Admin/{clientId}?report=&from=&to=&type=` | Admin | Any client's reports, with the same report keys as `/Reports` |
+| GET | `/Reports/Admin/{clientId}/Export?report=&from=&to=&type=` | Admin | CSV export for any client. Logged as `ExportedReport`. |
+
+### Assist Client (`AssistController`, base `/Admin/Assist/{clientId}`)
+
+The admin fills in or corrects a client's details with the client's own pages and the same `OnboardingService`
+methods. Every POST needs `Assist.Reason` (5 to 500 characters, shown to the client and logged) and can set
+`Assist.RequireClientConfirmation`. Every route has an explicit `[HttpGet]` or `[HttpPost]` template.
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/Admin/Assist/{clientId}` | Admin | Redirects to the KYC step |
+| GET, POST | `/Admin/Assist/{clientId}/Registration` | Admin | Name and mobile (`fullName`, `mobile`). The email is the login and can't be changed here. |
+| GET, POST | `/Admin/Assist/{clientId}/Kyc` | Admin | Step 2 |
+| GET, POST | `/Admin/Assist/{clientId}/Personal` | Admin | Step 3 |
+| POST | `/Admin/Assist/{clientId}/SaveHolder` | Admin | Step 3: joint holder or guardian |
+| POST | `/Admin/Assist/{clientId}/RemoveHolder` | Admin | Step 3: remove a joint holder or guardian (`role`) |
+| POST | `/Admin/Assist/{clientId}/Nri` | Admin | Step 3: NRE/NRO details |
+| GET | `/Admin/Assist/{clientId}/Nominees?edit=` | Admin | Step 4 |
+| POST | `/Admin/Assist/{clientId}/SaveNominee` | Admin | Step 4: add or change a nominee |
+| POST | `/Admin/Assist/{clientId}/RemoveNominee` | Admin | Step 4: remove a nominee (`id`) |
+| POST | `/Admin/Assist/{clientId}/OptOut` | Admin | Step 4: record no nomination |
+| GET, POST | `/Admin/Assist/{clientId}/Bank` | Admin | Step 5 |
+| GET | `/Admin/Assist/{clientId}/Documents` | Admin | Step 6 |
+| POST | `/Admin/Assist/{clientId}/Upload` | Admin | Step 6: upload a document for the client |
+
+A successful save goes back to `/Admin/Client/{clientId}?tab=onboarding`. There is no Assist route to verify, to see a
+password or to sign in as the client.
+
+### AI JSON endpoints (`AIController`)
+
+The whole controller is `[Authorize]` and rate limited by the `ai` policy (12 calls a minute per user).
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| POST | `/AI/Insights` | Client | The three to five most important observations on the client's portfolio and goals |
+| POST | `/AI/Ask` | Client | Answer a question in the co-pilot chat |
+| POST | `/AI/ClientSummary/{id}` | Admin | A read-only summary of one client's onboarding |
+
+### Health
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/health` | Anyone | Liveness (`MapHealthChecks`) |
+| GET | `/health/details` | Anyone | Data mode and local AI status, read by the launcher. It holds no client data. |
+
+`/health/details` returns:
+
+```json
+{ "status": "healthy", "dataMode": "demo", "localAi": { "available": true, "model": "aiwealth-advisor:7b", "url": "http://127.0.0.1:11535" } }
+```
+
+`dataMode` is `"demo"` or `"sql"`. `available` is false when `LocalAi:Enabled` is false or the model isn't installed.
+
+## AI JSON API
+
+Property names are camelCase (MVC's default JSON settings). Tool inputs and outputs inside `toolCalls` are JSON
+strings with snake_case names.
 
 ### `POST /AI/Insights`
 
-No body. Returns an `AdvisorReply` with the three to five most important observations.
+No body. Returns an `AdvisorReply`. With the local model, the service asks it `AIService.InsightsQuestion` and the model
+uses its tools. In mock mode the reply is the `RuleBasedInsights` bullet list.
 
 ### `POST /AI/Ask`
+
+The body binds to `AskRequest`:
 
 ```json
 {
@@ -49,17 +192,29 @@ No body. Returns an `AdvisorReply` with the three to five most important observa
 }
 ```
 
-- `question`: required, 2–1,000 characters.
-- `history`: optional, at most 20 turns. Roles other than `user` and `assistant` are dropped, as are blank turns. The server keeps the last 12, cuts each to 4,000 characters, and drops the oldest until the total is at most 16,000.
-- The body is limited to 64 KB (`413` above that).
+| Field | Type | Rules |
+|---|---|---|
+| `question` | string | Required, 2 to 1,000 characters (`[Required, StringLength(1000, MinimumLength = 2)]`). Trimmed. |
+| `history` | `ChatTurn[]` (`role`, `text`) | Optional, at most 20 turns (`[MaxLength(20)]`). `ChatHistory.Sanitize` drops roles other than `user` and `assistant` and blank turns, cuts each turn to 4,000 characters, keeps the last 12, and drops the oldest until the total is 16,000 characters or fewer. |
+
+The body limit is 64 KB (`RequestSizeLimit`). The browser sends at most the last 12 turns.
+
+### `POST /AI/ClientSummary/{id}`
+
+No body. `id` is the client id. Returns an `AdvisorReply` whose `text` is a short list of lines starting with `- `.
+The model gets no tools. The facts it rewrote are in `toolCalls` as one record named `get_onboarding_record`.
 
 ### Response: `AdvisorReply`
+
+```csharp
+public record AdvisorReply(string Text, string Source, IReadOnlyList<ToolCallRecord> ToolCalls, string? Model = null, IReadOnlyList<string>? UnverifiedFigures = null);
+public record ToolCallRecord(string Name, string Input, string Output, bool IsError);
+```
 
 ```json
 {
   "text": "Your retirement goal has a 58.5% chance of being reached by 2044. For an 80% chance you would need ₹46,000 a month.",
   "source": "local",
-  "model": "aiwealth-advisor:3b",
   "toolCalls": [
     {
       "name": "project_goal",
@@ -68,26 +223,56 @@ No body. Returns an `AdvisorReply` with the three to five most important observa
       "isError": false
     }
   ],
+  "model": "aiwealth-advisor:7b",
   "unverifiedFigures": []
 }
 ```
 
-- `source` is `"local"` when AIWealth Advisor answered, and `"rules"` for the built-in engine (local AI switched off or not running).
-- `unverifiedFigures` lists any ₹ amount or percentage in `text` that doesn't match a tool result or the question. The chat shows these as "Check these figures".
-- Errors: `400` for invalid input, `413` for an oversized body, `429` for rate limiting.
+| Field | Meaning |
+|---|---|
+| `text` | The answer. The browser escapes it, then applies minimal Markdown. |
+| `source` | `"local"` when AIWealth Advisor answered. `"rules"` for mock mode: the AI is switched off, not configured, or not running. |
+| `toolCalls` | Every tool the model called, in order, with its input, output and whether it failed. A failed call's output is `{"error": "..."}`. Empty in mock mode, unless the model failed part-way. |
+| `model` | The model name when `source` is `"local"`, otherwise `null` |
+| `unverifiedFigures` | Each ₹ amount or percentage in `text` that doesn't match a tool output or the question. The chat shows them as "Check these figures". `null` for a mock-mode admin summary. |
+
+### Errors
+
+| Status | When | Body |
+|---|---|---|
+| `400` | `Ask` with a missing or invalid body | `{ "error": "Ask a question of up to 1,000 characters." }` |
+| `401` | Not signed in | none |
+| `302` to `/Account/AccessDenied` | Signed in with the wrong role | HTML page |
+| `404` | `ClientSummary` for an unknown client | `{ "error": "Client not found." }` |
+| `413` | `Ask` body over 64 KB | `{ "error": "That conversation is too long. Start a new one." }` when the app sees it; the server may reject a larger body before that |
+| `429` | More than 12 AI calls in a minute | none |
 
 ### Tools offered to the model
 
-| Tool | Input | Output (main fields) |
+`AdvisorToolbox.Definitions`. Every tool only reads data. The limits in the "Input" column are checked by the toolbox;
+a value outside them comes back to the model as an error.
+
+| Tool | Input | Purpose |
 |---|---|---|
-| `get_portfolio` | none | current_value(_text), invested(_text), gain(_text), overall_return_percent, allocation[], holdings[] (value, gain, return_percent, share_of_total_gain_percent), goals[] (with goal_id), model_allocation_for_profile[] |
-| `project_goal` | `goal_id` (required), `extra_monthly_sip` (0–10 L), `return_haircut_percent` (0–6), `use_model_allocation` | probability_percent, target_confidence_percent (80), required_monthly_sip_for80_percent, target_inflated, median/p10/p90_corpus, corpus_set_aside_today(_text) with its meaning, expected_return_percent, volatility_percent |
-| `simulate_sip` | `years` (1–40, required), `monthly_sip`, `lump_sum`, `annual_step_up_percent`, `use_model_allocation` | total_invested(_text), median/p10/p90_value(_text), range_coverage_percent (80), range_meaning, expected_return_percent |
-| `stress_test` | `scenario` ∈ EquityCrash, RateShock, RupeeFall, Stagflation | description, value_before, impact, value_after, by_asset_class[] |
-| `risk_metrics` | none | expected_return_percent, volatility_percent, one_year_value_at_risk(_text), equity_percent against equity_ceiling_percent, largest_holding(_percent), by_category[], by_riskometer[], holdings_above_profile[], data_limitations |
-| `compare_funds` | `funds`: 2 or 3 names or scheme codes | funds[] (category, risk_level, expense_ratio_percent, nav, min_investment, suitable_for_profile, held_value), note on missing history |
-| `lookup_knowledge` | `topic` | found, articles[] (title, text), available_topics[] when nothing matches |
+| `get_portfolio` | none | Value, invested amount, unrealised and realised gain, holdings with each scheme's return and share of total gain, allocation, SIP plans, risk profile, onboarding status, goals with `goal_id`, model allocation for the profile |
+| `get_transactions` | `type` (`Purchase`, `SIP` or `Redemption`), `limit` (1 to 50, default 15) | The simulated transactions, newest first, with total bought, total redeemed and realised gain |
+| `scheme_performance` | `fund` (name or scheme code; leave out for every scheme held) | 1-month, 6-month, 1-year and 3-year (a year) returns from the synthetic NAV history |
+| `get_onboarding_status` | none | Status, percent complete, next action, and each section's missing items, review status, admin remarks and whether it awaits the client's confirmation |
+| `sip_calculator` | `monthly_sip` (100 to 1 crore), `years` (1 to 40), `annual_return_percent` (-10 to 30), `annual_step_up_percent` (0 to 25), `lump_sum` (0 to 10 crore) | The deterministic SIP calculator with an assumed return: total invested, final value, gain, year by year |
+| `project_goal` | `goal_id` (required), `extra_monthly_sip` (0 to 10 lakh), `return_haircut_percent` (0 to 6), `use_model_allocation` | Monte Carlo (2,000 paths) for a saved goal: chance of success, inflated target, p10, median and p90 corpus, and the monthly SIP for an 80% chance |
+| `simulate_sip` | `years` (1 to 40, required), `monthly_sip`, `lump_sum`, `annual_step_up_percent` (0 to 50), `use_model_allocation` | Likely range of the final value (p10, median, p90) for any SIP or lump sum, with the simulator's own return assumptions |
+| `stress_test` | `scenario` (required): `EquityCrash`, `RateShock`, `RupeeFall` or `Stagflation` | An instant shock to the current holdings: value before, impact, value after, and impact by asset class |
+| `risk_metrics` | none | Expected return, volatility, 1-year 95% value at risk, equity share against the profile's ceiling, largest holding, exposure by category and riskometer, holdings above the profile, data limitations |
+| `compare_funds` | `funds` (required): 2 or 3 names or scheme codes | Category, riskometer, expense ratio, NAV, minimum, suitability, amount held and 1-year return, side by side |
+| `lookup_knowledge` | `topic` (required) | Approved explanations from `KnowledgeBase`, or the list of topics when nothing matches |
 
-## Local AI endpoint (used by the app and the dashboard)
+## Local AI endpoint
 
-AIWealth Advisor is a private Ollama instance at `http://127.0.0.1:11535`. The app calls `POST /api/chat` with `stream: false` and `tools`, and `GET /api/tags` to check that the model is installed. See [LocalAI/README.md](../LocalAI/README.md).
+AIWealth Advisor is a private Ollama instance at `http://127.0.0.1:11535`, separate from any other Ollama on the PC.
+The app calls:
+
+- `POST /api/chat` with `stream: false`, the tools, and `options` (`temperature`, `num_ctx`);
+- `GET /api/tags` to check that the configured model is installed (3-second timeout).
+
+Settings are in the `LocalAi` section of `appsettings.json`: `Enabled`, `BaseUrl`, `Model`, `MaxToolRounds`,
+`TimeoutSeconds`, `Temperature`, `ContextTokens` and `KeepAlive`. See [LocalAI/README.md](../LocalAI/README.md).

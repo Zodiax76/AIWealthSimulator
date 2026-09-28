@@ -38,13 +38,15 @@ On a fresh copy of the project, `runtime\` is empty because git doesn't store it
 "LocalAi": {
   "Enabled": true,
   "BaseUrl": "http://127.0.0.1:11535",
-  "Model": "aiwealth-advisor:3b",
+  "Model": "aiwealth-advisor:7b",
   "MaxToolRounds": 5,
-  "TimeoutSeconds": 300
+  "TimeoutSeconds": 300,
+  "Temperature": 0.2,
+  "ContextTokens": 8192
 }
 ```
 
-Set `"Model": "aiwealth-advisor:7b"` for the larger model. If AIWealth Advisor isn't running, the co-pilot says so and answers from the built-in rules engine. The dashboard demo is served by the web app at `/demo/arthya.html`. Its model menu switches between 3B and 7B.
+The default is the 7B model, which passed 72.5% of the evaluation against 61.2% for 3B ([results](../docs/ai-eval/README.md)). On a slower PC, set `"Model": "aiwealth-advisor:3b"`: it answers in about a third of the time. If AIWealth Advisor isn't running, the co-pilot says so and answers from the built-in rules engine. The dashboard demo is served by the web app at `/demo/arthya.html`. Its model menu switches between 3B and 7B.
 
 ## How the model is "trained" for this job
 

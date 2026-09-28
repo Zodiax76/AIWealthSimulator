@@ -1,7 +1,7 @@
 # ADR-004: Server-rendered SVG charts
 
 ## Status
-Accepted
+Partly superseded by [ADR-009](ADR-009-chartjs-for-data-charts.md) on 2026-09-27: data charts use Chart.js; the fan chart is still SVG.
 
 ## Date
 2026-09-25

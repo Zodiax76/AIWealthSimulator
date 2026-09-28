@@ -1,33 +1,43 @@
 # AIWealthSimulator: notes for agents
 
-ASP.NET Core MVC on .NET 10 with Dapper and SQL Server. The AI is AIWealth Advisor, a private local model. Read `docs/ARCHITECTURE.md` and `LocalAI/README.md` first.
+ASP.NET Core MVC on .NET 10 with plain ADO.NET and SQL Server (`AIWealthSimulatorDB`). The AI is AIWealth Advisor, a
+private local model. Read `docs/DESIGN.md`, `docs/ARCHITECTURE.md` and `LocalAI/README.md` first. Every requirement of
+the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 
 ## Commands
 - Build: `dotnet build AIWealthSimulator.slnx` (TreatWarningsAsErrors is on)
-- Test: `dotnet test Tests\AIWealthSimulator.Tests` (no DB or AI needed)
+- Test: `dotnet test AIWealthSimulator.slnx` (SQL tests use a throwaway `AIWealthSimulatorDB_Tests` on `.\SQLEXPRESS` and skip without it)
 - Local AI: `.\LocalAI\start-ai.ps1`, `.\LocalAI\stop-ai.ps1`, `.\LocalAI\ai.ps1 list`
-- AI evaluation: `.\LocalAI\run-eval.ps1` (80 questions; reports in `docs/ai-eval/`)
+- AI evaluation: `.\LocalAI\run-eval.ps1` (80 questions; reports in `docs/ai-eval/`). Quick check without a model: `dotnet run --project Tests/AIWealthSimulator.Eval -- --check`
 - Exe: `.\build-exe.ps1` builds `dist\AIWealthSimulator.exe` (launcher) and `dist\server\` (ADR-007)
 
 ## Conventions
 - Business rules live in `Services/` and return `ServiceResult` with messages written for end users. Controllers only bind, validate and redirect.
-- Anything that needs the date takes `TimeProvider`. Never call `DateTime.Now` in services.
+- Anything that needs the date takes `TimeProvider`. Never call `DateTime.Now` in services. India dates come from `IndiaTime`.
 - Money is `decimal` and shown with `Inr.Format` / `Inr.Compact`. Simulation maths is `double` inside `SimulationService` only.
-- Status strings must match the SQL CHECK constraints. Use the constants in `Models/Constants.cs`.
-- Repositories throw `BusinessRuleException` / `DuplicateValueException`, never `SqlException`, to services.
-- Schema, seed or data-rule changes: edit `SQL Scripts/02_CreateTables.sql` / `03` / `04`, the model, `Data/DemoDataStore.cs` (built-in demo data) and `Tests/Fakes.cs` (`InMemoryDb`) together.
-- New engine or service behaviour is written test first. Keep `SimulationService` deterministic (seeded).
+- Status, type and section strings must match the SQL CHECK constraints. Use the constants in `Models/Constants.cs`.
+- All data access is ADO.NET through `Data/Db.cs` helpers: parameters with explicit types, `await using`, `SqlTransaction` for multi-step writes (ADR-008). No EF, no Dapper.
+- Repositories throw `BusinessRuleException` / `DuplicateValueException` / `ConcurrencyException`, never `SqlException`, to services.
+- Every repository interface has two implementations: the SQL repository and `Data/DemoDataStore.cs`. Schema, seed or data-rule changes go into `SQL Scripts/02`/`03`/`04`, the model, both implementations and `DemoSeeder` together. `WorkflowContractTests` and `SqlSeedTests` catch drift.
+- Every onboarding edit, by the client or an admin, goes through `OnboardingService.EditAsync` with an `Editor`. Admin edits need a reason and are audited field by field.
+- The client-type rules live only in `OnboardingRequirements`. Readiness lives only in `ReadinessService`; status moves only in `OnboardingStatusMachine`.
+- New behaviour is written test first. Keep `SimulationService` deterministic (seeded). NAVs must match `NavGenerator` exactly (SQL truncates, it doesn't round).
 - The AI must get numbers from `AdvisorToolbox` tools (ADR-002). Add a tool rather than putting figures in the prompt. Give money fields a `_text` twin and ambiguous numbers a `_meaning` field, because small models need them.
 - Talk to the model only through `IChatModel`. The app uses AIWealth Advisor on port 11535 only, never another Ollama instance on the PC (ADR-006).
 - After changing the system prompt, tool outputs or the model, rerun the evaluation and compare reports before keeping the change.
-- No inline `<script>` in app pages (the CSP blocks it). Charts are server-rendered SVG. Only `/demo/*` has a relaxed policy.
+- No inline `<script>` in app pages (the CSP blocks it). Charts are `<canvas data-chart='…'>` drawn by `site.js` (ADR-009); the goal fan chart is server-rendered SVG. Only `/demo/*` has a relaxed policy.
 
 ## Gotchas
 - Razor treats a top-level `<text>` element inside a code block as its own tag. Wrap SVG `<text>` in `<g>` inside loops.
-- Onboarding forms bind with the `Input.` prefix and admin review with the `Review.` prefix.
+- Onboarding forms bind with the `Input.` prefix, the assist reason with `Assist.` and admin review with `Review.`.
+- `AssistController` reuses `Views/Onboarding/*.cshtml`, so partials those pages use must live in `Views/Shared/`.
 - `02_CreateTables.sql` drops every table.
+- go-sqlcmd can't resolve `.\SQLEXPRESS` without the SQL Browser service; use `-S "np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query"`.
+- `launchSettings.json` sets the dev port (5153) and overrides `ASPNETCORE_URLS`.
+- Stop a running server before building: it locks the binaries.
 - Don't build `Tests/AIWealthSimulator.Eval` while an evaluation is running: its binaries are in use.
 - The AI's allowed browser origins can't include `null`; Ollama refuses to start. That's why the dashboard is served by the web app.
 - The launcher builds as `AIWealthSimulator.Launcher` and is renamed `AIWealthSimulator` only when published (behind `_IsPublishing`), so the test project can reference it without an assembly-name clash with the web app. Its publish-only settings (self-contained, single-file, trimmed) must stay behind that condition.
 - `AIWealthSimulator.exe --stop` also stops a local AI that `start-ai.ps1` started, because it's the same engine. Don't run it during an evaluation.
 - `Hosting:LocalOnly` turns off HSTS, HTTPS redirection and the Secure-only cookie. Only the launcher sets it, and only with a `127.0.0.1` listener.
+- Git commits for this repo use `claude10@greeksoft.co.in`, never `claude20@`.

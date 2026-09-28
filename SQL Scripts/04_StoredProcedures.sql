@@ -113,7 +113,7 @@ BEGIN
 END
 GO
 
-/* Assets under management by asset class, across all investment-ready clients. */
+/* Assets under management by asset class, across every client who holds units (whatever their current status). */
 CREATE OR ALTER PROCEDURE dbo.usp_Report_AumByAssetClass
 AS
 BEGIN

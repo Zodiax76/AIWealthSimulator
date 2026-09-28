@@ -1,7 +1,7 @@
 # ADR-007: A one-exe launcher, with built-in demo data when SQL Server isn't there
 
 ## Status
-Accepted
+Accepted. Later changes: the demo store now implements seven repository interfaces over the new schema (ADR-008), seed parity is checked by `SqlSeedTests`, and `dist\` is committed at the owner's request.
 
 ## Date
 2026-09-26

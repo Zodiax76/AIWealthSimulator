@@ -49,7 +49,7 @@ flowchart LR
 - Passwords are hashed with ASP.NET Core's `PasswordHasher` (PBKDF2 with a salt) (R2.3). Five failed attempts lock the account for 15 minutes, and a rate limit also applies per IP.
 - Sign-in creates an HTTP-only cookie. **Every** admin controller has `[Authorize(Roles = "Admin")]`, and every client area has `[Authorize(Roles = "Client")]` (R2.2). Logout clears the cookie. A disabled account is signed out on its next request.
 - A client's id always comes from their sign-in cookie, never from the URL or a form field (R10.5, R13.8). Admin pages take a client id in the URL, but only admins can open them.
-- Demo accounts (the admin and the demo clients) come only from `03_SeedDemoData.sql` and the demo store, which are for development and demos (R2.4). No passwords or keys are in source code; the connection string is in user secrets or an environment variable (R13.9).
+- Demo accounts (the admin and the demo clients) come only from `03_SeedDemoData.sql` and the demo store, which are for development and demos (R2.4). No passwords or keys are in source code. The committed connection string uses Windows authentication, so it holds no password; another server can be set with user secrets or an environment variable (R13.9).
 
 ## 4. Client onboarding
 
@@ -62,7 +62,7 @@ Registration (step 1) creates the login. Steps 2 to 7 are the onboarding wizard.
 | 3 Personal | Address, occupation, income, plus what the client type needs: joint holders, NRI details or guardian (R3.3, R9) | `ClientPersonalDetails`, `ClientHolders`, `ClientNriDetails` |
 | 4 Nominees | Add, edit or remove up to 3 nominees whose shares total 100%, or opt out (R3.4) | `ClientNominees`, `ClientOnboarding.NomineeDecision` |
 | 5 Bank | Holder name, bank, synthetic account number (only the last 4 are kept), IFSC, account type (R3.5) | `ClientBankDetails` |
-| 6 Documents | Upload the demo documents the type needs: PDF, JPG or PNG, 2 MB at most (R3.6) | `ClientDocuments` and a file outside `wwwroot` |
+| 6 Documents | Upload the demo documents the type needs: PDF, JPG or PNG, 2 MB at most (R3.6) | `ClientDocuments` (the file itself is stored in the row as `VARBINARY`, never under `wwwroot`) |
 | 7 Review | Everything on one page with **Edit** links, then **Submit for verification** (R3.7) | `ClientOnboarding.Status = SubmittedForVerification` |
 
 The UCC is allotted by the system (for example `AIW100045`), as a broker would, instead of typed in. That avoids clashes and fake-looking codes; the brief's "collect Demo UCC" is met by showing it at step 2.
@@ -147,11 +147,11 @@ single bad file can be sent back.
 ```mermaid
 sequenceDiagram
     actor A as Admin
-    participant S as AdminAssistService
+    participant S as OnboardingService
     participant DB as SQL Server
     actor C as Client
     A->>S: open Assist Client for a section, enter corrections and a reason
-    S->>S: validate with the same rules as the client form
+    S->>S: validate with the same rules as the client form (the same EditAsync path the client uses)
     S->>DB: one SqlTransaction: update the section, write old and new values to AdminAssistanceLog, set the section to Pending review, write history
     S-->>A: saved, progress recalculated
     C->>C: dashboard shows "Updated by operations on 26 Sep: reason" (and "Please confirm" if asked)
@@ -164,8 +164,8 @@ Safeguards:
 - Every section records who last edited it (`Client` or `Admin`), and the admin screens mark admin-assisted data "Assisted" (R7.5).
 - The admin can tick **Ask the client to confirm**. The section can't be verified until the client confirms (R7.6).
 - The assist forms never show or change the password, and there is no "sign in as client" feature (R7.7).
-- Assisting never marks anything Verified; verification is a separate, recorded action on the review screen (R7.8). The history shows when the same admin both assisted and verified a section. A real firm would require a second admin (maker-checker); the demo has one admin, so it records this instead of blocking it.
-- Mark Investment Ready re-runs the readiness check on the server inside the same transaction as the update. There is no override (R7.9, R7.10). The only recorded exception is choosing **Not applicable** for an optional document, which needs a reason.
+- Assisting never marks anything Verified; verification is a separate, recorded action on the review screen (R7.8). The history names the admin who assisted and the admin who verified, so a reviewer can see when they were the same person. A real firm would require a second admin (maker-checker); the demo records it instead of blocking it.
+- Mark Investment Ready re-runs the readiness check on the server inside the same transaction as the update. There is no override and no exception path at all (R7.9, R7.10): the only optional document, bank proof, is simply optional for every type.
 - An admin editing on a client's behalf sees a yellow banner: "You are editing on behalf of <name>. Changes are logged." (R7.11)
 
 ## 8. Readiness check (R8)
@@ -192,7 +192,7 @@ Checks 1–7 must pass for a client to submit; checks 1–9 must pass to Verify.
 - **NAV history:** synthetic daily NAVs for 3 years, generated by a fixed formula (a seeded random walk per scheme with its own drift and volatility), so they're the same on every PC. Shown on the page as "Synthetic NAV (not real market data)" (R11.6). The server fills in any days missing up to today at startup, so NAVs never go stale.
 - **Buy:** amount divided by the day's NAV gives units. **Redeem:** by amount or all units. Each is one `SqlTransaction`: lock the holding row, check the rules, write the transaction, update the holding. Either everything is saved or nothing is (R13.7).
 - **P&L:** average cost. On a redemption, the realised gain is the proceeds minus the average cost of the units sold, stored on that transaction. Unrealised gain is the current value minus the cost of the units still held (R11.4).
-- **SIP plans:** monthly amount, day of month, start date. **Run due instalments** processes every instalment up to today, at that day's NAV (R11.5).
+- **SIP plans:** monthly amount, day of month, start date. **Pay due instalments** processes every instalment up to today, at that day's NAV (R11.5).
 - **Goal planner and stress tests** (from version 0.x) stay: a Monte Carlo projection and scenario shocks.
 - Investing is blocked unless the client is `InvestmentReady`, and fund risk above the client's risk profile needs a tick to acknowledge (R11.1). There are no links to BSE StAR MF, payment gateways or any real system (R11.7).
 
@@ -226,7 +226,7 @@ stylesheet, so no PDF library is needed (R10.3).
 
 ## 12. Database: AIWealthSimulatorDB (R13)
 
-22 tables in five groups. Full column lists are in [DATABASE.md](DATABASE.md) and the scripts.
+21 tables in five groups. Full column lists are in [DATABASE.md](DATABASE.md) and the scripts.
 
 | Group | Table | Purpose | Key relationships |
 |---|---|---|---|
@@ -262,7 +262,7 @@ erDiagram
     Clients ||--o| ClientPersonalDetails : has
     Clients ||--o| ClientNriDetails : "has (NRI)"
     Clients ||--o{ ClientNominees : names
-    Clients ||--o{ ClientBankDetails : has
+    Clients ||--o| ClientBankDetails : has
     Clients ||--o{ ClientDocuments : uploads
     Clients ||--|| ClientOnboarding : "goes through"
     Clients ||--|{ OnboardingSectionStatus : "reviewed per section"
@@ -302,7 +302,7 @@ if (await reader.ReadAsync(ct)) { /* map columns to a Models.User */ }
 - `await using` closes every connection, command and reader, even on errors.
 - Multi-step money and workflow operations use `SqlTransaction`, with the isolation and locking explained in comments.
 - `SqlDataAdapter` fills a `DataTable` for the CSV exports, where a table of rows is exactly what's needed.
-- Stored procedures are used where they help: `usp_SearchClients` (paged search), `usp_GetAdminDashboardCounts` and `usp_GetClientReportSummary`.
+- Stored procedures are used where they help: `usp_SearchClients` (paged search), `usp_GetAdminDashboardCounts`, `usp_GetClientPortfolio` and the four `usp_Report_*` admin reports.
 - SQL errors are turned into friendly messages in the repository, for example "This PAN is already registered".
 
 ## 14. Build phases
