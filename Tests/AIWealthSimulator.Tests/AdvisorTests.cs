@@ -179,6 +179,18 @@ public class MockModeTests
         Assert.Empty(GroundingCheck.FindUnsupportedFigures(reply.Text, reply.ToolCalls.Select(c => c.Output)));
     }
 
+    // The suggestion buttons under the assistant panel (Views/Shared/_Copilot.cshtml) are what a demo clicks first.
+    [Theory]
+    [InlineData("What is the difference between my invested amount and current value?", "get_portfolio")]
+    [InlineData("Explain my recent transactions", "get_transactions")]
+    [InlineData("Am I on track for Retire at 55?", "project_goal")]
+    [InlineData("What if I invest ₹10,000 a month for 15 years at 12% a year?", "sip_calculator")]
+    [InlineData("What is an expense ratio?", "lookup_knowledge")]
+    public async Task Every_suggestion_button_is_answered_by_the_right_tool(string question, string tool)
+    {
+        Grounded(await AskAsync(question), tool);
+    }
+
     [Fact]
     public async Task A_SIP_what_if_with_a_return_is_worked_out_by_the_calculator()
     {

@@ -27,7 +27,7 @@
   function addMessage(role, html) {
     const el = document.createElement("div");
     el.className = `msg ${role}`;
-    el.innerHTML = `<span class="who">${role === "user" ? "You" : "Co-pilot"}</span><div class="tool-calls"></div><div class="body">${html}</div>`;
+    el.innerHTML = `<span class="who">${role === "user" ? "You" : "Assistant"}</span><div class="tool-calls"></div><div class="body">${html}</div>`;
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
     return el;
@@ -67,7 +67,7 @@
       body: body ? JSON.stringify(body) : null,
     });
     if (res.status === 429) throw new Error("You're sending requests quickly. Wait a minute and try again.");
-    if (!res.ok) throw new Error("The co-pilot hit an error. Try again.");
+    if (!res.ok) throw new Error("The assistant hit an error. Try again.");
     return res.json();
   }
 

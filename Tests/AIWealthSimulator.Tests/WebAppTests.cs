@@ -294,6 +294,15 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task A_locked_joint_application_shows_its_holders_but_no_empty_new_holder_form()
+    {
+        var page = await (await ClientAsync("vikram@aiwealth.local")).GetAsync("/Onboarding/Personal");
+
+        Assert.Contains("Kavita Mehta", page);
+        Assert.DoesNotContain("(new)", page);
+    }
+
+    [Fact]
     public async Task Arjun_sees_the_corrections_operations_asked_for()
     {
         var page = await (await ClientAsync("arjun@aiwealth.local")).GetAsync("/Client/Dashboard");

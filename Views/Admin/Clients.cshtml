@@ -76,22 +76,32 @@
                                 @if (row.SectionsNeedingChanges > 0) { <div class="text-danger">@row.SectionsNeedingChanges need changes</div> }
                             </td>
                             <td>@if (row.IsInvestmentReady) { <span class="pill good">Ready</span> } else { <span class="pill muted">Not yet</span> }</td>
+                            @{
+                                var inReview = row.Status is OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress;
+                                var canAssist = row.Status != OnboardingStatuses.Rejected;
+                            }
                             <td class="text-end text-nowrap">
                                 <a class="btn btn-sm btn-outline-primary" href="/Admin/Client/@row.ClientId">View</a>
-                                <a class="btn btn-sm btn-outline-secondary" href="/Admin/Client/@row.ClientId?tab=onboarding">Review</a>
-                                @* The next decision for this status. It opens the record, where the server's checks decide whether it can go ahead. *@
-                                @switch (row.Status)
-                                {
-                                    case OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress:
-                                        <a class="btn btn-sm btn-outline-warning" href="/Admin/Client/@row.ClientId?tab=onboarding" title="Mark the sections that need changes, then send them back">Request corrections</a>
-                                        <a class="btn btn-sm btn-outline-success" href="/Admin/Client/@row.ClientId#actions">Verify</a>
-                                        break;
-                                    case OnboardingStatuses.Verified:
-                                        <a class="btn btn-sm btn-outline-success" href="/Admin/Client/@row.ClientId#actions">Mark ready</a>
-                                        break;
-                                }
-                                @if (row.Status != OnboardingStatuses.Rejected) { <a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@row.ClientId/Kyc">Assist</a> }
-                                <a class="btn btn-sm btn-outline-secondary" href="/Reports/Admin/@row.ClientId">Reports</a>
+                                @* The next decision for this status. Every action opens the record, where the server's checks decide whether it can go ahead. *@
+                                @if (inReview) { <a class="btn btn-sm btn-outline-secondary" href="/Admin/Client/@row.ClientId?tab=onboarding">Review</a> }
+                                else if (row.Status == OnboardingStatuses.Verified) { <a class="btn btn-sm btn-outline-success" href="/Admin/Client/@row.ClientId#actions">Mark ready</a> }
+                                else if (row.Status is OnboardingStatuses.NotStarted or OnboardingStatuses.InProgress or OnboardingStatuses.ChangesRequested) { <a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@row.ClientId/Kyc">Assist</a> }
+                                <div class="dropdown d-inline-block">
+                                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"
+                                            aria-label="More actions for @row.FullName">More</button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item" href="/Admin/Client/@row.ClientId?tab=onboarding">Review onboarding</a></li>
+                                        @if (canAssist) { <li><a class="dropdown-item" href="/Admin/Assist/@row.ClientId/Kyc">Assist client</a></li> }
+                                        @if (inReview)
+                                        {
+                                            <li><a class="dropdown-item" href="/Admin/Client/@row.ClientId?tab=onboarding" title="Mark the sections that need changes, then send them back">Request corrections</a></li>
+                                            <li><a class="dropdown-item" href="/Admin/Client/@row.ClientId#actions">Verify client</a></li>
+                                        }
+                                        @if (row.Status == OnboardingStatuses.Verified) { <li><a class="dropdown-item" href="/Admin/Client/@row.ClientId#actions">Mark investment ready</a></li> }
+                                        <li><hr class="dropdown-divider" /></li>
+                                        <li><a class="dropdown-item" href="/Reports/Admin/@row.ClientId">Reports</a></li>
+                                    </ul>
+                                </div>
                             </td>
                         </tr>
                     }

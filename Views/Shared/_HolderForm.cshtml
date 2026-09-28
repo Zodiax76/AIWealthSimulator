@@ -4,6 +4,8 @@
     var id = $"holder-{h.HolderRole.ToLowerInvariant()}";
     var relationships = h.HolderRole == HolderRoles.Guardian ? Relationships.Guardian : Relationships.JointHolder;
     var title = OnboardingService.HolderLabel(h.HolderRole);
+    // An empty "add a holder" form is only useful when the details can be changed.
+    if (Model.IsNew && !Model.Page.CanEdit) { return; }
 }
 <form action="@Model.Page.Url("SaveHolder")" method="post" class="section-card" id="@id" novalidate>
     @Html.AntiForgeryToken()
