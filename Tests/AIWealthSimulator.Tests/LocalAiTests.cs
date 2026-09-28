@@ -357,6 +357,14 @@ public class GroundingCheckTests
         Assert.Equal(expected, GroundingCheck.Mentions(answer, (decimal)value));
     }
 
+    [Theory]
+    [InlineData("The crash would cut your portfolio by ₹1.93 L.")]
+    [InlineData("Equity would fall 38%.")]
+    public void A_loss_written_without_its_minus_sign_matches_the_negative_tool_value(string answer)
+    {
+        Assert.Empty(GroundingCheck.FindUnsupportedFigures(answer, ["""{"impact":-193126.4,"shock_percent":-38}"""]));
+    }
+
     [Fact]
     public void Figures_from_the_question_count_as_supported()
     {

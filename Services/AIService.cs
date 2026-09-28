@@ -599,6 +599,8 @@ public sealed class AIService(
 
     private const string SwitchedOffNote = "Mock mode: the local AI is switched off (LocalAi:Enabled is false), so these are rule-based observations:";
     private const string NotRunningNote = "Mock mode: AIWealth Advisor isn't running (start it with LocalAI\\start-ai.ps1), so these are rule-based observations:";
+    private const string SwitchedOffAnswerNote = "Mock mode: the local AI is switched off (LocalAi:Enabled is false), so this answer comes from the simulator's rules.";
+    private const string NotRunningAnswerNote = "Mock mode: AIWealth Advisor isn't running (start it with LocalAI\\start-ai.ps1), so this answer comes from the simulator's rules.";
 
     public bool IsConfigured => _o.Enabled && !string.IsNullOrWhiteSpace(_o.Model);
 
@@ -617,7 +619,7 @@ public sealed class AIService(
     {
         var watch = Stopwatch.StartNew();
         var portfolio = await LoadAsync(clientId);
-        var reply = IsConfigured ? await RunAsync(portfolio, question, history, ct) : RulesReply(portfolio, SwitchedOffNote);
+        var reply = IsConfigured ? await RunAsync(portfolio, question, history, ct) : await RulesAnswerAsync(portfolio, question, SwitchedOffAnswerNote, ct);
         await LogAsync(AiFeatures.ClientAssistant, userId, clientId, question, reply, watch);
         return reply;
     }
@@ -690,11 +692,30 @@ public sealed class AIService(
         7. This is a learning simulator, not investment advice, and you can't place orders or change anything. If you suggest an action, say so once.
         """;
 
-    private async Task<AdvisorReply> RunAsync(PortfolioViewModel portfolio, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct)
+    private async Task<AdvisorToolbox> ToolboxAsync(PortfolioViewModel portfolio, CancellationToken ct)
     {
         var funds = await investments.GetSchemesAsync(ct: ct);
         var context = await BuildContextAsync(investments, portfolio.ClientId, funds, ct);
-        var toolbox = new AdvisorToolbox(portfolio, funds, simulation, IndiaTime.Today(clock).Year, context);
+        return new AdvisorToolbox(portfolio, funds, simulation, IndiaTime.Today(clock).Year, context);
+    }
+
+    /// <summary>
+    /// Mock mode for a question: <see cref="RulesAssistant"/> answers it from the same tools the model would use; if it
+    /// can't tell what was asked, the general portfolio notes and a list of what it can answer.
+    /// </summary>
+    private async Task<AdvisorReply> RulesAnswerAsync(PortfolioViewModel portfolio, string question, string note, CancellationToken ct)
+    {
+        var toolbox = await ToolboxAsync(portfolio, ct);
+        var trimmed = question.Length > 1000 ? question[..1000] : question;
+        if (RulesAssistant.Answer(toolbox, portfolio, trimmed) is { } answer)
+            return new AdvisorReply(note + "\n" + answer, "rules", toolbox.Calls, UnverifiedFigures: GroundingCheck.FindUnsupportedFigures(answer, toolbox.Calls.Select(c => c.Output), trimmed));
+        var notes = RulesReply(portfolio, note.Replace("this answer comes", "these notes come"));
+        return notes with { Text = notes.Text + "\n\n" + RulesAssistant.WhatICanAnswer };
+    }
+
+    private async Task<AdvisorReply> RunAsync(PortfolioViewModel portfolio, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct)
+    {
+        var toolbox = await ToolboxAsync(portfolio, ct);
         var trimmedQuestion = question.Length > 1000 ? question[..1000] : question;
 
         List<ChatMessage> messages = [new("system", SystemPrompt(portfolio))];
@@ -730,7 +751,7 @@ public sealed class AIService(
         catch (LocalModelUnavailableException ex)
         {
             logger.LogWarning(ex, "Local AI unavailable");
-            return RulesReply(portfolio, NotRunningNote) with { ToolCalls = toolbox.Calls };
+            return question == InsightsQuestion ? RulesReply(portfolio, NotRunningNote) with { ToolCalls = toolbox.Calls } : await RulesAnswerAsync(portfolio, question, NotRunningAnswerNote, ct);
         }
     }
 

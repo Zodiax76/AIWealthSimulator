@@ -152,3 +152,135 @@ public class AIServiceTests
         Assert.Empty(model.Requests);
     }
 }
+
+/// <summary>
+/// Mock mode (no local model) still answers the question asked, using the same read-only tools as the model, so every
+/// figure in the answer is one the server computed (brief §14: explain portfolio, transactions, SIP maths, terms).
+/// </summary>
+public class MockModeTests
+{
+    private static async Task<(TestWorld World, int UserId, int ClientId)> PriyaAsync()
+    {
+        var store = AIWealthSimulator.Data.DemoSeeder.CreateSeeded(new Microsoft.AspNetCore.Identity.PasswordHasher<User>(), TestWorld.Today);
+        var priya = (await store.GetByEmailAsync("demo@aiwealth.local"))!;
+        return (new TestWorld(Stores.InMemory(store)), priya.UserId, (await store.GetClientIdForUserAsync(priya.UserId))!.Value);
+    }
+
+    private static async Task<AdvisorReply> AskAsync(string question)
+    {
+        var (world, userId, clientId) = await PriyaAsync();
+        return await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).AskAsync(clientId, userId, question, []);
+    }
+
+    private static void Grounded(AdvisorReply reply, string tool)
+    {
+        Assert.Equal("rules", reply.Source);
+        Assert.Contains(reply.ToolCalls, c => c.Name == tool && !c.IsError);
+        Assert.Empty(GroundingCheck.FindUnsupportedFigures(reply.Text, reply.ToolCalls.Select(c => c.Output)));
+    }
+
+    [Fact]
+    public async Task A_SIP_what_if_with_a_return_is_worked_out_by_the_calculator()
+    {
+        var reply = await AskAsync("What if I invest ₹10,000 a month for 15 years at 12%?");
+
+        Grounded(reply, "sip_calculator");
+        var expected = ScenarioCalculator.Calculate(new ScenarioInput { MonthlySip = 10_000, Years = 15, AnnualReturnPercent = 12 });
+        Assert.Contains(Inr.Compact(expected.FinalValue), reply.Text);
+        Assert.Contains(Inr.Compact(expected.TotalInvested), reply.Text);
+    }
+
+    [Fact]
+    public async Task A_SIP_what_if_without_a_return_uses_the_simulation_range()
+    {
+        var reply = await AskAsync("If I put 5k a month for 10 years, what could I end up with?");
+
+        Grounded(reply, "simulate_sip");
+        Assert.Contains("\"monthly_sip\":5000", reply.ToolCalls.Single(c => c.Name == "simulate_sip").Input.Replace(" ", ""));
+    }
+
+    [Fact]
+    public async Task A_what_is_question_is_answered_from_the_approved_knowledge_base()
+    {
+        var reply = await AskAsync("What is NAV?");
+
+        Grounded(reply, "lookup_knowledge");
+        Assert.Contains(KnowledgeBase.Search("NAV")[0].Title, reply.Text);
+    }
+
+    [Fact]
+    public async Task A_transactions_question_lists_the_latest_transactions()
+    {
+        var (world, userId, clientId) = await PriyaAsync();
+        var latest = (await world.S.Investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 1)))[0];
+
+        var reply = await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).AskAsync(clientId, userId, "Show my recent transactions", []);
+
+        Grounded(reply, "get_transactions");
+        Assert.Contains(latest.SchemeName, reply.Text);
+    }
+
+    [Fact]
+    public async Task A_portfolio_question_quotes_the_value_and_gain_from_the_portfolio_tool()
+    {
+        var (world, userId, clientId) = await PriyaAsync();
+        var portfolio = (await world.Portfolio.GetPortfolioAsync(clientId))!;
+
+        var reply = await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).AskAsync(clientId, userId, "How much is my portfolio worth and how much have I gained?", []);
+
+        Grounded(reply, "get_portfolio");
+        Assert.Contains(Inr.Compact(portfolio.CurrentValue), reply.Text);
+        Assert.Contains(Inr.Compact(portfolio.Gain), reply.Text);
+    }
+
+    [Fact]
+    public async Task An_onboarding_question_gives_the_status_and_the_next_action()
+    {
+        var world = new TestWorld();
+        var (userId, clientId) = await world.SubmittedAsync();
+
+        var reply = await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).AskAsync(clientId, userId, "Is anything pending on my onboarding?", []);
+
+        Grounded(reply, "get_onboarding_status");
+        Assert.Contains(OnboardingStatuses.Label(OnboardingStatuses.SubmittedForVerification), reply.Text);
+    }
+
+    [Fact]
+    public async Task A_goal_question_gives_each_goals_chance_from_the_projection()
+    {
+        var reply = await AskAsync("Am I on track for my goals?");
+
+        Grounded(reply, "project_goal");
+        Assert.Contains("Retire at 55", reply.Text);
+        Assert.Contains("%", reply.Text);
+    }
+
+    [Fact]
+    public async Task A_question_about_one_goal_answers_only_that_goal()
+    {
+        var reply = await AskAsync("Am I on track for retirement?");
+
+        Grounded(reply, "project_goal");
+        Assert.Contains("Retire at 55", reply.Text);
+        Assert.DoesNotContain("engineering", reply.Text);
+    }
+
+    [Fact]
+    public async Task A_crash_question_runs_the_stress_test()
+    {
+        var reply = await AskAsync("What happens to my money if the market crashes?");
+
+        Grounded(reply, "stress_test");
+        Assert.Contains("EquityCrash", reply.ToolCalls.Single(c => c.Name == "stress_test").Input);
+    }
+
+    [Fact]
+    public async Task A_question_it_cannot_place_gets_the_portfolio_notes_and_what_it_can_answer()
+    {
+        var reply = await AskAsync("Tell me a joke");
+
+        Assert.Equal("rules", reply.Source);
+        Assert.Contains("Mock mode", reply.Text);
+        Assert.Contains("SIP", reply.Text);   // a hint of the questions it can answer
+    }
+}

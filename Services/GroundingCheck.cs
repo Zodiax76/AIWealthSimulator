@@ -19,8 +19,9 @@ public static partial class GroundingCheck
         foreach (var output in toolOutputs) CollectNumbers(output, known);
         if (question is not null) known.AddRange(Figures(question).Select(f => f.Value));
 
+        // A figure in text never carries its sign ("a fall of ₹1.93 L" for an impact of -193126), so compare magnitudes.
         return Figures(answer)
-            .Where(f => !known.Any(k => Math.Abs(k - f.Value) <= Math.Max(f.HalfStep, Math.Abs(k) * 0.006m)))
+            .Where(f => !known.Any(k => Math.Abs(Math.Abs(k) - f.Value) <= Math.Max(f.HalfStep, Math.Abs(k) * 0.006m)))
             .Select(f => f.Text)
             .Distinct()
             .ToList();
