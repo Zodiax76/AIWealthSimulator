@@ -36,6 +36,7 @@ public static partial class RulesAssistant
         if (Has(q, "return", "perform", "past year", "last year", "this year", "went up", "went down", "dropped", "fell"))
             return Performance(tools.Execute("scheme_performance", "{}"));
         if (Has(q, "risk", "volatil", "concentrat", "diversif", "safe")) return Risk(tools.Execute("risk_metrics", "{}"));
+        if (Has(q, "allocation", "split", "asset class", "equity", "debt", " mix")) return Allocation(tools.Execute("get_portfolio", "{}"));
         if (Has(q, "worth", "value", "gain", "profit", "loss", "invested", "holding", "allocation", "portfolio", "how am i doing", "how much"))
             return Portfolio(tools.Execute("get_portfolio", "{}"));
         return null;
@@ -185,6 +186,15 @@ public static partial class RulesAssistant
         var biggest = holdings.MaxBy(h => D(h, "value"));
         lines.Add($"Your largest holding is {S(biggest, "fund")}, worth {S(biggest, "value_text")}.");
         return string.Join("\n", lines);
+    });
+
+    private static string Allocation(ToolCallRecord call) => Read(call, o =>
+    {
+        var slices = o.GetProperty("allocation").EnumerateArray().ToList();
+        if (slices.Count == 0) return "You have no investments yet, so there is no split to show.";
+        var model = o.GetProperty("model_allocation_for_profile").EnumerateArray().Select(a => $"{S(a, "asset_class")} {N(a, "percent")}%").ToList();
+        return "Your money is split: " + string.Join(", ", slices.Select(a => $"{S(a, "asset_class")} {N(a, "percent")}% ({Inr.Compact(D(a, "value"))})")) + "." +
+               (model.Count > 0 ? $"\nThe model mix for a {S(o, "risk_profile")} profile is {string.Join(", ", model)}." : "");
     });
 
     // ---------------- helpers ----------------

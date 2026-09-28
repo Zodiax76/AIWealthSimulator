@@ -246,6 +246,18 @@ public class MockModeTests
     }
 
     [Fact]
+    public async Task An_allocation_question_gives_the_split_by_asset_class()
+    {
+        var (world, userId, clientId) = await PriyaAsync();
+        var portfolio = (await world.Portfolio.GetPortfolioAsync(clientId))!;
+
+        var reply = await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).AskAsync(clientId, userId, "How is my money split between equity and debt?", []);
+
+        Grounded(reply, "get_portfolio");
+        foreach (var slice in portfolio.Allocation) Assert.Contains($"{slice.AssetClass} {slice.Percent:0.##}%", reply.Text);
+    }
+
+    [Fact]
     public async Task An_onboarding_question_gives_the_status_and_the_next_action()
     {
         var world = new TestWorld();
