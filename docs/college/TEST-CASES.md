@@ -7,7 +7,7 @@ This is the formal list of test cases for the college submission. Each case says
 - **Automated test** names are real `class.method` names from `Tests/AIWealthSimulator.Tests`. You can find each one in the code or in the test results file.
 - **`WorkflowContract.X`** is written once and runs twice: as `InMemoryWorkflowTests.X` (the built-in demo store) and as `SqlWorkflowTests.X` (SQL Server through the ADO.NET repositories). Both must pass.
 - A value in square brackets, such as `[Joint]`, is one row of a data-driven test (an xUnit theory).
-- **Actual** is "Pass" when the named tests passed in the run on 28 Sep 2026: 354 passed, 0 failed, 0 skipped, with SQL Server Express available. For a Manual case, write the result and the date in the Actual column when you run it by hand. No manual result is recorded here yet.
+- **Actual** is "Pass" when the named tests passed in the run on 28 Sep 2026: 360 passed, 0 failed, 0 skipped, with SQL Server Express available. For a Manual case, write the result and the date in the Actual column when you run it by hand. No manual result is recorded here yet.
 - Demo logins for manual cases: client `demo@aiwealth.local` / `Demo@1234` (other demo clients use the same password), admin `admin@aiwealth.local` / `Admin@123`.
 
 ## 1. Registration
@@ -222,16 +222,19 @@ The allowed moves are the table in `OnboardingStatusMachine`. Any other move is 
 | TC-122 | AI mock mode | Every suggestion button under the assistant | AI off. As Priya click each of the five suggestion buttons (invested vs current value, recent transactions, a goal, the SIP what-if, expense ratio). | Each is answered through the right tool (`get_portfolio`, `get_transactions`, `project_goal`, `sip_calculator`, `lookup_knowledge`), with no unverified figure. | Pass | `MockModeTests.Every_suggestion_button_is_answered_by_the_right_tool` (5 rows) |
 | TC-123 | Onboarding | A locked joint application | As Vikram (Joint, in review) open step 3. | The saved second holder is shown read-only, with no empty "new holder" form. | Pass | `WebAppTests.A_locked_joint_application_shows_its_holders_but_no_empty_new_holder_form` |
 | TC-124 | AI mock mode | How the money is split | AI off. As Priya ask "How is my money split between equity and debt?" | Answered through `get_portfolio` with each asset class's share and value, and the model mix for her profile. | Pass | `MockModeTests.An_allocation_question_gives_the_split_by_asset_class` |
+| TC-125 | Set-up | Database set-up | Run `AIWealthSimulator --setup-database` (or the launcher's `--setup`) with the database missing, then again; then with no SQL Server. | The first run creates the database with its 9 demo clients; the second leaves it as it is; with no SQL Server it says the demo data will be used, within seconds. | Pass | `DatabaseSetupTests.A_missing_database_is_created_with_the_demo_data_and_an_existing_one_is_left_alone`<br>`DatabaseSetupTests.No_SQL_Server_is_reported_quickly_and_nothing_is_attempted` |
+| TC-126 | Set-up | Launcher set-up options and macOS layout | Parse `--setup`, `--yes`, `--skip-ai`; look for the server and the AI engine as on a Mac. | Set-up asks before downloads unless `--yes`; on macOS the server has no `.exe`, the engine comes from `LocalAI/runtime-macos` or an installed Ollama but always uses this project's model folder, and the download is pinned to Ollama 0.34.3. | Pass | `LauncherTests.Setup_asks_before_big_downloads_unless_told_yes_and_can_skip_the_AI`<br>`LauncherTests.On_macOS_the_server_has_no_exe_extension`<br>`LauncherTests.On_macOS_the_engine_comes_from_runtime_macos_or_an_installed_Ollama_with_this_projects_models`<br>`LauncherTests.The_macOS_engine_download_is_pinned_to_the_same_version_as_the_Windows_one` |
+| TC-127 | Set-up | First run on a Mac | On a Mac, unpack the right `.tar.gz`, right-click `Setup AIWealthSimulator.command` > Open, answer the questions, then double-click `Start AIWealthSimulator.command` and sign in as `demo@aiwealth.local`. | Set-up finishes; the browser opens at http://127.0.0.1:5080 with the demo-data banner; closing the Terminal window stops the server. | | Manual (not yet run: no Mac available) |
 
 ## Summary
 
 | | Cases |
 |---|---|
-| Automated, passed on 28 Sep 2026 | 119 |
-| Manual, still to be run and recorded | 4 |
+| Automated, passed on 28 Sep 2026 | 121 |
+| Manual, still to be run and recorded | 5 |
 | AI evaluation (measured, not pass or fail) | 1 |
-| **Total** | **124** |
+| **Total** | **127** |
 
-The manual cases are TC-37, TC-59, TC-83 and TC-90. A few automated cases also have a part that is checked only by hand, and say so in their test column: TC-03 (a password under 8 characters), TC-13 (the sign-out message and the Back button), TC-28 (the page message after a removal, and the section going incomplete again) and TC-33 (the upload page's own 2 MB cut-off). Two of TC-83's messages, a start date in the past and an amount below the minimum, are also checked at the service level by `WorkflowContract.A_SIP_can_be_paused_resumed_and_cancelled_only_by_its_owner`. Before submission, run each manual case and write the result and date in the Actual column.
+The manual cases are TC-37, TC-59, TC-83, TC-90 and TC-127. A few automated cases also have a part that is checked only by hand, and say so in their test column: TC-03 (a password under 8 characters), TC-13 (the sign-out message and the Back button), TC-28 (the page message after a removal, and the section going incomplete again) and TC-33 (the upload page's own 2 MB cut-off). Two of TC-83's messages, a start date in the past and an amount below the minimum, are also checked at the service level by `WorkflowContract.A_SIP_can_be_paused_resumed_and_cancelled_only_by_its_owner`. Before submission, run each manual case and write the result and date in the Actual column.
 
-The 119 automated cases use 354 test runs in all. Many tests run several times (theories run once per data row, and every `WorkflowContract` test runs on both stores), and some tests, such as the unit tests for INR formatting or the launcher, sit below the level of a test case. [TESTING.md](../TESTING.md) lists every test layer.
+The 121 automated cases use 360 test runs in all. Many tests run several times (theories run once per data row, and every `WorkflowContract` test runs on both stores), and some tests, such as the unit tests for INR formatting or the launcher, sit below the level of a test case. [TESTING.md](../TESTING.md) lists every test layer.

@@ -1,6 +1,6 @@
 # Testing
 
-AIWealth Simulator has **354 automated tests**. On 28 Sep 2026 all 354 passed, none failed and none were skipped. SQL Server Express was available for that run. The tests take about 12 seconds, or about 20 seconds with the build.
+AIWealth Simulator has **360 automated tests**. On 28 Sep 2026 all 360 passed, none failed and none were skipped. SQL Server Express was available for that run. The tests take about 12 seconds, or about 20 seconds with the build.
 
 The formal list of test cases for the college submission, with the manual cases, is in [college/TEST-CASES.md](college/TEST-CASES.md).
 
@@ -51,7 +51,7 @@ dotnet run --project Tests\AIWealthSimulator.Eval -- --check         # check eve
 | UI helper tests | `UiTests` | 15 | The display helpers: status colours and labels, goal probability bands, asset-class colours. These don't run a browser. |
 | AI tests | `AdvisorToolboxTests`, `NewAdvisorToolTests`, `RuleBasedInsightsTests`, `AIServiceTests`, `MockModeTests`, `OllamaChatModelTests`, `LocalAIServiceTests`, `GroundingCheckTests`, `KnowledgeBaseTests` | 85 | The advisor's tools return the simulator's own numbers. Bad tool input goes back to the model as an error. The Ollama request and reply formats. The tool loop, round limit and cut-off replies. The grounding check that flags any ₹ or % figure no tool produced, comparing sizes so a loss without its minus sign still matches. The rules fallback when the model is down or switched off. Mock mode answering each kind of question from the right tool, and the admin summary with and without investments. The knowledge base. All of this uses a scripted model, never a real one. |
 | AI evaluation (not in `dotnet test`) | `Tests/AIWealthSimulator.Eval` | 80 questions | The real local model's answer quality on the demo household. On 26 Sep 2026 `aiwealth-advisor:3b` passed 49 of 80 (61.2%) and `aiwealth-advisor:7b` passed 58 of 80 (72.5%). See [ai-eval/README.md](ai-eval/README.md). |
-| **Total in `dotnet test`** | 29 classes, 229 test methods | **354** | |
+| **Total in `dotnet test`** | 30 classes, 235 test methods | **360** | |
 
 A test method can run more than once. Each data row of an xUnit theory counts as one run, and every `WorkflowContract` method runs on both stores.
 

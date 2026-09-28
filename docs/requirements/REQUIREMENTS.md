@@ -7,7 +7,7 @@ Status: ☐ not started · ◐ in progress · ☑ done and verified · ✎ chang
 
 Brief sections 19 and 20 set the way of working, not features. They are covered by the phase plan in [DESIGN.md](../DESIGN.md).
 
-Last audited 28 Sep 2026 against commit `8c48948`: `dotnet test AIWealthSimulator.slnx` passed 354 of 354, none skipped, with SQL Server Express running.
+Last audited 28 Sep 2026 against commit `8c48948`: `dotnet test AIWealthSimulator.slnx` passed 360 of 360, none skipped, with SQL Server Express running.
 Test names are `Class.Method`. `WorkflowContractTests.*` are written once and run twice, as `InMemoryWorkflowTests` and
 `SqlWorkflowTests` (ADO.NET on a throwaway SQL Server database). `StatusMachineTests`, `RequirementsMatrixTests`,
 `DocumentValidatorTests`, `ScenarioCalculatorTests`, `NavGeneratorTests` and `DemoSeederTests` are in `RulesTests.cs`.

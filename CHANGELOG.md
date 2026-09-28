@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0] - 2026-09-28
+
+### Added
+- **Set-up from the exe:** `AIWealthSimulator --setup`, or double-click `Setup AIWealthSimulator.cmd` on Windows and
+  `Setup AIWealthSimulator.command` on macOS. It is safe to run again (ADR-010).
+  - It creates `AIWealthSimulatorDB` from the SQL scripts if SQL Server is there and the database isn't. An existing
+    database is never changed.
+  - On macOS it downloads the Ollama engine.
+  - It downloads and builds the local AI models. It asks before every download; `--yes` answers for you and
+    `--skip-ai` skips the AI.
+- The server has a `--setup-database` command (`Data/DatabaseSetup.cs`), which set-up runs.
+- **macOS packages:** `dist-macos\AIWealthSimulator-macos-arm64.tar.gz` (Apple silicon) and
+  `…-macos-x64.tar.gz` (Intel). Each has double-click Setup and Start `.command` files and runs on the built-in demo
+  data. Built and checked on Windows; not yet run on a Mac.
+- The launcher runs on macOS too: it cleans up its processes there, and finds or downloads the engine.
+- 360 tests, including database set-up against SQL Server and the launcher's set-up options and macOS file layout.
+
 ## [1.0.0] - 2026-09-28
 
 The college brief ("AI Wealth Simulator" master development prompt). Traceability for every requirement is in

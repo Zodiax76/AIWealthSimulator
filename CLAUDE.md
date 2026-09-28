@@ -9,7 +9,7 @@ the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 - Test: `dotnet test AIWealthSimulator.slnx` (SQL tests use a throwaway `AIWealthSimulatorDB_Tests` on `.\SQLEXPRESS` and skip without it)
 - Local AI: `.\LocalAI\start-ai.ps1`, `.\LocalAI\stop-ai.ps1`, `.\LocalAI\ai.ps1 list`
 - AI evaluation: `.\LocalAI\run-eval.ps1` (80 questions; reports in `docs/ai-eval/`). Quick check without a model: `dotnet run --project Tests/AIWealthSimulator.Eval -- --check`
-- Exe: `.\build-exe.ps1` builds `dist\AIWealthSimulator.exe` (launcher) and `dist\server\` (ADR-007)
+- Exe: `.\build-exe.ps1` builds `dist\AIWealthSimulator.exe`, `dist\server\` and the two macOS packages in `dist-macos\` (ADR-007, ADR-010). `AIWealthSimulator --setup` creates the database (if SQL Server is there) and the AI models
 
 ## Conventions
 - Business rules live in `Services/` and return `ServiceResult` with messages written for end users. Controllers only bind, validate and redirect.

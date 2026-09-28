@@ -113,7 +113,7 @@ Keep listings short (10–20 lines) and put full scripts in the appendix.
    tests, and the AI evaluation ([TESTING.md](../TESTING.md)).
 2. The test-case table: a selection of about 30 of the most important cases, with the full list in the appendix
    ([TEST-CASES.md](TEST-CASES.md)).
-3. Results: 354 automated tests passing; the end-to-end workflow test (R16.1), which includes an assisted edit and
+3. Results: 360 automated tests passing; the end-to-end workflow test (R16.1), which includes an assisted edit and
    an AI question.
 4. AI evaluation: 80 questions with known answers, 7B at 72.5% against 3B at 61.2%, and what the failures were
    ([docs/ai-eval](../ai-eval/README.md)).
