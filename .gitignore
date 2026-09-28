@@ -2,7 +2,9 @@
 LocalAI/models/
 LocalAI/logs/
 
-## build-exe.ps1 output (dist/) is committed on purpose: the private repo carries a ready-to-run build
+## build-exe.ps1 output (dist/ and the macOS packages) is committed on purpose: the private repo carries a ready-to-run build
+## (the *.tar.gz rule further down would otherwise hide them)
+!dist-macos/*.tar.gz
 
 ## Uploaded demo documents (created at run time)
 App_Data/
@@ -489,3 +491,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Keep the macOS packages (see the top of this file).
+!dist-macos/*.tar.gz
