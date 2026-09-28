@@ -1,0 +1,75 @@
+@model (OnboardingPage Page, HolderInput Holder, bool IsNew)
+@{
+    var h = Model.Holder;
+    var id = $"holder-{h.HolderRole.ToLowerInvariant()}";
+    var relationships = h.HolderRole == HolderRoles.Guardian ? Relationships.Guardian : Relationships.JointHolder;
+    var title = OnboardingService.HolderLabel(h.HolderRole);
+}
+<form action="@Model.Page.Url("SaveHolder")" method="post" class="section-card" id="@id" novalidate>
+    @Html.AntiForgeryToken()
+    <header>
+        <h3>@title@(Model.IsNew ? " (new)" : "")</h3>
+        @if (!Model.IsNew)
+        {
+            <span class="small text-muted-2">Saved</span>
+        }
+    </header>
+    <fieldset class="body row g-3 m-0" @(Model.Page.CanEdit ? "" : "disabled")>
+        <input type="hidden" name="Holder.HolderRole" value="@h.HolderRole" />
+        <div class="col-md-6">
+            <label class="form-label" for="@id-name">Full name (as on PAN)</label>
+            <input class="form-control" id="@id-name" name="Holder.FullName" value="@h.FullName" required minlength="3" maxlength="150" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="@id-dob">Date of birth</label>
+            <input class="form-control" type="date" id="@id-dob" name="Holder.DateOfBirth" value="@h.DateOfBirth?.ToString("yyyy-MM-dd")" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="@id-gender">Gender</label>
+            <select class="form-select" id="@id-gender" name="Holder.Gender" required>
+                <option value="">Choose…</option>
+                @foreach (var g in Genders.All) { <option value="@g" selected="@(h.Gender == g)">@g</option> }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="@id-pan">Demo PAN</label>
+            <input class="form-control text-uppercase" id="@id-pan" name="Holder.PanDemo" value="@h.PanDemo" maxlength="10" required pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="@id-rel">Relationship to @(h.HolderRole == HolderRoles.Guardian ? "the minor" : "the primary holder")</label>
+            <select class="form-select" id="@id-rel" name="Holder.RelationshipToPrimary" required>
+                <option value="">Choose…</option>
+                @foreach (var r in relationships) { <option value="@r" selected="@(h.RelationshipToPrimary == r)">@r</option> }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="@id-mobile">Mobile (optional)</label>
+            <input class="form-control" id="@id-mobile" name="Holder.Mobile" value="@h.Mobile" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="@id-email">Email (optional)</label>
+            <input class="form-control" type="email" id="@id-email" name="Holder.Email" value="@h.Email" maxlength="256" />
+        </div>
+        @{ ViewData["FormId"] = id; }
+        <div class="col-12"><partial name="_AssistFields" model="Model.Page" /></div>
+    </fieldset>
+    @if (Model.Page.CanEdit)
+    {
+        <div class="review-box d-flex justify-content-end gap-2">
+            <button class="btn btn-primary btn-sm" type="submit">Save @title.ToLowerInvariant()</button>
+        </div>
+    }
+</form>
+@if (!Model.IsNew && Model.Page.CanEdit && h.HolderRole != HolderRoles.Guardian)
+{
+    <form action="@Model.Page.Url("RemoveHolder")" method="post" class="mb-3 d-flex justify-content-end align-items-center gap-2" style="margin-top:-.5rem">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="role" value="@h.HolderRole" />
+        @if (Model.Page.IsAssist)
+        {
+            <label class="visually-hidden" for="@id-remove-reason">Reason for removing this holder</label>
+            <input class="form-control form-control-sm" style="max-width:22rem" id="@id-remove-reason" name="Assist.Reason" required minlength="5" maxlength="500" placeholder="Reason for removing (kept in the audit log)" />
+        }
+        <button class="btn btn-link btn-sm text-danger" type="submit" data-confirm="Remove @h.FullName from this account?">Remove this holder</button>
+    </form>
+}

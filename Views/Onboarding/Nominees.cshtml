@@ -1,0 +1,128 @@
+@model NomineesPage
+@{
+    ViewData["Title"] = "Nominees";
+    var p = Model.Profile;
+    var optedOut = p.Onboarding.NomineeDecision == NomineeDecisions.OptOut;
+    var remaining = 100 - Model.SharesUsed;
+    var editing = Model.Input.NomineeId != 0;
+}
+<partial name="_OnboardingHeader" model="Model" />
+@if (Model.ClientType == ClientTypes.Minor)
+{
+    <div class="panel"><p class="mb-0">Nomination isn't allowed on a minor's account, so there is nothing to fill in here. <a href="@Model.Url("Bank")">Continue to the bank account</a>.</p></div>
+    return;
+}
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Your nominees</h2>
+                <span class="sub">Up to @OnboardingRequirements.MaxNominees. Shares must add up to 100%.</span>
+            </div>
+            @if (optedOut)
+            {
+                <div class="banner info mb-2"><span>You chose <strong>not to add a nominee</strong>. You can still add one below, which cancels the opt-out.</span></div>
+            }
+            @if (p.Nominees.Count == 0)
+            {
+                <p class="empty mb-0">No nominees yet.</p>
+            }
+            else
+            {
+                <table class="table table-app">
+                    <thead><tr><th>Name</th><th>Relationship</th><th>Born</th><th class="num">Share</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var n in p.Nominees)
+                        {
+                            <tr>
+                                <td>@n.FullName @if (n.EnteredByRole == EditorRoles.Admin) { <span class="assisted-tag">Assisted</span> }
+                                    @if (n.GuardianName is not null) { <div class="small text-muted-2">Guardian: @n.GuardianName</div> }</td>
+                                <td>@n.Relationship</td>
+                                <td>@Ui.Day(n.DateOfBirth)</td>
+                                <td class="num">@n.SharePercent.ToString("0.##")%</td>
+                                <td class="text-end text-nowrap">
+                                    @if (Model.CanEdit)
+                                    {
+                                        <a class="btn btn-sm btn-outline-secondary" href="@Model.Url("Nominees")?edit=@n.NomineeId">Edit</a>
+                                        <form action="@Model.Url("RemoveNominee")" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@n.NomineeId" />
+                                            @if (Model.IsAssist) { <input type="hidden" name="Assist.Reason" value="@($"Removed {n.FullName} at the client's request.")" data-assist-default /> }
+                                            <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Remove @n.FullName as a nominee?">Remove</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot><tr><th colspan="3">Total</th><th class="num @(p.Nominees.Sum(x => x.SharePercent) == 100 ? "gain" : "loss")">@p.Nominees.Sum(x => x.SharePercent).ToString("0.##")%</th><th></th></tr></tfoot>
+                </table>
+            }
+        </div>
+
+        @if (Model.CanEdit && !optedOut && p.Nominees.Count == 0)
+        {
+            <form action="@Model.Url("OptOut")" method="post" class="panel mt-3">
+                @Html.AntiForgeryToken()
+                <h2 class="h6">Don't want a nominee?</h2>
+                <p class="small text-muted-2">You can opt out. Your decision is recorded; without a nominee, your family would need a longer legal process to claim the units.</p>
+                @{ ViewData["FormId"] = "optout"; }
+                <partial name="_AssistFields" model="Model" />
+                <button class="btn btn-outline-secondary btn-sm mt-2" type="submit" data-confirm="Record that you don't want to add a nominee?">I don't want to add a nominee</button>
+            </form>
+        }
+    </div>
+
+    <div class="col-lg-5">
+        @if (Model.CanEdit && (editing || p.Nominees.Count < OnboardingRequirements.MaxNominees))
+        {
+            <form action="@Model.Url("SaveNominee")" method="post" class="panel" novalidate>
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+                <h2 class="h5 mb-3">@(editing ? "Edit nominee" : "Add a nominee")</h2>
+                <input type="hidden" asp-for="Input.NomineeId" />
+                <div class="mb-3">
+                    <label asp-for="Input.FullName" class="form-label"></label>
+                    <input asp-for="Input.FullName" class="form-control" />
+                    <span asp-validation-for="Input.FullName" class="text-danger small"></span>
+                </div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label asp-for="Input.Relationship" class="form-label"></label>
+                        <select asp-for="Input.Relationship" class="form-select" asp-items="@(new SelectList(Relationships.Nominee))"><option value="">Choose…</option></select>
+                        <span asp-validation-for="Input.Relationship" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Input.DateOfBirth" class="form-label"></label>
+                        <input asp-for="Input.DateOfBirth" class="form-control" type="date" />
+                        <span asp-validation-for="Input.DateOfBirth" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Input.SharePercent" class="form-label"></label>
+                        <input asp-for="Input.SharePercent" class="form-control" type="number" step="0.01" min="0.01" max="@remaining" />
+                        <div class="form-text">@remaining.ToString("0.##")% left to share.</div>
+                        <span asp-validation-for="Input.SharePercent" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Input.GuardianName" class="form-label"></label>
+                        <input asp-for="Input.GuardianName" class="form-control" />
+                    </div>
+                </div>
+                @{ ViewData["FormId"] = "nominee"; }
+                <partial name="_AssistFields" model="Model" />
+                <div class="d-flex justify-content-between mt-3">
+                    @if (editing) { <a class="btn btn-outline-secondary" href="@Model.Url("Nominees")">Cancel</a> } else { <span></span> }
+                    <button class="btn btn-primary" type="submit">@(editing ? "Save changes" : "Add nominee")</button>
+                </div>
+            </form>
+        }
+        @if (!Model.IsAssist && Model.CanEdit)
+        {
+            <div class="d-flex justify-content-between mt-3">
+                <a class="btn btn-outline-secondary" href="@Model.Url("Personal")">Back</a>
+                <a class="btn btn-outline-primary" href="@Model.Url("Bank")">Continue to step 5</a>
+            </div>
+        }
+    </div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

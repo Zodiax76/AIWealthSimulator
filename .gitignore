@@ -1,10 +1,8 @@
 ## AIWealth Advisor local AI: the engine and models are multi-GB and rebuilt by LocalAI\setup-ai.ps1
-LocalAI/runtime/
 LocalAI/models/
 LocalAI/logs/
 
-## build-exe.ps1 output: the launcher exe and the published server (root only: wwwroot/lib/*/dist must stay)
-/dist/
+## build-exe.ps1 output (dist/) is committed on purpose: the private repo carries a ready-to-run build
 
 ## Uploaded demo documents (created at run time)
 App_Data/

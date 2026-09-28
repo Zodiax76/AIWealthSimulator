@@ -1,0 +1,144 @@
+@model PersonalPage
+@{
+    ViewData["Title"] = "Personal details";
+    var type = Model.ClientType;
+    var nri = type == ClientTypes.Nri;
+}
+<partial name="_OnboardingHeader" model="Model" />
+@if (type is null)
+{
+    <div class="banner warn mb-3"><span>Choose the client type at <a href="@Model.Url("Kyc")">step 2</a> first: it decides what this page asks for.</span></div>
+}
+<form action="@Model.Url("Personal")" method="post" class="panel p-4 mb-3" novalidate>
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+    <h2 class="h5 mb-3">@(type == ClientTypes.Minor ? "The minor's personal details" : "Personal details")</h2>
+    <fieldset class="row g-3" @(Model.CanEdit ? "" : "disabled")>
+        <div class="col-md-6">
+            <label asp-for="Input.FatherOrSpouseName" class="form-label"></label>
+            <input asp-for="Input.FatherOrSpouseName" class="form-control" />
+            <span asp-validation-for="Input.FatherOrSpouseName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Input.Occupation" class="form-label"></label>
+            <select asp-for="Input.Occupation" class="form-select">
+                <option value="">Choose…</option>
+                @foreach (var o in Occupations.All) { <option value="@o">@Occupations.Label(o)</option> }
+            </select>
+            <span asp-validation-for="Input.Occupation" class="text-danger small"></span>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Input.AnnualIncomeBand" class="form-label"></label>
+            <select asp-for="Input.AnnualIncomeBand" class="form-select" asp-items="@(new SelectList(IncomeBands.All))"><option value="">Choose…</option></select>
+            <span asp-validation-for="Input.AnnualIncomeBand" class="text-danger small"></span>
+        </div>
+        <div class="col-12"><h3 class="h6 mt-2 mb-0">Address in India @(nri ? "(optional for NRE/NRO clients)" : "")</h3></div>
+        <div class="col-md-6">
+            <label asp-for="Input.AddressLine1" class="form-label"></label>
+            <input asp-for="Input.AddressLine1" class="form-control" autocomplete="address-line1" />
+            <span asp-validation-for="Input.AddressLine1" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.AddressLine2" class="form-label"></label>
+            <input asp-for="Input.AddressLine2" class="form-control" autocomplete="address-line2" />
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.City" class="form-label"></label>
+            <input asp-for="Input.City" class="form-control" autocomplete="address-level2" />
+            <span asp-validation-for="Input.City" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.State" class="form-label"></label>
+            <select asp-for="Input.State" class="form-select" asp-items="@(new SelectList(IndianStates.All))"><option value="">Choose…</option></select>
+            <span asp-validation-for="Input.State" class="text-danger small"></span>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="Input.Pincode" class="form-label"></label>
+            <input asp-for="Input.Pincode" class="form-control" inputmode="numeric" maxlength="6" autocomplete="postal-code" />
+            <span asp-validation-for="Input.Pincode" class="text-danger small"></span>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="Input.TaxResidency" class="form-label"></label>
+            <select asp-for="Input.TaxResidency" class="form-select" asp-items="@(new SelectList(TaxResidencies.All))"></select>
+        </div>
+    </fieldset>
+    @{ ViewData["FormId"] = "personal"; }
+    <partial name="_AssistFields" model="Model" />
+    @if (Model.CanEdit)
+    {
+        <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary" type="submit">@(Model.IsAssist ? "Save on the client's behalf" : "Save personal details")</button></div>
+    }
+</form>
+
+@if (type == ClientTypes.Joint)
+{
+    <div class="panel mb-3">
+        <div class="panel-head"><h2>Joint holders</h2><span class="sub">At least one, at most two. Each must be 18 or older with their own demo PAN.</span></div>
+        @foreach (var h in Model.JointHolders)
+        {
+            <partial name="_HolderForm" model="(Model as OnboardingPage, h, false)" />
+        }
+        @if (Model.NewJointHolder is { } next)
+        {
+            <partial name="_HolderForm" model="(Model as OnboardingPage, next, true)" />
+        }
+    </div>
+}
+
+@if (type == ClientTypes.Minor)
+{
+    <div class="panel mb-3">
+        <div class="panel-head"><h2>Guardian</h2><span class="sub">A parent or court-appointed guardian, 18 or older, operates a minor's account.</span></div>
+        <partial name="_HolderForm" model="(Model as OnboardingPage, Model.Guardian, Model.Profile.Guardian is null)" />
+    </div>
+}
+
+@if (nri)
+{
+    <form action="@Model.Url("Nri")" method="post" class="panel p-4 mb-3" novalidate id="nri">
+        @Html.AntiForgeryToken()
+        <h2 class="h5 mb-1">NRE/NRO details</h2>
+        <p class="small text-muted-2">NRE accounts hold money that can be taken abroad freely; NRO accounts hold income earned in India. The bank account at step 5 must be the same type.</p>
+        <fieldset class="row g-3" @(Model.CanEdit ? "" : "disabled")>
+            <div class="col-md-3">
+                <label asp-for="Nri.NriAccountType" class="form-label"></label>
+                <select asp-for="Nri.NriAccountType" class="form-select" asp-items="@(new SelectList(NriAccountTypes.All))"></select>
+            </div>
+            <div class="col-md-5">
+                <label asp-for="Nri.CountryOfResidence" class="form-label"></label>
+                <input asp-for="Nri.CountryOfResidence" class="form-control" autocomplete="country-name" />
+                <span asp-validation-for="Nri.CountryOfResidence" class="text-danger small"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Nri.PassportNumberDemo" class="form-label"></label>
+                <input asp-for="Nri.PassportNumberDemo" class="form-control text-uppercase" maxlength="8" placeholder="Z1234567" />
+                <span asp-validation-for="Nri.PassportNumberDemo" class="text-danger small"></span>
+            </div>
+            <div class="col-md-8">
+                <label asp-for="Nri.OverseasAddress" class="form-label"></label>
+                <input asp-for="Nri.OverseasAddress" class="form-control" />
+                <span asp-validation-for="Nri.OverseasAddress" class="text-danger small"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Nri.OverseasCity" class="form-label"></label>
+                <input asp-for="Nri.OverseasCity" class="form-control" />
+                <span asp-validation-for="Nri.OverseasCity" class="text-danger small"></span>
+            </div>
+        </fieldset>
+        @{ ViewData["FormId"] = "nri"; }
+        <partial name="_AssistFields" model="Model" />
+        @if (Model.CanEdit)
+        {
+            <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary" type="submit">Save NRE/NRO details</button></div>
+        }
+    </form>
+}
+
+@if (!Model.IsAssist && Model.CanEdit && type is not null)
+{
+    <div class="d-flex justify-content-between">
+        <a class="btn btn-outline-secondary" href="@Model.Url("Kyc")">Back</a>
+        <a class="btn btn-outline-primary" href="@Model.Url(type == ClientTypes.Minor ? "Bank" : "Nominees")">Continue to step @(type == ClientTypes.Minor ? 5 : 4)</a>
+    </div>
+}
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

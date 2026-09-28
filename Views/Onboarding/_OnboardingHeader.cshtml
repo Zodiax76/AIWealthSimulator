@@ -1,0 +1,74 @@
+@model OnboardingPage
+@{
+    var p = Model.Profile;
+    var status = p.Onboarding.Status;
+    string StepUrl(int step, string action) => Model.IsAssist
+        ? step == 7 ? $"/Admin/Client/{p.ClientId}?tab=onboarding" : $"/Admin/Assist/{p.ClientId}/{action}"
+        : step == 1 ? "/Client/Dashboard" : $"/Onboarding/{action}";
+    // The sections this step collects, with anything operations said about them.
+    var stepSections = Model.Readiness.Sections.Where(s => s.Applies && Sections.StepOf(s.Code) == Model.ActiveStep).ToList();
+}
+@if (Model.IsAssist)
+{
+    <div class="assist-banner" role="note">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+        <div>
+            <strong>You are editing on behalf of @p.Client.FullName (@p.Client.DemoUcc).</strong>
+            Every change is logged with the old and new values, your name and your reason, and the client is told about it.
+            Assisting never verifies anything: review the section afterwards.
+            <a href="/Admin/Client/@p.ClientId?tab=onboarding" class="ms-1">Back to the client record</a>
+        </div>
+    </div>
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+        <p class="eyebrow mb-1">@(Model.IsAssist ? "Assist client" : "Account opening") · @p.Client.DemoUcc · @ClientTypes.Label(p.Client.ClientType)</p>
+        <h1 class="h3 mb-0">Step @Model.ActiveStep: @Model.Title</h1>
+    </div>
+    <div class="text-end">
+        <span class="pill @Ui.StatusTone(status)">@OnboardingStatuses.Label(status)</span>
+        <div class="small text-muted-2 mt-1">@Model.Readiness.Score% of details complete</div>
+    </div>
+</div>
+<ol class="stepper" aria-label="Onboarding steps">
+    @foreach (var s in Model.Steps)
+    {
+        var action = OnboardingPage.StepPages.First(x => x.Step == s.Number).Action;
+        var css = s.Number == Model.ActiveStep ? "current" : s.IsComplete ? "done" : "";
+        <li class="@css" aria-current="@(s.Number == Model.ActiveStep ? "step" : null)">
+            <a href="@StepUrl(s.Number, action)">@s.Title</a>
+            @if (s.IsComplete) { <span class="visually-hidden">(done)</span> }
+        </li>
+    }
+</ol>
+@if (!Model.CanEdit && !Model.IsAssist)
+{
+    <div class="banner info mb-3" role="note">
+        <span>
+            @if (status == OnboardingStatuses.Rejected)
+            {
+                <strong>Your application was not accepted.</strong> @p.Onboarding.RejectionReason
+            }
+            else if (status is OnboardingStatuses.Verified or OnboardingStatuses.InvestmentReady)
+            {
+                <strong>Your details are verified.</strong> <text>To change anything, contact operations: they can update it for you.</text>
+            }
+            else
+            {
+                <strong>Operations is reviewing your application,</strong> <text>so your details are locked for now. You'll be told if anything needs changing.</text>
+            }
+        </span>
+    </div>
+}
+@foreach (var s in stepSections.Where(s => s.Review.ReviewStatus == ReviewStatuses.ChangesRequired))
+{
+    <div class="banner warn mb-3" role="alert">
+        <span><strong>Operations asked for a change to your @s.Label.ToLowerInvariant():</strong> @s.Review.ReviewRemarks</span>
+    </div>
+}
+@foreach (var s in stepSections.Where(s => s.Review.AwaitingClientConfirmation))
+{
+    <div class="banner info mb-3" role="note">
+        <span><strong>@s.Label was updated by operations</strong> and is waiting for @(Model.IsAssist ? "the client" : "you") to confirm the change@(Model.IsAssist ? "" : " (on your dashboard)").</span>
+    </div>
+}

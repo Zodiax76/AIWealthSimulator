@@ -1,0 +1,11 @@
+@{
+    ViewData["Title"] = "Not allowed";
+}
+<div class="panel p-4 auth-card">
+    <h1 class="h4">That page isn't for your account</h1>
+    <p class="text-muted-2">Client pages are for clients and admin pages are for operations staff. Each role only sees its own part of the simulator.</p>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Go to my home page</a>
+        <form asp-controller="Account" asp-action="Logout" method="post"><button class="btn btn-outline-secondary" type="submit">Sign out and switch account</button></form>
+    </div>
+</div>

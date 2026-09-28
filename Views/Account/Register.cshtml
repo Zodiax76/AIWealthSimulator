@@ -1,0 +1,43 @@
+@model RegistrationViewModel
+@{
+    ViewData["Title"] = "Open a demo account";
+}
+<div class="auth-card panel p-4" style="max-width: 560px">
+    <span class="role-tag">Step 1 of 7 · Registration</span>
+    <h1 class="h3 mt-2 mb-1">Open a demo account</h1>
+    <p class="text-muted-2 small">This is an educational simulator. Use made-up details: nothing is checked against real databases and no real money moves.</p>
+    <form asp-action="Register" method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" autocomplete="name" />
+                <span asp-validation-for="FullName" class="text-danger small"></span>
+            </div>
+            <div class="col-md-7">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" autocomplete="email" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="col-md-5">
+                <label asp-for="Mobile" class="form-label"></label>
+                <input asp-for="Mobile" class="form-control" inputmode="numeric" autocomplete="tel-national" maxlength="10" />
+                <span asp-validation-for="Mobile" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
+                <div class="form-text">At least 8 characters, with a letter and a number.</div>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="ConfirmPassword" class="form-label"></label>
+                <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+            </div>
+        </div>
+        <button class="btn btn-primary w-100 mt-4" type="submit">Create account and continue</button>
+    </form>
+    <p class="small mt-3 mb-0">Already registered? <a asp-action="ClientLogin">Client login</a></p>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

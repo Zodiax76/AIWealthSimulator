@@ -18,8 +18,13 @@ If the session was interrupted, carry on from **Next step**. The work is on git 
 | 8 | AI: client assistant on new data, deterministic scenario calculator, admin summaries, AI logs, mock mode | not started. Evaluation: 7B passed 72.5% against 3B's 61.2%, so 7B becomes the default |
 | 9 | Tests for every requirement, docs (setup, SSMS, ER and workflow diagrams, report outline, test cases, viva Q&A), git commits, GitHub push guide | not started |
 
-## Next step
-Write AdminService, ReportService, ScenarioCalculator, NavTopUpService and DemoSeeder. Then update AIService and Program.cs, and get the project compiling (`dotnet build AIWealthSimulator.slnx`). Then the controllers and views, phase by phase.
+## Next step (paused by the owner, 28 Sep 2026)
+Committed and green: data layer, services, AI service and 275 tests (commit ccd7c34 on `college-brief`).
+Not committed yet, mid-way through the UI:
+- Written: all controllers (Home, Account, Onboarding, Assist, Client, Investment, Reports, Admin, AI), OnboardingPageBuilder, page view models, site.css and site.js additions, Chart.js 4.5.0 in wwwroot/lib, the layout, landing, login, register and access-denied pages, the onboarding header and assist partials, and the Kyc, Personal (with _HolderForm) and Nominees pages.
+- Still to write: Onboarding/Registration, Bank, Documents and Review; Client/Dashboard; Admin/Index, Clients and Client; Investment/Schemes, Scheme, Trade, Holdings, Transactions, Sip, RiskProfile and Calculator (check Goals, Planner and StressTest still fit); Reports/Client and Overview; web tests.
+- Known fix: Nominees.cshtml gives assisted "Remove" a fixed reason (hidden input). Replace it with a required reason field, as _HolderForm does.
+- Then: build, run the app on SQL and demo data, click through the full workflow, then docs (README, SSMS steps, diagrams, viva Q&A, test cases, report outline), update the Eval project for the new toolbox, and merge to main.
 
 ## Log
 - 2026-09-26 14:00 Owner away until Monday 28 Sep and asked for no questions. Hourly resume job scheduled (session-only).

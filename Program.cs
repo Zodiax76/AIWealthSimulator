@@ -116,6 +116,7 @@ builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IPortfolioService, PortfolioService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IAIService, AIService>();
+builder.Services.AddScoped<AIWealthSimulator.Controllers.OnboardingPageBuilder>();
 
 // AIWealth Advisor: the private local model (LocalAI/). Nothing is sent outside this PC.
 builder.Services.Configure<LocalAiOptions>(builder.Configuration.GetSection(LocalAiOptions.Section));

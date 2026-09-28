@@ -1,0 +1,14 @@
+@model OnboardingPage
+@* The reason box every assisted change needs (brief §9). Only shown when an admin is editing. *@
+@if (Model.IsAssist)
+{
+    <div class="assist-fields mt-3">
+        <label class="form-label small fw-semibold" for="assist-@ViewData["FormId"]">Reason for this change (shown to the client and kept in the audit log)</label>
+        <textarea class="form-control form-control-sm" id="assist-@ViewData["FormId"]" name="Assist.Reason" rows="2" maxlength="500" required minlength="5"
+                  placeholder="For example: the client emailed the corrected details on 25 Sep">@Model.Assist.Reason</textarea>
+        <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="confirm-@ViewData["FormId"]" name="Assist.RequireClientConfirmation" value="true" @(Model.Assist.RequireClientConfirmation ? "checked" : "") />
+            <label class="form-check-label small" for="confirm-@ViewData["FormId"]">Ask the client to confirm this change before the section can be verified</label>
+        </div>
+    </div>
+}

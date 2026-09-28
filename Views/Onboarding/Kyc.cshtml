@@ -1,0 +1,79 @@
+@model KycPage
+@{
+    ViewData["Title"] = "KYC";
+    var types = new (string Value, string Title, string Text)[]
+    {
+        (ClientTypes.Individual, "Individual", "One adult holder."),
+        (ClientTypes.Joint, "Joint", "Two or three adult holders, each with a PAN."),
+        (ClientTypes.Nri, "NRE/NRO", "A non-resident Indian with an NRE or NRO bank account."),
+        (ClientTypes.Minor, "Minor", "A child under 18, operated by a parent or guardian."),
+    };
+}
+<partial name="_OnboardingHeader" model="Model" />
+<form action="@Model.Url("Kyc")" method="post" class="panel p-4" novalidate>
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+    <p class="mb-3">Your demo UCC (unique client code) is <strong class="num">@Model.Profile.Client.DemoUcc</strong>. It was allotted by the system when you registered.</p>
+
+    <fieldset class="mb-4" @(Model.CanEdit ? "" : "disabled")>
+        <legend class="form-label fw-semibold">Client type</legend>
+        <div class="row g-2">
+            @foreach (var t in types)
+            {
+                <div class="col-sm-6 col-lg-3">
+                    <label class="panel h-100 d-flex gap-2 align-items-start mb-0" style="cursor:pointer">
+                        <input class="form-check-input mt-1" type="radio" name="Input.ClientType" value="@t.Value" @(Model.Input.ClientType == t.Value ? "checked" : "") />
+                        <span><strong>@t.Title</strong><br /><span class="small text-muted-2">@t.Text</span></span>
+                    </label>
+                </div>
+            }
+        </div>
+        <span asp-validation-for="Input.ClientType" class="text-danger small"></span>
+        @if (Model.Profile.Client.ClientType is not null)
+        {
+            <p class="small text-muted-2 mt-2 mb-0">Changing the client type removes details that don't apply to the new type (for example joint holders).</p>
+        }
+    </fieldset>
+
+    <fieldset class="row g-3" @(Model.CanEdit ? "" : "disabled")>
+        <legend class="visually-hidden">Primary holder</legend>
+        <div class="col-md-6">
+            <label asp-for="Input.FullName" class="form-label"></label>
+            <input asp-for="Input.FullName" class="form-control" />
+            <div class="form-text">For a Minor account, the child's name.</div>
+            <span asp-validation-for="Input.FullName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Input.DateOfBirth" class="form-label"></label>
+            <input asp-for="Input.DateOfBirth" class="form-control" type="date" />
+            <span asp-validation-for="Input.DateOfBirth" class="text-danger small"></span>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Input.Gender" class="form-label"></label>
+            <select asp-for="Input.Gender" class="form-select" asp-items="@(new SelectList(Genders.All))"><option value="">Choose…</option></select>
+            <span asp-validation-for="Input.Gender" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.PanDemo" class="form-label"></label>
+            <input asp-for="Input.PanDemo" class="form-control text-uppercase" maxlength="10" autocomplete="off" placeholder="ABCDE1234F" />
+            <div class="form-text">Synthetic only, never checked against real records. Optional for a minor.</div>
+            <span asp-validation-for="Input.PanDemo" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.HoldingMode" class="form-label"></label>
+            <select asp-for="Input.HoldingMode" class="form-select">
+                <option value="">Not a joint account</option>
+                <option value="@HoldingModes.Jointly">Jointly (all holders sign)</option>
+                <option value="@HoldingModes.AnyoneOrSurvivor">Anyone or survivor</option>
+            </select>
+            <span asp-validation-for="Input.HoldingMode" class="text-danger small"></span>
+        </div>
+    </fieldset>
+    @{ ViewData["FormId"] = "kyc"; }
+    <partial name="_AssistFields" model="Model" />
+    @if (Model.CanEdit)
+    {
+        <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary" type="submit">@(Model.IsAssist ? "Save on the client's behalf" : "Save and continue")</button></div>
+    }
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

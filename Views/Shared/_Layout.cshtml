@@ -2,24 +2,26 @@
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
-    string Active(string c, string? a = null) => c == controller && (a is null || a == action) ? "active" : "";
+    string Active(string c, params string[] actions) => c == controller && (actions.Length == 0 || actions.Contains(action)) ? "active" : "";
+    var isAssist = controller == "Assist";
 }
 <!DOCTYPE html>
 <html lang="en-IN">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] · AIWealthSimulator</title>
+    <title>@ViewData["Title"] · AI Wealth Simulator</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+    <a class="visually-hidden-focusable" href="#main">Skip to content</a>
     <header>
-        <nav class="navbar navbar-expand-md app-nav mb-4">
+        <nav class="navbar navbar-expand-lg app-nav mb-4">
             <div class="container">
                 <a class="navbar-brand" asp-controller="Home" asp-action="Index">
                     <svg class="brand-mark" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="12" width="4" height="8" rx="1" fill="#0b6e69" opacity=".45" /><rect x="9" y="7" width="4" height="13" rx="1" fill="#0b6e69" opacity=".7" /><rect x="16" y="2" width="4" height="18" rx="1" fill="#0b6e69" /></svg>
-                    AIWealthSimulator
+                    AI Wealth Simulator
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -29,32 +31,48 @@
                         @if (User.IsInRole(Roles.Client))
                         {
                             <li class="nav-item"><a class="nav-link @Active("Client")" asp-controller="Client" asp-action="Dashboard">Dashboard</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Investment", "Goals")@Active("Investment", "Planner")" asp-controller="Investment" asp-action="Goals">Goal planner</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Investment", "StressTest")" asp-controller="Investment" asp-action="StressTest">Stress test</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Investment", "Funds")@Active("Investment", "Transact")" asp-controller="Investment" asp-action="Funds">Funds</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Investment", "Transactions")" asp-controller="Investment" asp-action="Transactions">Transactions</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Onboarding")" asp-controller="Onboarding" asp-action="Index">My account</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Onboarding")" asp-controller="Onboarding" asp-action="Review">My application</a></li>
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Active("Investment")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Invest</a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Schemes">Schemes</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Holdings">Holdings and P&amp;L</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Sip">SIPs</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Transactions">Transactions</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Goals">Goal planner</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Calculator">SIP calculator</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="StressTest">Stress test</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="RiskProfile">Risk questionnaire</a></li>
+                                </ul>
+                            </li>
+                            <li class="nav-item"><a class="nav-link @Active("Reports")" asp-controller="Reports" asp-action="Index">Reports</a></li>
                         }
                         else if (User.IsInRole(Roles.Admin))
                         {
-                            <li class="nav-item"><a class="nav-link @Active("Admin")" asp-controller="Admin" asp-action="Index">Clients</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Reports")" asp-controller="Reports" asp-action="Index">Reports</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Admin", "Index")" asp-controller="Admin" asp-action="Index">Dashboard</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Admin", "Clients", "Client")@(isAssist ? "active" : "")" asp-controller="Admin" asp-action="Clients">Clients</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Reports")" href="/Reports/Admin">Reports</a></li>
                         }
                     </ul>
-                    <ul class="navbar-nav align-items-md-center gap-2">
+                    <ul class="navbar-nav align-items-lg-center gap-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            <li class="nav-item small text-muted-2">@User.Identity.Name</li>
+                            <li class="nav-item small text-muted-2">
+                                @User.Identity.Name
+                                <span class="pill @(User.IsInRole(Roles.Admin) ? "warn" : "accent") ms-1">@(User.IsInRole(Roles.Admin) ? "Admin" : "Client")</span>
+                            </li>
                             <li class="nav-item">
                                 <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Sign out</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" data-no-busy>Sign out</button>
                                 </form>
                             </li>
                         }
                         else
                         {
-                            <li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="Login">Sign in</a></li>
-                            <li class="nav-item"><a class="btn btn-sm btn-primary" asp-controller="Account" asp-action="Register">Open an account</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="ClientLogin">Client login</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="AdminLogin">Admin login</a></li>
+                            <li class="nav-item"><a class="btn btn-sm btn-primary" asp-controller="Account" asp-action="Register">Open a demo account</a></li>
                         }
                     </ul>
                 </div>
@@ -65,7 +83,7 @@
     <div class="container">
         @if (DataMode.IsDemo)
         {
-            <div class="demo-banner" role="note"><strong>Demo data.</strong> SQL Server isn't connected, so the built-in demo data is in use. Changes last until the server stops.</div>
+            <div class="demo-banner no-print" role="note"><strong>Demo data.</strong> SQL Server isn't connected, so the built-in demo data is in use. Changes last until the server stops.</div>
         }
         @if (TempData["Success"] is string ok)
         {
@@ -75,20 +93,24 @@
         {
             <div class="alert alert-danger" role="alert">@err</div>
         }
-        <main role="main" class="pb-4">
+        <main role="main" id="main" class="pb-4">
             @RenderBody()
         </main>
     </div>
 
-    <footer class="footer">
+    <footer class="footer no-print">
         <div class="container d-flex justify-content-between flex-wrap gap-2">
-            <span class="text-muted-2">AIWealthSimulator · An educational simulator. Not investment advice.</span>
+            <span class="text-muted-2">AI Wealth Simulator · An educational simulator with synthetic data. No real investments, payments or KYC. Not investment advice.</span>
             <a asp-controller="Home" asp-action="Privacy">Privacy and assumptions</a>
         </div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @if (ViewData["Charts"] is true)
+    {
+        <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    }
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

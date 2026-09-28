@@ -1,37 +1,65 @@
 @{
-    ViewData["Title"] = "Plan, simulate and invest";
+    ViewData["Title"] = "Welcome";
 }
-<section class="hero">
-    <p class="eyebrow">Mutual-fund simulator for Indian investors</p>
-    <h1>See whether your goals will make it, before you invest a rupee.</h1>
-    <p class="lead mt-3">Open a simulated account with full KYC onboarding, build a portfolio from a realistic fund catalogue,
-        and run 2,000 market scenarios against each goal. An AI co-pilot explains the results using the simulator's own numbers.</p>
-    <div class="d-flex gap-2 mt-4 flex-wrap">
-        <a class="btn btn-primary btn-lg" asp-controller="Account" asp-action="Register">Open a simulated account</a>
-        <a class="btn btn-outline-primary btn-lg" asp-controller="Account" asp-action="Login">Sign in to the demo</a>
-    </div>
-    <p class="small text-muted-2 mt-3 mb-0">Demo logins: <code>demo@aiwealth.local</code> / <code>Demo@1234</code> (client) and <code>admin@aiwealth.local</code> / <code>Admin@123</code> (operations).</p>
+<section class="hero pb-3">
+    <p class="eyebrow">Educational mutual-fund simulator · synthetic data only</p>
+    <h1>Open an account, get verified, and learn to invest without risking a rupee.</h1>
+    <p class="lead mt-3">Go through a realistic seven-step onboarding for an Individual, Joint, NRE/NRO or Minor account. Operations reviews
+        every section, helps when you get stuck, and switches on investing once everything checks out. Then build a portfolio of
+        demo mutual funds, run SIPs and ask the private AI assistant to explain it all.</p>
 </section>
 
-<section class="row g-4 mt-2">
+<section class="portal-cards mb-4" aria-label="Sign in">
+    <div class="portal-card">
+        <span class="icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+        </span>
+        <h2>Client</h2>
+        <p class="mb-1 text-muted-2">Open a demo account, complete onboarding, and use the simulated investment portal and AI assistant.</p>
+        <ul>
+            <li>Seven-step onboarding with your progress saved</li>
+            <li>See exactly what operations needs from you</li>
+            <li>Simulated buying, redeeming, SIPs and reports</li>
+        </ul>
+        <div class="d-flex gap-2 flex-wrap mt-2">
+            <a class="btn btn-primary" asp-controller="Account" asp-action="ClientLogin">Client login</a>
+            <a class="btn btn-outline-primary" asp-controller="Account" asp-action="Register">Open a demo account</a>
+        </div>
+    </div>
+    <div class="portal-card admin">
+        <span class="icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
+        </span>
+        <h2>Admin (operations)</h2>
+        <p class="mb-1 text-muted-2">Search clients, review each onboarding section, help clients who are stuck, and approve investment readiness.</p>
+        <ul>
+            <li>Dashboard of applications waiting for you</li>
+            <li>Assist clients, with every change logged</li>
+            <li>Server-side readiness checks before approval</li>
+        </ul>
+        <div class="mt-2"><a class="btn btn-outline-primary" asp-controller="Account" asp-action="AdminLogin">Admin login</a></div>
+    </div>
+</section>
+
+<section class="row g-4 mt-1">
     <div class="col-md-6 col-lg-3 feature">
-        <span class="n">GOAL MONTE CARLO</span>
-        <strong>2,000 futures per goal</strong>
-        <span class="text-muted-2">Your mix of equity, debt, gold and more sets the expected return and risk. You get a probability, a range and the SIP you need for 80% confidence.</span>
+        <span class="n">ONBOARDING</span>
+        <strong>Four client types, seven steps</strong>
+        <span class="text-muted-2">KYC, personal details, joint holders, NRI details or a guardian, nominees, bank and documents, each with its own rules.</span>
     </div>
     <div class="col-md-6 col-lg-3 feature">
-        <span class="n">WHAT-IF LAB</span>
-        <strong>Change one thing, see the effect</strong>
-        <span class="text-muted-2">Add to your SIP, assume weaker markets or switch to the model mix for your risk profile.</span>
+        <span class="n">VERIFICATION</span>
+        <strong>Every section reviewed</strong>
+        <span class="text-muted-2">Operations verifies or sends back each section with remarks, and nothing opens until the readiness check passes on the server.</span>
     </div>
     <div class="col-md-6 col-lg-3 feature">
-        <span class="n">STRESS TESTS</span>
-        <strong>2008 crash, rate shock, rupee fall</strong>
-        <span class="text-muted-2">Apply historical-style shocks to your holdings and see the rupee impact by asset class.</span>
+        <span class="n">SIMULATOR</span>
+        <strong>Synthetic NAVs, real maths</strong>
+        <span class="text-muted-2">Buy, redeem and run SIPs at each day's synthetic NAV, with average-cost P&amp;L, goal projections and stress tests.</span>
     </div>
     <div class="col-md-6 col-lg-3 feature">
-        <span class="n">AI CO-PILOT</span>
-        <strong>Answers you can check</strong>
-        <span class="text-muted-2">A private AI running on this PC calls the simulator as tools, and every calculation it relies on is shown next to the answer.</span>
+        <span class="n">PRIVATE AI</span>
+        <strong>Explains, never decides</strong>
+        <span class="text-muted-2">A local AI on this PC explains your figures using the simulator's own calculations. It can't place orders or approve anything.</span>
     </div>
 </section>
