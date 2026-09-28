@@ -170,3 +170,4 @@ AIWealthSimulator/
 | [Simulation engine](docs/SIMULATION-ENGINE.md) | Goal projection, stress tests and risk maths |
 | [Local AI](LocalAI/README.md) · [AI evaluation](docs/ai-eval/README.md) | Running and scoring AIWealth Advisor |
 | [Decisions](docs/decisions/) · [Changelog](CHANGELOG.md) | Why it's built this way, and what changed |
+| [Chat history](docs/chat-history/chat-history.html) | The whole build conversation with Claude, as one page (rebuild it with `python docs/chat-history/build_chat_history.py`) |
