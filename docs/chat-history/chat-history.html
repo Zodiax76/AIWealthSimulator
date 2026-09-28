@@ -24,7 +24,7 @@ input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--l
 .hide{display:none}
 label{font-size:13px;color:var(--muted)}
 </style></head><body><main>
-<header><h1>AI Wealth Simulator chat history &middot; 32 messages from you</h1>
+<header><h1>AI Wealth Simulator chat history &middot; 33 messages from you</h1>
 <input id="q" type="search" placeholder="Filter messages...">
 <label><input type="checkbox" id="tools" style="width:auto"> show tool steps</label></header>
 <h2 class="day">2026-09-25</h2>
@@ -3419,6 +3419,46 @@ I opened the page in a browser to check it renders properly, including your past
 <div class="msg claude"><div class="who">Claude<span>18:39</span></div><div class="md">The macOS packages weren&#x27;t committed: the standard `.gitignore` excludes every `*.tar.gz`. Adding an exception for these two, then pushing:</div></div>
 <div class="tool">PowerShell: Un-ignore the macOS packages, commit and push</div>
 <div class="tool">PowerShell: Refresh the chat history and push</div>
+<div class="msg claude"><div class="who">Claude<span>18:40</span></div><div class="md">Done: there&#x27;s now a Windows exe and two macOS packages that both set up and run the project. They&#x27;re pushed to GitHub (`college-brief`, commit `0244c96`). The Windows version is tested end to end; the Mac packages haven&#x27;t been run on a Mac yet.
+
+**Windows** (in `dist\`):
+- **`Setup AIWealthSimulator.cmd`**, double-click once:
+  - It creates the SQL Server database from the scripts, if SQL Server is installed and the database doesn&#x27;t exist yet. An existing database is never changed.
+  - It then asks before downloading the local AI models (about 6.6 GB). Say no and the assistant uses mock mode.
+  - It&#x27;s safe to run again.
+- **`AIWealthSimulator.exe`** starts everything, as before.
+
+**macOS** (in `dist-macos\`):
+
+| Package | For |
+|---|---|
+| `AIWealthSimulator-macos-arm64.tar.gz` (58 MB) | Apple silicon Macs (M1–M4) |
+| `AIWealthSimulator-macos-x64.tar.gz` (61 MB) | Intel Macs |
+
+1. Double-click the file to unpack it.
+2. Right-click **`Setup AIWealthSimulator.command`** → Open. It asks before downloading the Ollama engine for macOS (160 MB) and the models.
+3. Double-click **`Start AIWealthSimulator.command`**.
+
+Nothing else needs installing; .NET is built in. SQL Server doesn&#x27;t run on macOS, so a Mac always uses the built-in demo data. A `README-macOS.txt` inside each package explains every step, the demo logins, and what to do if macOS refuses to open a file.
+
+**How I checked it:**
+- **Windows set-up, real run:** on this PC it found the database and both models and changed nothing.
+- **Windows set-up, simulated fresh PC:** with no SQL Server, it explained the demo data and asked before the 6.6 GB download instead of starting it.
+- **Starting the fresh copy:** it ran on demo data and said how to add the AI.
+- **macOS packages, inspected here:**
+  - both programs are genuine macOS binaries for the right chip;
+  - the executables have the right permissions;
+  - the scripts have Unix line endings and valid syntax.
+- **Tests:** 360, all passing.
+
+**Not tested: an actual Mac.** I&#x27;ve added a manual test case for the first Mac run (TC-127). Two things could need attention on a real Mac:
+- The files aren&#x27;t signed with an Apple developer certificate. So the first open needs right-click → Open, and the Setup/Start files sign the programs for that Mac on first run. If macOS still refuses, the readme has a one-line Terminal fix.
+- Two things only a Mac can confirm: that the app stops cleanly when you close the Terminal window, and that the Ollama download unpacks correctly.
+
+I&#x27;ve also refreshed the chat-history page so it includes this conversation.</div></div>
+<div class="msg user"><div class="who">You<span>18:42</span></div><div class="md">push in git</div></div>
+<div class="msg claude"><div class="who">Claude<span>18:42</span></div><div class="md">Everything was already pushed. I&#x27;ll confirm, and refresh the chat-history page since it has grown since then:</div></div>
+<div class="tool">PowerShell: Refresh chat history, commit, push and verify</div>
 </main><script>
 if (window.marked) document.querySelectorAll('.md').forEach(el => {
   el.innerHTML = marked.parse(el.textContent, { breaks: true });   // keep single line breaks (pasted lists, trees)
