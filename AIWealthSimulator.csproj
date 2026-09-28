@@ -20,4 +20,10 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="AIWealthSimulator.Tests" />
+    <!-- The scripts ship with the app, so it can create the database itself (Data/SqlScriptRunner.cs). -->
+    <None Include="SQL Scripts\*.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

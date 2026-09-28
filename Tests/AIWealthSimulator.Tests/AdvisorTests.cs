@@ -13,7 +13,7 @@ public class AdvisorToolboxTests
 
     private static PortfolioViewModel Portfolio() => new()
     {
-        ClientId = 1, ClientName = "Priya Sharma", RiskProfile = RiskProfiles.Balanced, OnboardingStatus = OnboardingStatuses.Approved,
+        ClientId = 1, ClientName = "Priya Sharma", RiskProfile = RiskProfiles.Balanced, OnboardingStatus = OnboardingStatuses.InvestmentReady,
         Holdings =
         [
             new() { SchemeName = "Flexi Cap", AssetClass = "Equity", Units = 3_000, Nav = 100, InvestedAmount = 250_000, RiskLevel = "Very High" },
@@ -30,7 +30,7 @@ public class AdvisorToolboxTests
     {
         var names = Sut().Definitions.Select(d => d.Name).ToList();
 
-        Assert.Equal(["get_portfolio", "project_goal", "simulate_sip", "stress_test", "risk_metrics", "compare_funds", "lookup_knowledge"], names);
+        Assert.Equal(["get_portfolio", "get_transactions", "scheme_performance", "get_onboarding_status", "sip_calculator", "project_goal", "simulate_sip", "stress_test", "risk_metrics", "compare_funds", "lookup_knowledge"], names);
         Assert.All(Sut().Definitions, d => Assert.Equal("object", JsonDocument.Parse(d.InputSchemaJson).RootElement.GetProperty("type").GetString()));
     }
 
@@ -91,7 +91,7 @@ public class RuleBasedInsightsTests
 {
     private static PortfolioViewModel Empty(string profile = RiskProfiles.Balanced) => new()
     {
-        RiskProfile = profile, OnboardingStatus = OnboardingStatuses.Approved,
+        RiskProfile = profile, OnboardingStatus = OnboardingStatuses.InvestmentReady,
         Readiness = new ReadinessResult { IsReadyToInvest = true, Score = 100 },
     };
 
@@ -137,15 +137,13 @@ public class AIServiceTests
     [Fact]
     public async Task With_the_local_AI_switched_off_the_service_answers_from_rules()
     {
-        var db = new InMemoryDb();
-        var c = db.AddReadyClient();
-        var simulation = new SimulationService();
-        var portfolios = new PortfolioService(db, db, new OnboardingService(db, db, new ReadinessService(), FixedClock.Demo), simulation, FixedClock.Demo);
+        var world = new TestWorld();
+        var (userId, clientId) = await world.InvestmentReadyAsync();
         var model = new ScriptedChatModel();
-        var sut = new AIService(portfolios, simulation, model, Options.Create(new LocalAiOptions { Enabled = false }), FixedClock.Demo, NullLogger<AIService>.Instance);
+        var sut = world.Ai(model, new LocalAiOptions { Enabled = false });
 
-        var insights = await sut.GetInsightsAsync(c.ClientId);
-        var answer = await sut.AskAsync(c.ClientId, "Am I on track?", []);
+        var insights = await sut.GetInsightsAsync(clientId, userId);
+        var answer = await sut.AskAsync(clientId, userId, "Am I on track?", []);
 
         Assert.False(sut.IsConfigured);
         Assert.Equal("rules", insights.Source);

@@ -5,10 +5,12 @@ namespace AIWealthSimulator.Tests;
 public class UiTests
 {
     [Theory]
-    [InlineData("Approved", "good")]
+    [InlineData("InvestmentReady", "good")]
     [InlineData("Verified", "good")]
-    [InlineData("Submitted", "info")]
+    [InlineData("SubmittedForVerification", "info")]
+    [InlineData("VerificationInProgress", "info")]
     [InlineData("InProgress", "warn")]
+    [InlineData("ChangesRequested", "warn")]
     [InlineData("Pending", "warn")]
     [InlineData("Rejected", "bad")]
     [InlineData(null, "muted")]
@@ -40,6 +42,7 @@ public class UiTests
     public void Status_labels_are_written_for_people()
     {
         Assert.Equal("In progress", Ui.StatusLabel("InProgress"));
-        Assert.Equal("Approved", Ui.StatusLabel("Approved"));
+        Assert.Equal("Submitted for verification", Ui.StatusLabel("SubmittedForVerification"));
+        Assert.Equal("Changes required", Ui.StatusLabel("ChangesRequired"));
     }
 }

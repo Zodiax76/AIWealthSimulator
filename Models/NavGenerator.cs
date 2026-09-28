@@ -47,6 +47,7 @@ public static class NavGenerator
         long x = 0;
         for (var i = 24; i < 32; i++) x = (x << 8) | hash[i];
         var n = Math.Abs(x % 1_000_000_007) + 1;
-        return (double)Math.Round((decimal)n / 1_000_000_008m, 12);
+        // SQL Server keeps 12 decimal places of this division and drops the rest (it truncates, it doesn't round).
+        return (double)(Math.Truncate((decimal)n / 1_000_000_008m * 1_000_000_000_000m) / 1_000_000_000_000m);
     }
 }

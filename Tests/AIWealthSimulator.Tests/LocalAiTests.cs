@@ -191,30 +191,27 @@ public class OllamaChatModelTests
 
 public class LocalAIServiceTests
 {
-    private readonly InMemoryDb _db = new();
-    private readonly SimulationService _simulation = new();
+    private readonly TestWorld _world = new();
     private readonly ScriptedChatModel _model = new();
-    private readonly Client _client;
-    private readonly Goal _goal;
+    private readonly (int UserId, int ClientId) _client;
 
     public LocalAIServiceTests()
     {
-        _client = _db.AddReadyClient();
-        _db.AddHolding(_client.ClientId, _db.AddFund("Equity", "Very High", nav: 100), 3_000, 250_000);
-        _goal = new Goal { GoalId = 7, ClientId = _client.ClientId, Name = "Retire at 55", TargetAmountToday = 20_000_000, TargetYear = 2046, InflationPercent = 6, MonthlySip = 20_000, StepUpPercent = 5, EarmarkPercent = 100 };
-        _db.Goals.Add(_goal);
+        // A flat NAV of 100 and ₹3 lakh bought: the portfolio is worth exactly ₹3.00 L.
+        var scheme = _world.AddScheme("AIW-TEST-EQ", nav: 100);
+        _client = _world.InvestmentReadyAsync(riskProfile: RiskProfiles.Aggressive).GetAwaiter().GetResult();
+        _world.Db.ExecuteTradeAsync(new TradeRequest(_client.ClientId, scheme, TransactionTypes.Purchase, 300_000, new DateTime(2026, 9, 1))).GetAwaiter().GetResult();
+        _world.Db.SaveGoalAsync(new Goal { ClientId = _client.ClientId, Name = "Retire at 55", TargetAmountToday = 20_000_000, TargetYear = 2046, InflationPercent = 6, MonthlySip = 20_000, StepUpPercent = 5, EarmarkPercent = 100 }).GetAwaiter().GetResult();
     }
 
-    private AIService Sut(int maxRounds = 5) => new(
-        new PortfolioService(_db, _db, new OnboardingService(_db, _db, new ReadinessService(), FixedClock.Demo), _simulation, FixedClock.Demo),
-        _simulation, _model, Options.Create(new LocalAiOptions { MaxToolRounds = maxRounds }), FixedClock.Demo, NullLogger<AIService>.Instance);
+    private AIService Sut(int maxRounds = 5) => _world.Ai(_model, new LocalAiOptions { MaxToolRounds = maxRounds });
 
     [Fact]
     public async Task The_conversation_starts_with_the_system_prompt_and_ends_with_the_question()
     {
         _model.Replies.Enqueue(ScriptedChatModel.Text("Hello Priya."));
 
-        await Sut().AskAsync(_client.ClientId, "Hi", [new ChatTurn("user", "earlier"), new ChatTurn("assistant", "reply")]);
+        await Sut().AskAsync(_client.ClientId, _client.UserId, "Hi", [new ChatTurn("user", "earlier"), new ChatTurn("assistant", "reply")]);
 
         var sent = _model.Requests.Single();
         Assert.Equal("system", sent[0].Role);
@@ -229,7 +226,7 @@ public class LocalAIServiceTests
         _model.Replies.Enqueue(ScriptedChatModel.Call("get_portfolio", "{}"));
         _model.Replies.Enqueue(ScriptedChatModel.Text("Your portfolio is worth ₹3.00 L."));
 
-        var reply = await Sut().AskAsync(_client.ClientId, "What is my portfolio worth?", []);
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "What is my portfolio worth?", []);
 
         Assert.Equal("local", reply.Source);
         Assert.Equal("aiwealth-advisor:3b", reply.Model);
@@ -248,7 +245,7 @@ public class LocalAIServiceTests
         _model.Replies.Enqueue(ScriptedChatModel.Call("get_portfolio", "{}"));
         _model.Replies.Enqueue(ScriptedChatModel.Text("You will have ₹9.99 Cr by 2046."));
 
-        var reply = await Sut().AskAsync(_client.ClientId, "How much will I have?", []);
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "How much will I have?", []);
 
         Assert.Equal(["₹9.99 Cr"], reply.UnverifiedFigures);
     }
@@ -258,7 +255,7 @@ public class LocalAIServiceTests
     {
         _model.Replies.Enqueue(new ChatModelReply("Let me che", [new ModelToolCall("get_portfolio", "{}")], Truncated: true));
 
-        var reply = await Sut().AskAsync(_client.ClientId, "x", []);
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "x", []);
 
         Assert.Empty(reply.ToolCalls);
         Assert.Contains("cut short", reply.Text);
@@ -269,7 +266,7 @@ public class LocalAIServiceTests
     {
         _model.Repeat = ScriptedChatModel.Call("get_portfolio", "{}");
 
-        var reply = await Sut(maxRounds: 2).AskAsync(_client.ClientId, "x", []);
+        var reply = await Sut(maxRounds: 2).AskAsync(_client.ClientId, _client.UserId, "x", []);
 
         Assert.Equal(2, _model.Requests.Count);
         Assert.Contains("maximum number of calculations", reply.Text);
@@ -280,7 +277,7 @@ public class LocalAIServiceTests
     {
         _model.Replies.Enqueue(ScriptedChatModel.Text("   "));
 
-        Assert.Contains("empty answer", (await Sut().AskAsync(_client.ClientId, "x", [])).Text);
+        Assert.Contains("empty answer", (await Sut().AskAsync(_client.ClientId, _client.UserId, "x", [])).Text);
     }
 
     [Fact]
@@ -288,7 +285,7 @@ public class LocalAIServiceTests
     {
         _model.Throws = new LocalModelUnavailableException("connection refused");
 
-        var reply = await Sut().AskAsync(_client.ClientId, "x", []);
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "x", []);
 
         Assert.Equal("rules", reply.Source);
         Assert.Contains("AIWealth Advisor isn't running", reply.Text);
@@ -300,7 +297,7 @@ public class LocalAIServiceTests
     {
         _model.Replies.Enqueue(ScriptedChatModel.Text("- Your equity share is high."));
 
-        var reply = await Sut().GetInsightsAsync(_client.ClientId);
+        var reply = await Sut().GetInsightsAsync(_client.ClientId, _client.UserId);
 
         Assert.Equal("local", reply.Source);
         Assert.Contains("observations", _model.Requests.Single()[^1].Content);
@@ -400,20 +397,20 @@ public class NewAdvisorToolTests
 
     private static PortfolioViewModel Portfolio() => new()
     {
-        ClientName = "Priya Sharma", RiskProfile = RiskProfiles.Balanced, OnboardingStatus = OnboardingStatuses.Approved,
+        ClientName = "Priya Sharma", RiskProfile = RiskProfiles.Balanced, OnboardingStatus = OnboardingStatuses.InvestmentReady,
         Holdings =
         [
-            new() { FundId = 1, SchemeName = "Flexi Cap Fund", Category = "Flexi Cap", AssetClass = "Equity", Units = 3_000, Nav = 100, InvestedAmount = 250_000, RiskLevel = "Very High" },
-            new() { FundId = 2, SchemeName = "Corporate Bond Fund", Category = "Corporate Bond", AssetClass = "Debt", Units = 2_000, Nav = 100, InvestedAmount = 190_000, RiskLevel = "Moderate" },
+            new() { SchemeId = 1, SchemeName = "Flexi Cap Fund", Category = "Flexi Cap", AssetClass = "Equity", Units = 3_000, Nav = 100, InvestedAmount = 250_000, RiskLevel = "Very High" },
+            new() { SchemeId = 2, SchemeName = "Corporate Bond Fund", Category = "Corporate Bond", AssetClass = "Debt", Units = 2_000, Nav = 100, InvestedAmount = 190_000, RiskLevel = "Moderate" },
         ],
         Allocation = [new("Equity", 300_000, 60), new("Debt", 200_000, 40)],
     };
 
-    private static readonly MutualFund[] Funds =
+    private static readonly MutualFundScheme[] Funds =
     [
-        new() { FundId = 1, SchemeCode = "AIW-EQ-FC01", SchemeName = "Flexi Cap Fund - Direct Growth", Category = "Flexi Cap", AssetClass = "Equity", RiskLevel = "Very High", ExpenseRatio = 0.65m, Nav = 100, MinInvestment = 500, IsActive = true },
-        new() { FundId = 2, SchemeCode = "AIW-DT-CB01", SchemeName = "Corporate Bond Fund - Direct Growth", Category = "Corporate Bond", AssetClass = "Debt", RiskLevel = "Moderate", ExpenseRatio = 0.35m, Nav = 100, MinInvestment = 500, IsActive = true },
-        new() { FundId = 3, SchemeCode = "AIW-LQ-0001", SchemeName = "Liquid Fund - Direct Growth", Category = "Liquid", AssetClass = "Liquid", RiskLevel = "Low to Moderate", ExpenseRatio = 0.15m, Nav = 4000, MinInvestment = 500, IsActive = true },
+        new() { SchemeId = 1, SchemeCode = "AIW-EQ-FC01", SchemeName = "Flexi Cap Fund - Direct Growth", Category = "Flexi Cap", AssetClass = "Equity", RiskLevel = "Very High", ExpenseRatio = 0.65m, Nav = 100, MinInvestment = 500, IsActive = true },
+        new() { SchemeId = 2, SchemeCode = "AIW-DT-CB01", SchemeName = "Corporate Bond Fund - Direct Growth", Category = "Corporate Bond", AssetClass = "Debt", RiskLevel = "Moderate", ExpenseRatio = 0.35m, Nav = 100, MinInvestment = 500, IsActive = true },
+        new() { SchemeId = 3, SchemeCode = "AIW-LQ-0001", SchemeName = "Liquid Fund - Direct Growth", Category = "Liquid", AssetClass = "Liquid", RiskLevel = "Low to Moderate", ExpenseRatio = 0.15m, Nav = 4000, MinInvestment = 500, IsActive = true },
     ];
 
     private AdvisorToolbox Sut() => new(Portfolio(), Funds, _simulation, 2026);
@@ -503,7 +500,7 @@ public class NewAdvisorToolTests
         Assert.Equal(0.65m, funds[0].GetProperty("expense_ratio_percent").GetDecimal());
         Assert.False(funds[0].GetProperty("suitable_for_profile").GetBoolean());
         Assert.True(funds[1].GetProperty("suitable_for_profile").GetBoolean());
-        Assert.Contains("historical returns", json.GetProperty("note").GetString());
+        Assert.Contains("synthetic NAV history", json.GetProperty("note").GetString());
     }
 
     [Theory]
