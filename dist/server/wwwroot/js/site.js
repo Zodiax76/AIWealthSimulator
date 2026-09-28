@@ -27,7 +27,7 @@
   function addMessage(role, html) {
     const el = document.createElement("div");
     el.className = `msg ${role}`;
-    el.innerHTML = `<span class="who">${role === "user" ? "You" : "Co-pilot"}</span><div class="tool-calls"></div><div class="body">${html}</div>`;
+    el.innerHTML = `<span class="who">${role === "user" ? "You" : "Assistant"}</span><div class="tool-calls"></div><div class="body">${html}</div>`;
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
     return el;
@@ -67,7 +67,7 @@
       body: body ? JSON.stringify(body) : null,
     });
     if (res.status === 429) throw new Error("You're sending requests quickly. Wait a minute and try again.");
-    if (!res.ok) throw new Error("The co-pilot hit an error. Try again.");
+    if (!res.ok) throw new Error("The assistant hit an error. Try again.");
     return res.json();
   }
 
@@ -105,5 +105,92 @@
   });
   input.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); root.querySelector("[data-copilot-form]").requestSubmit(); }
+  });
+})();
+
+// Small page behaviours. The pages work without JavaScript; this only makes them friendlier.
+(() => {
+  const escape = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // Ask before destructive actions: <button data-confirm="Remove this nominee?">.
+  document.addEventListener("click", e => {
+    const el = e.target.closest("[data-confirm]");
+    if (el && !window.confirm(el.dataset.confirm)) e.preventDefault();
+  });
+
+  // A spinner on the button that submitted a form, so a slow save doesn't look like nothing happened.
+  document.addEventListener("submit", e => {
+    setTimeout(() => {
+      if (e.defaultPrevented) return;   // client-side validation stopped the submit
+      const button = e.submitter || e.target.querySelector("button[type=submit], button:not([type])");
+      if (button && !button.hasAttribute("data-no-busy")) button.classList.add("is-busy");
+    }, 0);
+  });
+
+  document.querySelectorAll("[data-print]").forEach(b => b.addEventListener("click", () => window.print()));
+
+  // Charts: <canvas data-chart='{"type":"line","labels":[...],"series":[{"label":"NAV","data":[...]}]}'>.
+  const colours = ["#0b6e69", "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#9aa5a0"];
+  const rupees = v => "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  document.querySelectorAll("canvas[data-chart]").forEach(canvas => {
+    if (!window.Chart) return;
+    const spec = JSON.parse(canvas.dataset.chart);
+    const money = spec.money === true;
+    const round = spec.type === "doughnut" || spec.type === "pie";
+    new window.Chart(canvas, {
+      type: spec.type,
+      data: {
+        labels: spec.labels,
+        datasets: spec.series.map((s, i) => ({
+          label: s.label,
+          data: s.data,
+          borderColor: round ? "#fff" : (s.colour || colours[i % colours.length]),
+          backgroundColor: round ? (s.colours || colours) : (s.fill ? (s.colour || colours[i]) + "22" : (s.colour || colours[i % colours.length])),
+          fill: !!s.fill,
+          borderWidth: round ? 2 : 2,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          tension: 0.15,
+          borderDash: s.dashed ? [5, 4] : undefined,
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 400 },
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: spec.series.length > 1 || round, position: "bottom", labels: { boxWidth: 12 } },
+          tooltip: { callbacks: { label: c => `${c.dataset.label || c.label}: ${money ? rupees(c.parsed.y ?? c.parsed) : (c.parsed.y ?? c.parsed).toLocaleString("en-IN")}` } },
+        },
+        scales: round ? {} : {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } },
+          y: { beginAtZero: !!spec.fromZero, ticks: { callback: v => money ? rupees(v) : v.toLocaleString("en-IN") } },
+        },
+      },
+    });
+  });
+
+  // Admin: "Summarise with AI". The summary is read-only; the admin still decides everything.
+  document.querySelectorAll("[data-ai-summary]").forEach(button => {
+    const target = document.getElementById(button.dataset.target);
+    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+    button.addEventListener("click", async () => {
+      button.classList.add("is-busy");
+      target.innerHTML = '<p class="thinking text-muted-2">Summarising</p>';
+      try {
+        const res = await fetch(button.dataset.aiSummary, { method: "POST", headers: { "RequestVerificationToken": token } });
+        if (!res.ok) throw new Error(res.status === 429 ? "Too many AI requests. Wait a minute." : "The summary could not be made.");
+        const reply = await res.json();
+        const lines = reply.text.split("\n").map(l => l.trim()).filter(Boolean)
+          .map(l => `<li>${escape(l.replace(/^[-*•]\s*/, ""))}</li>`).join("");
+        const who = reply.source === "local" ? `AI summary by ${escape(reply.model || "the local model")} on this PC` : "Summary by the rule-based mock mode";
+        target.innerHTML = `<ul class="mb-1">${lines}</ul><p class="small text-muted-2 mb-0">${who}. Check it against the record before acting; only an admin can verify or approve.</p>`;
+      } catch (err) {
+        target.innerHTML = `<p class="text-danger small">${escape(err.message)}</p>`;
+      } finally {
+        button.classList.remove("is-busy");
+      }
+    });
   });
 })();
