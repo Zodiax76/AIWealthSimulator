@@ -1,33 +1,64 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace AIWealthSimulator.Launcher;
 
 /// <summary>
-/// A Windows job object that ends every process the launcher starts when the launcher ends,
-/// even if its window is closed or it crashes, so no server or AI is left running unseen.
+/// Ends every process the launcher starts when the launcher ends, so no server or AI is left running unseen.
+/// Windows: a job object with kill-on-close, which works even if the window is closed or the launcher crashes.
+/// macOS: the launcher kills what it started on exit, on Ctrl+C, and when its Terminal window closes (SIGHUP).
 /// </summary>
 internal sealed partial class ChildProcessJob : IDisposable
 {
     private const int JobObjectExtendedLimitInformation = 9;
     private const uint JobObjectLimitKillOnJobClose = 0x2000;
     private nint _handle;
+    private readonly List<Process> _processes = [];
+    private readonly List<PosixSignalRegistration> _signals = [];
+    private bool _disposed;
 
     public ChildProcessJob()
     {
-        _handle = CreateJobObjectW(0, null);
-        var info = new ExtendedLimitInformation { BasicLimitInformation = new BasicLimitInformation { LimitFlags = JobObjectLimitKillOnJobClose } };
-        if (_handle == 0 || !SetInformationJobObject(_handle, JobObjectExtendedLimitInformation, ref info, Marshal.SizeOf<ExtendedLimitInformation>()))
-            throw new InvalidOperationException("Could not set up process clean-up (job object).");
+        if (OperatingSystem.IsWindows())
+        {
+            _handle = CreateJobObjectW(0, null);
+            var info = new ExtendedLimitInformation { BasicLimitInformation = new BasicLimitInformation { LimitFlags = JobObjectLimitKillOnJobClose } };
+            if (_handle == 0 || !SetInformationJobObject(_handle, JobObjectExtendedLimitInformation, ref info, Marshal.SizeOf<ExtendedLimitInformation>()))
+                throw new InvalidOperationException("Could not set up process clean-up (job object).");
+            return;
+        }
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Dispose();
+        foreach (var signal in new[] { PosixSignal.SIGHUP, PosixSignal.SIGTERM })
+            _signals.Add(PosixSignalRegistration.Create(signal, _ => Dispose()));
     }
 
-    /// <summary>Adds a started process; its own child processes join the job too.</summary>
-    public void Add(System.Diagnostics.Process process) => AssignProcessToJobObject(_handle, process.Handle);
+    /// <summary>Adds a started process; on Windows its own child processes join the job too.</summary>
+    public void Add(Process process)
+    {
+        if (OperatingSystem.IsWindows()) AssignProcessToJobObject(_handle, process.Handle);
+        else lock (_processes) _processes.Add(process);
+    }
 
     public void Dispose()
     {
-        if (_handle == 0) return;
-        CloseHandle(_handle); // closing the last handle ends every process in the job
-        _handle = 0;
+        if (OperatingSystem.IsWindows())
+        {
+            if (_handle == 0) return;
+            CloseHandle(_handle); // closing the last handle ends every process in the job
+            _handle = 0;
+            return;
+        }
+        lock (_processes)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            foreach (var p in _processes)
+            {
+                try { if (!p.HasExited) p.Kill(entireProcessTree: true); }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { /* already gone */ }
+            }
+        }
+        foreach (var s in _signals) s.Dispose();
     }
 
     [StructLayout(LayoutKind.Sequential)]

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- AIWealthSimulator.exe: the double-click launcher.
+  <!-- AIWealthSimulator.exe (Windows) and AIWealthSimulator (macOS): the double-click launcher.
 
        It starts AIWealth Advisor (the private local AI) and the web server, checks both, opens the
        browser, and shuts down what it started when its window closes.
@@ -28,7 +28,8 @@
   <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
     <!-- Published as AIWealthSimulator.exe; built as AIWealthSimulator.Launcher so it doesn't clash with the web app's assembly in the tests. -->
     <AssemblyName>AIWealthSimulator</AssemblyName>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- win-x64 by default; build-exe.ps1 also publishes osx-arm64 and osx-x64 for the macOS packages. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishTrimmed>true</PublishTrimmed>

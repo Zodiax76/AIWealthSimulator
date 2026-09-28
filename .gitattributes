@@ -8,3 +8,7 @@
 *.jpg binary
 *.pdf binary
 *.docx binary
+# macOS scripts must keep Unix line endings or they won't run.
+*.command text eol=lf
+*.sh text eol=lf
+*.tar.gz binary

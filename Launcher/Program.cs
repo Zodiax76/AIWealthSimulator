@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Formats.Tar;
+using System.IO.Compression;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -31,6 +33,7 @@ public static partial class Program
             return options.Command switch
             {
                 LauncherCommand.Help => Help(),
+                LauncherCommand.Setup => await SetupAsync(options, dir),
                 LauncherCommand.Status => await StatusAsync(options, dir),
                 LauncherCommand.Stop => Stop(dir),
                 _ => await StartAsync(options, dir),
@@ -56,13 +59,13 @@ public static partial class Program
     {
         Title();
         var serverExe = AppLayout.FindServer(dir)
-            ?? throw new LauncherException($"Server files not found: expected server\\AIWealthSimulator.exe in {dir}. Build them with build-exe.ps1.");
+            ?? throw new LauncherException(ServerMissing(dir));
         var siteUrl = $"http://127.0.0.1:{options.Port}";
         using var job = new ChildProcessJob();
         List<Process> started = [];
 
         // 1. AIWealth Advisor, its own private instance.
-        Step(1, "Local AI (AIWealth Advisor)");
+        Step(1, 3, "Local AI (AIWealth Advisor)");
         if (await AnswersAsync(AppLayout.LocalAiUrl + "/api/version")) Ok($"already running at {AppLayout.LocalAiAddress}");
         else if (AppLayout.FindLocalAi(dir) is { } ai)
         {
@@ -73,18 +76,18 @@ public static partial class Program
             if (await WaitForAsync(AppLayout.LocalAiUrl + "/api/version", TimeSpan.FromSeconds(30), p)) Ok($"started at {AppLayout.LocalAiAddress}");
             else Warn($"did not start; see {Path.Combine(ai.Logs, "server.log")}. The co-pilot will use Rules mode.");
         }
-        else Warn("not installed (LocalAI\\runtime not found). The co-pilot will use Rules mode.");
+        else Warn($"not installed yet: {SetupHint}. Until then the co-pilot uses mock mode.");
 
         if (await ModelsAsync() is { } models)
         {
             // The app's default is 7B (it scored 72.5% against 3B's 61.2% on the evaluation).
             if (models.Contains("aiwealth-advisor:7b")) Ok("model aiwealth-advisor:7b ready" + (models.Contains("aiwealth-advisor:3b") ? " (3B also installed)" : ""));
-            else if (models.Contains("aiwealth-advisor:3b")) Warn("model aiwealth-advisor:7b missing (only 3B is installed): run LocalAI\\setup-ai.ps1, or set LocalAi:Model to aiwealth-advisor:3b.");
-            else Warn("model aiwealth-advisor:7b missing: run LocalAI\\setup-ai.ps1 once.");
+            else if (models.Contains("aiwealth-advisor:3b")) Warn($"model aiwealth-advisor:7b missing (only 3B is installed): {SetupHint}, or set LocalAi:Model to aiwealth-advisor:3b.");
+            else Warn($"model aiwealth-advisor:7b missing: {SetupHint}.");
         }
 
         // 2. The web server, on this PC only.
-        Step(2, "Web server");
+        Step(2, 3, "Web server");
         if (await AnswersAsync(siteUrl + "/health")) Ok($"already running at {siteUrl}");
         else
         {
@@ -101,7 +104,7 @@ public static partial class Program
         }
 
         // 3. What the server reports about itself.
-        Step(3, "Checks");
+        Step(3, 3, "Checks");
         var details = await DetailsAsync(siteUrl);
         if (details?.DataMode == "demo")
         {
@@ -112,7 +115,7 @@ public static partial class Program
         if (details is not null)
         {
             if (details.AiAvailable) Ok($"AI co-pilot: {details.AiModel} on this PC");
-            else Warn("AI co-pilot: Rules mode (AIWealth Advisor not available)");
+            else Warn("AI co-pilot: mock mode (AIWealth Advisor not available)");
         }
 
         Console.WriteLine();
@@ -143,6 +146,185 @@ public static partial class Program
         return crashed is null ? 0 : 1;
     }
 
+    // ---------------- set-up ----------------
+
+    private static string SetupHint => OperatingSystem.IsWindows()
+        ? "run \"Setup AIWealthSimulator\" (AIWealthSimulator.exe --setup) once"
+        : "run \"Setup AIWealthSimulator.command\" once";
+
+    private static string ServerMissing(string dir) =>
+        $"Server files not found: expected server{Path.DirectorySeparatorChar}{AppLayout.ServerFileName(OperatingSystem.IsWindows())} in {dir}. Build them with build-exe.ps1.";
+
+    /// <summary>The two AIWealth Advisor models, 7B (the default) first. Sizes are the base models' downloads.</summary>
+    private static readonly (string Base, string Name, string File, double Gb)[] AiModels =
+        [("qwen2.5:7b", "aiwealth-advisor:7b", "Modelfile.7b", 4.7), ("qwen2.5:3b", "aiwealth-advisor:3b", "Modelfile.3b", 1.9)];
+
+    /// <summary>
+    /// One-time set-up, safe to run again: (1) create the SQL Server database if SQL Server is there and the database
+    /// isn't; (2) get the local AI engine (macOS) and models. Downloads are asked about first unless --yes is given.
+    /// </summary>
+    private static async Task<int> SetupAsync(LauncherOptions options, string dir)
+    {
+        Title();
+        var serverExe = AppLayout.FindServer(dir) ?? throw new LauncherException(ServerMissing(dir));
+
+        Step(1, 2, "Database");
+        var (code, output) = await RunCapturedAsync(serverExe, "--setup-database", Path.GetDirectoryName(serverExe)!, TimeSpan.FromMinutes(5));
+        var message = string.Join(" ", output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
+        if (code == 0) Ok(message);
+        else if (code == 3)
+        {
+            Ok(message);
+            Info(OperatingSystem.IsWindows()
+                ? "To use SQL Server instead, install SQL Server Express and run set-up again (docs/college/SETUP-SSMS.md)."
+                : "SQL Server doesn't run on macOS itself, and the demo data works fully. To use SQL Server, run it in Docker and set ConnectionStrings__WealthDb.");
+        }
+        else Warn($"database set-up failed (exit code {code}): {message}");
+
+        Step(2, 2, "Local AI (AIWealth Advisor)");
+        if (options.SkipAi) Info("skipped (--skip-ai). Until the models are installed the co-pilot uses mock mode.");
+        else await SetupAiAsync(options, dir);
+
+        Console.WriteLine();
+        Line($"  Set-up finished. Start the app with {(OperatingSystem.IsWindows() ? "AIWealthSimulator.exe" : "\"Start AIWealthSimulator.command\"")}.", ConsoleColor.Green);
+        PauseIfDoubleClicked();
+        return 0;
+    }
+
+    private static async Task SetupAiAsync(LauncherOptions options, string dir)
+    {
+        if (AppLayout.FindLocalAiRoot(dir) is not { } root)
+        {
+            Warn("the LocalAI folder was not found next to the app, so the co-pilot will use mock mode.");
+            return;
+        }
+        var ai = AppLayout.FindLocalAi(dir);
+        if (ai is null && !OperatingSystem.IsWindows())
+        {
+            if (!Ask(options, "Download the AI engine (Ollama for macOS, about 160 MB) into LocalAI/runtime-macos?"))
+            {
+                Info("skipped. The co-pilot will use mock mode.");
+                return;
+            }
+            if (!await DownloadMacEngineAsync(root)) return;
+            ai = AppLayout.FindLocalAi(dir);
+        }
+        if (ai is null)
+        {
+            Warn($"engine not found at {AppLayout.WindowsEngine(root)} (it comes with the project from GitHub). The co-pilot will use mock mode.");
+            return;
+        }
+        Ok($"engine {ai.Engine}");
+
+        using var job = new ChildProcessJob();   // stops the engine again if set-up started it
+        if (!await AnswersAsync(AppLayout.LocalAiUrl + "/api/version"))
+        {
+            Directory.CreateDirectory(ai.Logs);
+            Directory.CreateDirectory(ai.Models);
+            var engine = StartLogged(ai.Engine, "serve", Path.GetDirectoryName(ai.Engine)!, AppLayout.LocalAiEnvironment(ai), Path.Combine(ai.Logs, "server.log"));
+            job.Add(engine);
+            if (!await WaitForAsync(AppLayout.LocalAiUrl + "/api/version", TimeSpan.FromSeconds(30), engine))
+            {
+                Warn($"the engine did not start; see {Path.Combine(ai.Logs, "server.log")}.");
+                return;
+            }
+        }
+
+        var installed = await ModelsAsync() ?? [];
+        var missing = AiModels.Where(m => !installed.Contains(m.Name)).ToList();
+        if (missing.Count == 0)
+        {
+            Ok("models aiwealth-advisor:7b and aiwealth-advisor:3b are already installed");
+            return;
+        }
+        if (!Ask(options, $"Download and build {string.Join(" and ", missing.Select(m => m.Name))} (about {missing.Sum(m => m.Gb):0.#} GB, into {ai.Models})?"))
+        {
+            Info("skipped. Run set-up again any time; until then the co-pilot uses mock mode.");
+            return;
+        }
+        foreach (var m in missing)
+        {
+            Info($"downloading {m.Base} ...");
+            if (await RunVisibleAsync(ai.Engine, ["pull", m.Base], ai) != 0) { Warn($"the download of {m.Base} failed. Run set-up again to carry on."); return; }
+            Info($"building {m.Name} from {m.File} ...");
+            if (await RunVisibleAsync(ai.Engine, ["create", m.Name, "-f", Path.Combine(ai.Root, m.File)], ai) != 0) { Warn($"building {m.Name} failed."); return; }
+            Ok($"{m.Name} ready");
+        }
+    }
+
+    /// <summary>Downloads Ollama for macOS into LocalAI/runtime-macos and unpacks it (the archive keeps the file modes and library links).</summary>
+    private static async Task<bool> DownloadMacEngineAsync(string root)
+    {
+        var target = Path.Combine(root, "runtime-macos");
+        var archive = Path.Combine(target, "ollama-darwin.tgz");
+        try
+        {
+            Directory.CreateDirectory(target);
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+            using (var response = await http.GetAsync(AppLayout.MacEngineDownload, HttpCompletionOption.ResponseHeadersRead))
+            {
+                response.EnsureSuccessStatusCode();
+                var total = response.Content.Headers.ContentLength ?? 0;
+                await using var source = await response.Content.ReadAsStreamAsync();
+                await using var file = File.Create(archive);
+                var buffer = new byte[1 << 16];
+                long done = 0, nextReport = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer)) > 0)
+                {
+                    await file.WriteAsync(buffer.AsMemory(0, read));
+                    done += read;
+                    if (total > 0 && done >= nextReport) { Info($"{done * 100 / total}% of {total / 1_000_000} MB"); nextReport += total / 5; }
+                }
+            }
+            await using (var gz = new GZipStream(File.OpenRead(archive), CompressionMode.Decompress))
+                await TarFile.ExtractToDirectoryAsync(gz, target, overwriteFiles: true);
+            File.Delete(archive);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(AppLayout.MacEngine(root), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            Ok("engine downloaded");
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Warn($"the engine download failed ({ex.Message}). Check the internet connection and run set-up again.");
+            return false;
+        }
+    }
+
+    /// <summary>Asks a yes/no question; the default is no. --yes answers yes, and with no keyboard (redirected input) the answer is no.</summary>
+    private static bool Ask(LauncherOptions options, string question)
+    {
+        if (options.AssumeYes) { Info(question + " yes (--yes)"); return true; }
+        if (Console.IsInputRedirected) { Info(question + " no (nobody to ask; use --yes)"); return false; }
+        Line($"      ? {question} [y/N] ", ConsoleColor.White, newLine: false);
+        return Console.ReadLine()?.Trim().ToLowerInvariant() is "y" or "yes";
+    }
+
+    /// <summary>Runs the engine's command line in this window (so its download progress shows), against our own instance.</summary>
+    private static async Task<int> RunVisibleAsync(string exe, string[] arguments, LocalAiLayout ai)
+    {
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = ai.Root };
+        foreach (var a in arguments) psi.ArgumentList.Add(a);
+        foreach (var (k, v) in AppLayout.LocalAiEnvironment(ai)) psi.Environment[k] = v;
+        using var p = Process.Start(psi) ?? throw new LauncherException($"Could not start {exe}.");
+        await p.WaitForExitAsync();
+        return p.ExitCode;
+    }
+
+    private static async Task<(int Code, string Output)> RunCapturedAsync(string exe, string arguments, string workingDir, TimeSpan limit)
+    {
+        var psi = new ProcessStartInfo(exe, arguments) { WorkingDirectory = workingDir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        psi.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+        using var p = Process.Start(psi) ?? throw new LauncherException($"Could not start {exe}.");
+        var stdout = p.StandardOutput.ReadToEndAsync();
+        var stderr = p.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(limit);
+        try { await p.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException) { p.Kill(entireProcessTree: true); return (-1, "timed out"); }
+        return (p.ExitCode, (await stdout) + (await stderr));
+    }
+
     // ---------------- status and stop ----------------
 
     private static async Task<int> StatusAsync(LauncherOptions options, string dir)
@@ -156,7 +338,7 @@ public static partial class Program
         if (details is not null)
         {
             Console.WriteLine($"  Data         {(details.DataMode == "demo" ? "built-in demo data" : "SQL Server")}");
-            Console.WriteLine($"  AI co-pilot  {(details.AiAvailable ? details.AiModel : "Rules mode")}");
+            Console.WriteLine($"  AI co-pilot  {(details.AiAvailable ? details.AiModel : "mock mode")}");
         }
         PauseIfDoubleClicked();
         return 0;
@@ -199,7 +381,7 @@ public static partial class Program
         };
         foreach (var (k, v) in env) psi.Environment[k] = v;
         var log = new StreamWriter(logPath, append: true) { AutoFlush = true };
-        log.WriteLine($"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} started by AIWealthSimulator.exe ====");
+        log.WriteLine($"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} started by the AIWealthSimulator launcher ====");
         var p = Process.Start(psi) ?? throw new LauncherException($"Could not start {exe}.");
         void Write(string? line) { if (line is null) return; lock (log) log.WriteLine(line); }
         p.OutputDataReceived += (_, e) => Write(e.Data);
@@ -277,9 +459,10 @@ public static partial class Program
     }
 
     // A window of its own (double-clicked) closes on exit, so keep it open for reading.
+    // (On macOS the .command files run in Terminal, which stays open by itself.)
     private static void PauseIfDoubleClicked()
     {
-        if (Console.IsInputRedirected || GetConsoleProcessList(new uint[4], 4) > 1) return;
+        if (!OperatingSystem.IsWindows() || Console.IsInputRedirected || GetConsoleProcessList(new uint[4], 4) > 1) return;
         Console.WriteLine();
         Console.Write("  Press any key to close.");
         Console.ReadKey(intercept: true);
@@ -296,16 +479,16 @@ public static partial class Program
         Console.WriteLine();
     }
 
-    private static void Step(int n, string what) => Line($"  [{n}/3] {what}", ConsoleColor.White);
+    private static void Step(int n, int of, string what) => Line($"  [{n}/{of}] {what}", ConsoleColor.White);
     private static void Ok(string text) => Line("      ✓ " + text, ConsoleColor.Green);
     private static void Warn(string text) => Line("      ! " + text, ConsoleColor.Yellow);
     private static void Info(string text) => Line("        " + text, ConsoleColor.Gray);
 
-    private static void Line(string text, ConsoleColor color)
+    private static void Line(string text, ConsoleColor color, bool newLine = true)
     {
         var previous = Console.ForegroundColor;
         Console.ForegroundColor = color;
-        Console.WriteLine(text);
+        if (newLine) Console.WriteLine(text); else Console.Write(text);
         Console.ForegroundColor = previous;
     }
 }

@@ -41,6 +41,52 @@ public class LauncherTests : IDisposable
     }
 
     [Fact]
+    public void Setup_asks_before_big_downloads_unless_told_yes_and_can_skip_the_AI()
+    {
+        var plain = LauncherOptions.Parse(["--setup"]);
+        var unattended = LauncherOptions.Parse(["--setup", "--yes", "--skip-ai"]);
+
+        Assert.Equal(LauncherCommand.Setup, plain.Command);
+        Assert.False(plain.AssumeYes);
+        Assert.False(plain.SkipAi);
+        Assert.True(unattended.AssumeYes);
+        Assert.True(unattended.SkipAi);
+    }
+
+    [Fact]
+    public void On_macOS_the_server_has_no_exe_extension()
+    {
+        var server = Touch("pkg", "server", "AIWealthSimulator");
+
+        Assert.Equal(server, AppLayout.FindServer(Path.Combine(_root, "pkg"), windows: false));
+        Assert.Null(AppLayout.FindServer(Path.Combine(_root, "pkg"), windows: true));
+    }
+
+    [Fact]
+    public void On_macOS_the_engine_comes_from_runtime_macos_or_an_installed_Ollama_with_this_projects_models()
+    {
+        Touch("pkg", "LocalAI", "Modelfile.7b");
+        var installed = Touch("usr", "bin", "ollama");
+
+        var none = AppLayout.FindLocalAi(Path.Combine(_root, "pkg"), windows: false, systemEngines: []);
+        var system = AppLayout.FindLocalAi(Path.Combine(_root, "pkg"), windows: false, systemEngines: [installed]);
+        var bundled = Touch("pkg", "LocalAI", "runtime-macos", "ollama");
+        var own = AppLayout.FindLocalAi(Path.Combine(_root, "pkg"), windows: false, systemEngines: [installed]);
+
+        Assert.Null(none);
+        Assert.Equal(Path.Combine(_root, "pkg", "LocalAI"), AppLayout.FindLocalAiRoot(Path.Combine(_root, "pkg")));
+        Assert.Equal(installed, system!.Engine);
+        Assert.Equal(Path.Combine(_root, "pkg", "LocalAI", "models"), system.Models);   // never the installed Ollama's own models
+        Assert.Equal(bundled, own!.Engine);
+    }
+
+    [Fact]
+    public void The_macOS_engine_download_is_pinned_to_the_same_version_as_the_Windows_one()
+    {
+        Assert.Equal("https://github.com/ollama/ollama/releases/download/v0.34.3/ollama-darwin.tgz", AppLayout.MacEngineDownload);
+    }
+
+    [Fact]
     public void Port_and_browser_can_be_set()
     {
         var o = LauncherOptions.Parse(["--port", "6001", "--no-browser"]);
@@ -89,7 +135,7 @@ public class LauncherTests : IDisposable
     [Fact]
     public void The_local_AI_gets_its_own_port_models_and_origins_never_another_instances()
     {
-        var env = AppLayout.LocalAiEnvironment(new LocalAiLayout(@"C:\x\LocalAI\runtime\ollama.exe", @"C:\x\LocalAI\models", @"C:\x\LocalAI\logs"));
+        var env = AppLayout.LocalAiEnvironment(new LocalAiLayout(@"C:\x\LocalAI\runtime\ollama.exe", @"C:\x\LocalAI\models", @"C:\x\LocalAI\logs", @"C:\x\LocalAI"));
 
         Assert.Equal("127.0.0.1:11535", env["OLLAMA_HOST"]);
         Assert.Equal(@"C:\x\LocalAI\models", env["OLLAMA_MODELS"]);

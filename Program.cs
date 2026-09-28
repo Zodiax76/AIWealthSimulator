@@ -11,6 +11,25 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 
+// "AIWealthSimulator --setup-database" (run by the launcher's --setup): create the database from the SQL scripts if
+// SQL Server is there and the database isn't, print what happened, and exit without starting the site.
+if (args.Contains("--setup-database"))
+{
+    var setupConfig = WebApplication.CreateBuilder(args.Where(a => a != "--setup-database").ToArray()).Configuration;
+    var scriptsFolder = SqlScriptRunner.FindScriptsFolder(AppContext.BaseDirectory);
+    var connectionString = setupConfig.GetConnectionString("WealthDb");
+    if (scriptsFolder is null || string.IsNullOrWhiteSpace(connectionString))
+    {
+        Console.WriteLine(scriptsFolder is null ? "The SQL Scripts folder was not found next to the app." : "No ConnectionStrings:WealthDb is configured.");
+        Environment.ExitCode = 1;
+        return;
+    }
+    var setup = await DatabaseSetup.EnsureAsync(connectionString, scriptsFolder);
+    Console.WriteLine(setup.Message);
+    Environment.ExitCode = setup.Outcome == DatabaseSetupOutcome.NoServer ? 3 : 0;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Set by AIWealthSimulator.exe, which serves the site on http://127.0.0.1 only. The cookie may then

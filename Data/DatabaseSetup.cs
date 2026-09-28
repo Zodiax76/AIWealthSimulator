@@ -1,0 +1,57 @@
+using Microsoft.Data.SqlClient;
+
+namespace AIWealthSimulator.Data;
+
+public enum DatabaseSetupOutcome { Created, AlreadyThere, NoServer }
+
+public sealed record DatabaseSetupResult(DatabaseSetupOutcome Outcome, string Message);
+
+/// <summary>
+/// The database half of set-up ("AIWealthSimulator --setup-database", which the launcher's --setup runs): creates
+/// AIWealthSimulatorDB from the SQL scripts when SQL Server is there and the database isn't. An existing database is
+/// never changed, so set-up can be run again safely. Without SQL Server the app uses its built-in demo data.
+/// </summary>
+public static class DatabaseSetup
+{
+    public static async Task<DatabaseSetupResult> EnsureAsync(string connectionString, string scriptsFolder, string databaseName = SqlScriptRunner.DatabaseName, CancellationToken ct = default)
+    {
+        var builder = new SqlConnectionStringBuilder(connectionString) { InitialCatalog = "master" };
+        if (builder.ConnectTimeout > 5) builder.ConnectTimeout = 5;
+        try
+        {
+            await using var connection = new SqlConnection(builder.ConnectionString);
+            await connection.OpenAsync(ct);
+            if (await ScalarAsync(connection, "SELECT DB_ID(@Name)", databaseName, ct) is not DBNull and not null)
+                return new(DatabaseSetupOutcome.AlreadyThere, $"{databaseName} already exists on {builder.DataSource} ({await ClientsAsync(connection, databaseName, ct)}); left as it is.");
+        }
+        catch (SqlException)
+        {
+            return new(DatabaseSetupOutcome.NoServer,
+                $"SQL Server was not found at {builder.DataSource}. The app will use its built-in demo data, which needs no set-up.");
+        }
+
+        await SqlScriptRunner.RunAsync(connectionString, scriptsFolder, SqlScriptRunner.SetupScripts, databaseName, ct);
+        await using var check = new SqlConnection(builder.ConnectionString);
+        await check.OpenAsync(ct);
+        return new(DatabaseSetupOutcome.Created, $"{databaseName} created on {builder.DataSource} from the SQL scripts, with the demo data ({await ClientsAsync(check, databaseName, ct)}).");
+    }
+
+    private static async Task<object?> ScalarAsync(SqlConnection connection, string sql, string name, CancellationToken ct)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.AddParam("@Name", System.Data.SqlDbType.NVarChar, name, 128);
+        return await command.ExecuteScalarAsync(ct);
+    }
+
+    private static async Task<string> ClientsAsync(SqlConnection connection, string databaseName, CancellationToken ct)
+    {
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT COUNT(*) FROM [{databaseName.Replace("]", "]]")}].dbo.Clients";
+            return $"{await command.ExecuteScalarAsync(ct)} clients";
+        }
+        catch (SqlException) { return "tables not readable"; }
+    }
+}
