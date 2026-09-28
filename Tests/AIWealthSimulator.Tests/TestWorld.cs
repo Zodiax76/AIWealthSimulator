@@ -122,11 +122,11 @@ public sealed class TestWorld
     };
 
     /// <summary>Fills in every step for a client type, as the client would. Status afterwards: InProgress.</summary>
-    public async Task<(int UserId, int ClientId)> CompleteOnboardingAsync(string type = ClientTypes.Individual)
+    public async Task<(int UserId, int ClientId)> CompleteOnboardingAsync(string type = ClientTypes.Individual, string name = "Priya Sharma")
     {
-        var (userId, clientId) = await RegisterAsync();
+        var (userId, clientId) = await RegisterAsync(name);
         var me = Editor.Client(userId);
-        Ok(await Onboarding.SaveKycAsync(clientId, Kyc(type), me));
+        Ok(await Onboarding.SaveKycAsync(clientId, Kyc(type, name: name), me));
         Ok(await Onboarding.SavePersonalAsync(clientId, Personal(nri: type == ClientTypes.Nri), me));
         switch (type)
         {
@@ -141,17 +141,17 @@ public sealed class TestWorld
         return (userId, clientId);
     }
 
-    public async Task<(int UserId, int ClientId)> SubmittedAsync(string type = ClientTypes.Individual)
+    public async Task<(int UserId, int ClientId)> SubmittedAsync(string type = ClientTypes.Individual, string name = "Priya Sharma")
     {
-        var ids = await CompleteOnboardingAsync(type);
+        var ids = await CompleteOnboardingAsync(type, name);
         Ok(await Onboarding.SubmitAsync(ids.ClientId, ids.UserId));
         return ids;
     }
 
     /// <summary>Submitted, every document accepted, every section verified, then Verify Client.</summary>
-    public async Task<(int UserId, int ClientId)> VerifiedAsync(string type = ClientTypes.Individual)
+    public async Task<(int UserId, int ClientId)> VerifiedAsync(string type = ClientTypes.Individual, string name = "Priya Sharma")
     {
-        var ids = await SubmittedAsync(type);
+        var ids = await SubmittedAsync(type, name);
         await VerifyEverythingAsync(ids.ClientId);
         Ok(await Verification.VerifyClientAsync(ids.ClientId, "All good.", AdminId));
         return ids;
@@ -165,9 +165,9 @@ public sealed class TestWorld
             Ok(await Verification.ReviewSectionAsync(clientId, s, true, null, AdminId));
     }
 
-    public async Task<(int UserId, int ClientId)> InvestmentReadyAsync(string type = ClientTypes.Individual, string riskProfile = RiskProfiles.Balanced)
+    public async Task<(int UserId, int ClientId)> InvestmentReadyAsync(string type = ClientTypes.Individual, string riskProfile = RiskProfiles.Balanced, string name = "Priya Sharma")
     {
-        var ids = await VerifiedAsync(type);
+        var ids = await VerifiedAsync(type, name);
         Ok(await Verification.MarkInvestmentReadyAsync(ids.ClientId, "Checked every section.", AdminId));
         await S.Clients.SaveRiskProfileAsync(ids.ClientId, riskProfile, 12, Today);
         return ids;

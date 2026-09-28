@@ -693,7 +693,7 @@ public sealed class AIService(
     private async Task<AdvisorReply> RunAsync(PortfolioViewModel portfolio, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct)
     {
         var funds = await investments.GetSchemesAsync(ct: ct);
-        var context = await BuildContextAsync(portfolio, funds, ct);
+        var context = await BuildContextAsync(investments, portfolio.ClientId, funds, ct);
         var toolbox = new AdvisorToolbox(portfolio, funds, simulation, IndiaTime.Today(clock).Year, context);
         var trimmedQuestion = question.Length > 1000 ? question[..1000] : question;
 
@@ -735,9 +735,9 @@ public sealed class AIService(
     }
 
     /// <summary>The ledger and each scheme's returns, worked out from the NAV history for the tools.</summary>
-    private async Task<AdvisorContext> BuildContextAsync(PortfolioViewModel portfolio, IReadOnlyList<MutualFundScheme> funds, CancellationToken ct)
+    public static async Task<AdvisorContext> BuildContextAsync(IInvestmentRepository investments, int clientId, IReadOnlyList<MutualFundScheme> funds, CancellationToken ct = default)
     {
-        var transactions = await investments.GetTransactionsAsync(new TransactionFilter(portfolio.ClientId, Take: 200), ct);
+        var transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 200), ct);
         var returns = new Dictionary<int, SchemeReturns>();
         foreach (var f in funds)
         {

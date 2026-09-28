@@ -57,7 +57,7 @@ public sealed class EvalRunner(string baseUrl, string model, int timeoutSeconds 
         var options = Options.Create(new LocalAiOptions { BaseUrl = baseUrl, Model = model, TimeoutSeconds = timeoutSeconds });
         var chat = new OllamaChatModel(new HttpClient { BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(timeoutSeconds) }, options);
         if (!await chat.IsAvailableAsync()) throw new InvalidOperationException($"{model} is not available at {baseUrl}. Run LocalAI\\start-ai.ps1 first.");
-        var ai = new AIService(fixture.Portfolios, fixture.Simulation, chat, options, FixedClock.Demo, NullLogger<AIService>.Instance);
+        var ai = fixture.Ai(chat, options.Value);
 
         List<CaseResult> results = [];
         for (var i = 0; i < cases.Count; i++)
@@ -65,13 +65,26 @@ public sealed class EvalRunner(string baseUrl, string model, int timeoutSeconds 
             var c = cases[i];
             var expected = await ResolveFactsAsync(fixture, c);
             var sw = Stopwatch.StartNew();
-            var reply = await ai.AskAsync(fixture.ClientId, c.Question, []);
+            var reply = await ai.AskAsync(fixture.ClientId, fixture.UserId, c.Question, []);
             sw.Stop();
             var result = Score(c, reply, expected, sw.Elapsed.TotalSeconds);
             results.Add(result);
             progress(result, i + 1, cases.Count);
         }
         return results;
+    }
+
+    /// <summary>
+    /// Cases name a goal ("goal": "Retire") because its id depends on the store; this swaps in the real goal_id.
+    /// </summary>
+    private static async Task<string> GoalIdArgsAsync(DemoFixture fixture, string args)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(args)!.AsObject();
+        if (node["goal"]?.GetValue<string>() is not { } name) return args;
+        var goals = await fixture.Db.GetGoalsAsync(fixture.ClientId);
+        node.Remove("goal");
+        node["goal_id"] = goals.Single(g => g.Name.Contains(name, StringComparison.OrdinalIgnoreCase)).GoalId;
+        return node.ToJsonString();
     }
 
     /// <summary>Works out each fact's correct value by calling the tool directly on the fixture.</summary>
@@ -82,7 +95,7 @@ public sealed class EvalRunner(string baseUrl, string model, int timeoutSeconds 
         {
             if (f.Text is not null) { facts.Add(($"text \"{f.Text}\"", null, f.Text)); continue; }
             var toolbox = await fixture.ToolboxAsync();
-            var args = f.Args?.GetRawText() ?? "{}";
+            var args = await GoalIdArgsAsync(fixture, f.Args?.GetRawText() ?? "{}");
             var call = toolbox.Execute(f.Tool!, args);
             if (call.IsError) throw new InvalidOperationException($"{c.Id}: fact tool {f.Tool} {args} failed: {call.Output}");
             var value = Select(JsonDocument.Parse(call.Output).RootElement, f.Path!, c.Id);

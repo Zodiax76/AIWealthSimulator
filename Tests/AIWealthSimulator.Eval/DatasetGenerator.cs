@@ -32,50 +32,58 @@ public sealed class DatasetGenerator(int seed)
     private decimal Between(decimal min, decimal max) => min + (decimal)_rng.NextDouble() * (max - min);
     private static decimal Round(decimal v, decimal step) => Math.Round(v / step) * step;
 
-    /// <summary>A random household with 3 to 6 funds and 0 to 2 goals, built through the real services.</summary>
-    private async Task<(PortfolioViewModel Portfolio, List<MutualFund> Funds, AIService Ai)> HouseholdAsync()
+    /// <summary>
+    /// A random household built through the real services: onboarded and made investment-ready (or, one time in ten,
+    /// still waiting for review), with 3 to 6 schemes bought on past dates at their synthetic NAVs, and 0 to 2 goals.
+    /// </summary>
+    private async Task<(PortfolioViewModel Portfolio, List<MutualFundScheme> Funds, AIService Ai, AdvisorContext Context)> HouseholdAsync()
     {
         var fixture = new DemoFixture(withPriya: false);
-        var client = fixture.Db.AddReadyClient(Pick(Profiles));
-        client.FullName = Pick(Names);
-        if (_rng.NextDouble() < 0.1) fixture.Db.Onboardings[client.ClientId].Status = OnboardingStatuses.Submitted; // some accounts awaiting approval
+        var world = fixture.World;
+        var waiting = _rng.NextDouble() < 0.1;
+        var (_, clientId) = waiting
+            ? await world.SubmittedAsync(name: Pick(Names))
+            : await world.InvestmentReadyAsync(riskProfile: Pick(Profiles), name: Pick(Names));
+        if (waiting) await fixture.Db.SaveRiskProfileAsync(clientId, Pick(Profiles), 12, TestWorld.Today);
 
-        foreach (var fund in fixture.Db.Funds.OrderBy(_ => _rng.Next()).Take(_rng.Next(3, 7)))
+        var schemes = await fixture.Db.GetSchemesAsync();
+        if (!waiting)
         {
-            var value = Round(Between(20_000, 500_000), 100);
-            var invested = Round(value / (1 + Between(-0.15m, 0.45m)), 100);
-            fixture.Db.AddHolding(client.ClientId, fund, Math.Round(value / fund.Nav, 4), invested);
+            foreach (var scheme in schemes.OrderBy(_ => _rng.Next()).Take(_rng.Next(3, 7)))
+            {
+                var bought = TestWorld.Today.AddDays(-_rng.Next(60, 1_000));
+                await fixture.Db.ExecuteTradeAsync(new TradeRequest(clientId, scheme.SchemeId, TransactionTypes.Purchase, Round(Between(20_000, 400_000), 100), bought));
+            }
         }
         decimal earmarkLeft = 100;
         foreach (var (name, minY, maxY, minC, maxC, infl) in GoalPool.OrderBy(_ => _rng.Next()).Take(_rng.Next(0, 3)))
         {
             var earmark = Math.Min(earmarkLeft, Round(Between(20, 60), 10));
             earmarkLeft -= earmark;
-            fixture.Db.Goals.Add(new Goal
+            await fixture.Db.SaveGoalAsync(new Goal
             {
-                GoalId = fixture.Db.Goals.Count + 1, ClientId = client.ClientId, Name = name, TargetYear = 2026 + _rng.Next(minY, maxY + 1),
+                ClientId = clientId, Name = name, TargetYear = 2026 + _rng.Next(minY, maxY + 1),
                 TargetAmountToday = Round(Between(minC, maxC), 100_000), InflationPercent = infl, MonthlySip = Round(Between(5_000, 60_000), 1_000),
                 StepUpPercent = Pick([0m, 5m, 10m]), EarmarkPercent = earmark,
             });
         }
 
-        var portfolio = (await fixture.Portfolios.GetPortfolioAsync(client.ClientId))!;
-        var funds = (await fixture.Portfolios.GetFundsAsync(client.ClientId)).Funds.Select(f => f.Fund).ToList();
-        var ai = new AIService(fixture.Portfolios, fixture.Simulation, new ScriptedChatModel(), Options.Create(new LocalAiOptions()), FixedClock.Demo, NullLogger<AIService>.Instance);
-        return (portfolio, funds, ai);
+        var portfolio = (await fixture.Portfolios.GetPortfolioAsync(clientId))!;
+        var ai = fixture.Ai(new ScriptedChatModel(), new LocalAiOptions());
+        return (portfolio, schemes, ai, await AIService.BuildContextAsync(fixture.Db, clientId, schemes));
     }
 
     /// <summary>One training conversation: the question, the tool rounds, and the final answer.</summary>
     private sealed record Example(string Question, List<(string Tool, string Args)> Calls, Func<List<JsonElement>, string> Answer);
 
-    private List<Func<PortfolioViewModel, List<MutualFund>, Example?>> Intents() =>
+    private List<Func<PortfolioViewModel, List<MutualFundScheme>, Example?>> Intents() =>
     [
         (p, _) => new(Pick(["How much is my portfolio worth?", "What's my portfolio value right now?", "What is my current portfolio worth?", "How much are my investments worth today?"]),
             [("get_portfolio", "{}")], o => $"Your portfolio is worth {S(o[0], "current_value_text")} today."),
         (p, _) => new(Pick(["How much have I put in so far?", "What is my total investment?", "How much money have I invested altogether?"]),
             [("get_portfolio", "{}")], o => $"You have invested {S(o[0], "invested_text")} in total, and it is now worth {S(o[0], "current_value_text")}."),
         (p, _) => new(Pick(["How much profit have I made?", "What's my overall gain and return?", "Am I in profit overall?"]),
-            [("get_portfolio", "{}")], o => $"Your overall gain is {S(o[0], "gain_text")}, a return of {N(o[0], "overall_return_percent")}% on what you invested."),
+            [("get_portfolio", "{}")], o => $"Your overall unrealised gain is {S(o[0], "unrealised_gain_text")}, a return of {N(o[0], "overall_return_percent")}% on what you invested."),
         (p, _) => p.Holdings.Count == 0 ? null : new(Pick(["Which fund is my biggest holding?", "Where is most of my money?", "What is my largest investment?"]),
             [("get_portfolio", "{}")], o => { var h = Max(o[0], "value"); return $"Your largest holding is {S(h, "fund")}, worth {S(h, "value_text")}."; }),
         (p, _) => p.Holdings.Count == 0 || p.Gain <= 0 ? null : new(Pick(["Which fund made me the most money?", "Which scheme contributed most to my gains?", "What's my best performing fund in rupees?"]),
@@ -86,8 +94,11 @@ public sealed class DatasetGenerator(int seed)
             [("get_portfolio", "{}")], o => "Your allocation is " + string.Join(", ", o[0].GetProperty("allocation").EnumerateArray().Select(a => $"{S(a, "asset_class")} {N(a, "percent")}%")) + "."),
         (p, _) => p.Readiness.IsReadyToInvest ? null : new(Pick(["Can I invest now?", "Is my account ready?", "Why can't I buy funds yet?"]),
             [("get_portfolio", "{}")], o => $"Not yet. {S(o[0], "next_action")}"),
-        (_, _) => new(Pick(["Why did my portfolio drop last week?", "How did my portfolio do over the past year?", "What were my returns last month?"]), [],
-            _ => "The simulator doesn't keep past NAV history, so I can't explain changes over time or show past returns. I can show today's value, your gains so far, and projections instead."),
+        (p, _) => p.Holdings.Count == 0 ? null : new(Pick(["Why has my portfolio value changed?", "How have my funds done over the past year?", "Which of my funds went up most this year?"]),
+            [("scheme_performance", "{}")], o => "Over the past year, from the synthetic NAV history: " + string.Join("; ", o[0].GetProperty("schemes").EnumerateArray()
+                .OrderByDescending(s => s.GetProperty("one_year_return_percent").ValueKind == JsonValueKind.Null ? decimal.MinValue : s.GetProperty("one_year_return_percent").GetDecimal())
+                .Select(s => $"{S(s, "fund")} {(s.GetProperty("one_year_return_percent").ValueKind == JsonValueKind.Null ? "has no full year yet" : N(s, "one_year_return_percent") + "%")}")) +
+                ". These are practice figures from the simulator, not real market data."),
         (_, _) => new(Pick(["How risky is my portfolio?", "How volatile are my investments?", "What could I lose in a bad year?"]),
             [("risk_metrics", "{}")], o => $"Your portfolio's estimated volatility is {N(o[0], "volatility_percent")}% a year, with an expected return of {N(o[0], "expected_return_percent")}%. " +
                 $"In a bad year (about 1 in 20), the loss could exceed {S(o[0], "one_year_value_at_risk_text")}. These use the simulator's illustrative assumptions."),
@@ -160,10 +171,10 @@ public sealed class DatasetGenerator(int seed)
             o => $"Adding {Inr.Format(extra)} a month makes the SIP {Inr.Format(D(o[1], "monthly_sip_used"))}, and {g.Name} would have a {N(o[1], "probability_percent")}% chance.");
     }
 
-    private Example CompareIntent(List<MutualFund> funds)
+    private Example CompareIntent(List<MutualFundScheme> funds)
     {
         var pair = funds.OrderBy(_ => _rng.Next()).Take(2).ToList();
-        string Short(MutualFund f) => f.SchemeName.Replace(" - Direct Growth", "");
+        string Short(MutualFundScheme f) => f.SchemeName.Replace(" - Direct Growth", "");
         return new(Pick([$"Compare the {Short(pair[0])} and the {Short(pair[1])}.", $"Which is cheaper, {Short(pair[0])} or {Short(pair[1])}?"]),
             [("compare_funds", JsonSerializer.Serialize(new { funds = pair.Select(Short) }))],
             o =>
@@ -171,7 +182,7 @@ public sealed class DatasetGenerator(int seed)
                 var f = o[0].GetProperty("funds").EnumerateArray().ToList();
                 string Line(JsonElement x) => $"{S(x, "scheme_name")}: {S(x, "category")}, riskometer {S(x, "risk_level")}, expense ratio {N(x, "expense_ratio_percent")}%" +
                     (x.GetProperty("suitable_for_profile").GetBoolean() ? ", within your profile." : ", above your profile.");
-                return string.Join("\n", f.Select(x => "- " + Line(x))) + "\nThe simulator has no historical returns for these schemes, so this compares cost, category and risk only.";
+                return string.Join("\n", f.Select(x => "- " + Line(x))) + "\nThis compares cost, category and risk; past returns in the simulator are synthetic and predict nothing.";
             });
     }
 
@@ -206,8 +217,8 @@ public sealed class DatasetGenerator(int seed)
         var written = 0;
         while (written < count)
         {
-            var (portfolio, funds, ai) = await HouseholdAsync();
-            var toolbox = new AdvisorToolbox(portfolio, funds, new SimulationService(), 2026);
+            var (portfolio, funds, ai, context) = await HouseholdAsync();
+            var toolbox = new AdvisorToolbox(portfolio, funds, new SimulationService(), 2026, context);
             for (var i = 0; i < 3 && written < count; i++)
             {
                 var example = Pick(intents)(portfolio, funds);

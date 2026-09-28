@@ -29,8 +29,13 @@ public static class DemoSeeder
         var clientHash = hasher.HashPassword(new User(), ClientPassword);
         var admin = db.AddAdmin("Operations Admin", "admin@aiwealth.local", "9800000001", adminHash, new DateTime(2025, 1, 1));
         var verifier = db.AddAdmin("KYC Verifier", "verifier@aiwealth.local", "9800000002", adminHash, new DateTime(2025, 1, 1));
+        var schemeId = AddSchemes(db, today);
+        await SeedPeopleAsync(db, today, admin, verifier, clientHash, schemeId);
+    }
 
-        // ---------- schemes and their synthetic NAVs ----------
+    /// <summary>The 12 fictional schemes and their synthetic NAVs up to <paramref name="today"/>. Returns scheme ids by code.</summary>
+    public static Dictionary<string, int> AddSchemes(DemoDataStore db, DateTime today)
+    {
         (string Code, string Name, string Category, string Asset, string Risk, decimal Er, decimal Min, string Exit, string Desc, decimal Start, decimal Ret, decimal Vol)[] schemes =
         [
             ("AIW-EQ-LC01", "Bluechip Index Fund - Direct Growth", "Large Cap", "Equity", "Very High", 0.20m, 500, "Nil", "Tracks a synthetic index of the 100 largest listed companies.", 180m, 12.00m, 16.00m),
@@ -56,7 +61,11 @@ public static class DemoSeeder
                 StartNav = s.Start, SimulatedReturnPercent = s.Ret, SimulatedVolatilityPercent = s.Vol,
             }, today);
         }
+        return schemeId;
+    }
 
+    private static async Task SeedPeopleAsync(DemoDataStore db, DateTime today, int admin, int verifier, string clientHash, Dictionary<string, int> schemeId)
+    {
         // ---------- helpers ----------
         async Task<(int User, int Client)> Register(string name, string email, string mobile, DateTime at) =>
             await db.RegisterClientAsync(new NewClientRegistration(name, email, mobile, clientHash, at));
