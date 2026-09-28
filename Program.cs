@@ -6,6 +6,7 @@ using AIWealthSimulator.Models;
 using AIWealthSimulator.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,14 +17,16 @@ var builder = WebApplication.CreateBuilder(args);
 // travel over plain http because nothing leaves the machine.
 var localOnly = builder.Configuration.GetValue<bool>("Hosting:LocalOnly");
 
-// ---------- MVC, auth and request safety ----------
+// ---------- MVC, sign-in and request safety ----------
 builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
+// Demo documents are at most 2 MB; refuse anything much bigger before it is read into memory.
+builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 3 * 1024 * 1024);
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
     {
-        o.LoginPath = "/Account/Login";
+        o.LoginPath = "/Account/ClientLogin";
         o.AccessDeniedPath = "/Account/AccessDenied";
         o.ExpireTimeSpan = TimeSpan.FromHours(8);
         o.SlidingExpiration = true;
@@ -31,13 +34,23 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.Cookie.HttpOnly = true;
         o.Cookie.SameSite = SameSiteMode.Lax;
         o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() || localOnly ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        o.Events.OnRedirectToLogin = ctx =>
+        {
+            // Admin pages send people to the admin sign-in page, everything else to the client one.
+            var admin = ctx.Request.Path.StartsWithSegments("/Admin") || ctx.Request.Path.StartsWithSegments("/Reports/Admin");
+            var target = admin ? "/Account/AdminLogin" : "/Account/ClientLogin";
+            if (ctx.Request.Path.StartsWithSegments("/AI")) ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            else ctx.Response.Redirect(target + "?ReturnUrl=" + Uri.EscapeDataString(ctx.Request.Path + ctx.Request.QueryString));
+            return Task.CompletedTask;
+        };
         // Re-check the account on every request so disabling a user takes effect at once,
         // not when their 8-hour cookie runs out. One indexed lookup per request.
         o.Events.OnValidatePrincipal = async ctx =>
         {
             var users = ctx.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
             var active = int.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-                && await users.GetByIdAsync(id) is { IsActive: true };
+                && await users.GetByIdAsync(id) is { IsActive: true } user
+                && ctx.Principal!.IsInRole(user.RoleName);
             if (!active)
             {
                 ctx.RejectPrincipal();
@@ -50,11 +63,11 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // Slows password guessing: 10 attempts a minute per client IP.
+    // Slows password guessing: 10 attempts a minute per client IP (on top of the per-account lockout).
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
-    // Each AI call costs money: 12 a minute per signed-in user (keyed on the unique user id,
+    // Each AI answer keeps the PC's CPU busy for a while: 12 a minute per signed-in user (keyed on the user id,
     // which is only available because UseRateLimiter runs after UseAuthentication).
     o.AddPolicy("ai", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId ? "user:" + userId : "ip:" + ctx.Connection.RemoteIpAddress,
@@ -63,38 +76,45 @@ builder.Services.AddRateLimiter(o =>
 
 builder.Services.AddHealthChecks();
 
-// ---------- Application services ----------
+// ---------- Data: SQL Server when it answers, otherwise the built-in demo data (Data:Mode = Auto | Sql | Demo) ----------
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
-// Data: SQL Server when it answers, otherwise the built-in demo data (Data:Mode = Auto | Sql | Demo).
 var dataMode = new DataModeInfo(DataModes.Resolve(builder.Configuration["Data:Mode"],
     () => SqlProbe.CanConnect(builder.Configuration.GetConnectionString("WealthDb"), TimeSpan.FromSeconds(3))));
 builder.Services.AddSingleton(dataMode);
 if (dataMode.IsDemo)
 {
-    builder.Services.AddSingleton<DemoDataStore>();
+    builder.Services.AddSingleton(sp => DemoSeeder.CreateSeeded(sp.GetRequiredService<IPasswordHasher<User>>(), IndiaTime.Today(sp.GetRequiredService<TimeProvider>())));
     builder.Services.AddSingleton<IUserRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IClientRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IOnboardingRepository>(sp => sp.GetRequiredService<DemoDataStore>());
+    builder.Services.AddSingleton<IAdminRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IInvestmentRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IReportRepository>(sp => sp.GetRequiredService<DemoDataStore>());
+    builder.Services.AddSingleton<IAiLogRepository>(sp => sp.GetRequiredService<DemoDataStore>());
 }
 else
 {
-    builder.Services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
+    builder.Services.AddSingleton<IDb, SqlDb>();
     builder.Services.AddScoped<IUserRepository, UserRepository>();
     builder.Services.AddScoped<IClientRepository, ClientRepository>();
     builder.Services.AddScoped<IOnboardingRepository, OnboardingRepository>();
+    builder.Services.AddScoped<IAdminRepository, AdminRepository>();
     builder.Services.AddScoped<IInvestmentRepository, InvestmentRepository>();
     builder.Services.AddScoped<IReportRepository, ReportRepository>();
+    builder.Services.AddScoped<IAiLogRepository, AiLogRepository>();
 }
+builder.Services.AddHostedService<NavTopUpService>();
 
-builder.Services.AddSingleton<IReadinessService, ReadinessService>();
+// ---------- Business services ----------
 builder.Services.AddSingleton<ISimulationService, SimulationService>();
 builder.Services.AddScoped<IAuthService, AIWealthSimulator.Services.AuthenticationService>();
 builder.Services.AddScoped<IOnboardingService, OnboardingService>();
+builder.Services.AddScoped<IVerificationService, VerificationService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IPortfolioService, PortfolioService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IAIService, AIService>();
 
 // AIWealth Advisor: the private local model (LocalAI/). Nothing is sent outside this PC.
@@ -128,7 +148,7 @@ app.Use(async (ctx, next) =>
         // and its co-pilot talks straight to AIWealth Advisor. It may reach only that private instance.
         ? $"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
           $"script-src 'self' 'unsafe-inline'; connect-src 'self' {localAiOrigin}; frame-ancestors 'none'; form-action 'self'"
-        : "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; form-action 'self'";
+        : "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; form-action 'self'";
     await next();
 });
 

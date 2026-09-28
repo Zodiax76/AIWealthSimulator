@@ -7,27 +7,40 @@ namespace AIWealthSimulator.Services;
 public interface IPortfolioService
 {
     Task<PortfolioViewModel?> GetPortfolioAsync(int clientId);
-    Task<FundListViewModel> GetFundsAsync(int clientId);
-    Task<InvestmentViewModel?> GetTransactionFormAsync(int clientId, int fundId, string transactionType);
-    Task<ServiceResult> TransactAsync(int clientId, InvestmentViewModel input);
+    Task<SchemeListViewModel> GetSchemesAsync(int clientId);
+    Task<SchemeDetailViewModel?> GetSchemeAsync(int clientId, int schemeId, string range);
+    Task<TradeInput?> GetTradeFormAsync(int clientId, int schemeId, string transactionType);
+    Task<ServiceResult> TradeAsync(int clientId, TradeInput input);
+    Task<SipPageViewModel> GetSipPageAsync(int clientId);
+    Task<ServiceResult> CreateSipAsync(int clientId, SipInput input);
+    Task<ServiceResult> SetSipStatusAsync(int clientId, int sipPlanId, string status);
+    /// <summary>Pays every SIP instalment due up to today, each at that day's NAV. Returns how many were paid.</summary>
+    Task<(int Paid, string? Error)> RunDueInstalmentsAsync(int clientId);
+    Task<TransactionListViewModel> GetTransactionsAsync(int clientId, DateTime? from, DateTime? to, string? type);
+    Task<ServiceResult> SaveRiskProfileAsync(int clientId, RiskProfileInput input);
     Task<ServiceResult> SaveGoalAsync(int clientId, GoalInput input);
     Task DeleteGoalAsync(int clientId, int goalId);
     Task<GoalPlanViewModel?> PlanGoalAsync(int clientId, int goalId, WhatIf whatIf);
     Task<StressResult> StressTestAsync(int clientId, string scenario);
-    Task<List<Transaction>> GetTransactionsAsync(int clientId, int take = 100);
+    Task<List<Transaction>> GetRecentTransactionsAsync(int clientId, int take = 100);
 }
 
-/// <summary>Holdings, simulated transactions, goals and what-if planning for one client.</summary>
+/// <summary>
+/// The simulated investment platform (brief §13). All orders are simulated: nothing reaches BSE StAR MF, a bank or any
+/// real system. Investing needs the InvestmentReady status (brief §6), and a completed risk profile so that schemes
+/// riskier than the client's profile can be flagged.
+/// </summary>
 public sealed class PortfolioService(
     IInvestmentRepository investments,
     IClientRepository clients,
-    IOnboardingService onboarding,
     ISimulationService simulation,
     TimeProvider clock) : IPortfolioService
 {
-    private int CurrentYear => clock.GetUtcNow().Year;
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+    private DateTime Today => IndiaTime.Today(clock);
+    private int CurrentYear => Today.Year;
 
-    /// <summary>Share of current value per asset class, largest first. Percentages add to 100.</summary>
+    /// <summary>Share of current value per asset class, largest first. Percentages add to exactly 100.</summary>
     public static List<AllocationSlice> ComputeAllocation(IEnumerable<PortfolioHolding> holdings)
     {
         var groups = holdings
@@ -51,91 +64,223 @@ public sealed class PortfolioService(
 
     public async Task<PortfolioViewModel?> GetPortfolioAsync(int clientId)
     {
-        var client = await clients.GetByIdAsync(clientId);
-        var account = await onboarding.GetAsync(clientId);
-        if (client is null || account is null) return null;
+        var profile = await clients.GetProfileAsync(clientId);
+        if (profile is null) return null;
 
         var holdings = await investments.GetHoldingsAsync(clientId);
+        var recent = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 10));
+        var all = await investments.GetTransactionsAsync(new TransactionFilter(clientId, TransactionType: TransactionTypes.Redemption, Take: int.MaxValue));
         return new PortfolioViewModel
         {
             ClientId = clientId,
-            ClientCode = client.ClientCode,
-            ClientName = client.FullName,
-            RiskProfile = client.RiskProfile,
-            OnboardingStatus = account.Onboarding.Status,
+            ClientCode = profile.Client.DemoUcc,
+            ClientName = profile.Client.FullName,
+            ClientType = profile.Client.ClientType,
+            RiskProfile = profile.Client.RiskProfile,
+            OnboardingStatus = profile.Onboarding.Status,
             Holdings = holdings,
-            RecentTransactions = await investments.GetTransactionsAsync(clientId, 10),
+            RecentTransactions = recent,
             Allocation = ComputeAllocation(holdings),
             Goals = await investments.GetGoalsAsync(clientId),
-            Readiness = account.Readiness,
+            SipPlans = await investments.GetSipPlansAsync(clientId),
+            Readiness = ReadinessService.Evaluate(profile, Today),
+            RealizedGain = all.Sum(t => t.RealizedGain ?? 0),
         };
     }
 
-    public async Task<FundListViewModel> GetFundsAsync(int clientId)
+    public async Task<SchemeListViewModel> GetSchemesAsync(int clientId)
     {
-        var portfolio = await GetPortfolioAsync(clientId);
-        var funds = await investments.GetActiveFundsAsync();
-        return new FundListViewModel
+        var profile = await clients.GetProfileAsync(clientId);
+        var holdings = await investments.GetHoldingsAsync(clientId);
+        var schemes = await investments.GetSchemesAsync();
+        var rows = new List<SchemeRow>();
+        foreach (var s in schemes)
         {
-            RiskProfile = portfolio?.RiskProfile,
-            CanInvest = portfolio?.Readiness.IsReadyToInvest ?? false,
-            BlockedReason = portfolio?.Readiness.NextAction,
-            Funds = funds.Select(f => new FundRow(f, RiskProfiler.IsSuitable(portfolio?.RiskProfile, f.RiskLevel), HeldValue(portfolio?.Holdings ?? [], f.FundId))).ToList(),
-        };
-    }
-
-    public async Task<InvestmentViewModel?> GetTransactionFormAsync(int clientId, int fundId, string transactionType)
-    {
-        var fund = await investments.GetFundAsync(fundId);
-        var portfolio = await GetPortfolioAsync(clientId);
-        if (fund is null || portfolio is null) return null;
-
-        return new InvestmentViewModel
-        {
-            FundId = fundId,
-            TransactionType = transactionType,
-            Fund = fund,
-            HeldValue = HeldValue(portfolio.Holdings, fundId),
-            RiskProfile = portfolio.RiskProfile,
-            IsSuitable = RiskProfiler.IsSuitable(portfolio.RiskProfile, fund.RiskLevel),
-            // Redemptions default to everything held, the most common case.
-            Amount = transactionType == TransactionTypes.Redemption ? HeldValue(portfolio.Holdings, fundId) : fund.MinInvestment,
-        };
-    }
-
-    public async Task<ServiceResult> TransactAsync(int clientId, InvestmentViewModel input)
-    {
-        var account = await onboarding.GetAsync(clientId);
-        if (account is null) return ServiceResult.Fail("Client not found.");
-        if (!account.Readiness.IsReadyToInvest)
-            return ServiceResult.Fail(account.Readiness.NextAction ?? "Your account is not ready to invest yet.");
-
-        var fund = await investments.GetFundAsync(input.FundId);
-        if (fund is null || !fund.IsActive) return ServiceResult.Fail("This fund is not open for investment.");
-
-        if (input.TransactionType == TransactionTypes.Redemption)
-        {
-            var held = HeldValue(await investments.GetHoldingsAsync(clientId), fund.FundId);
-            if (input.Amount > held)
-                return ServiceResult.Fail($"You hold {Inr.Format(held)} in this fund, so you can redeem up to that amount.");
+            var history = await investments.GetNavHistoryAsync(s.SchemeId, s.NavDate.AddYears(-1).AddDays(-7), s.NavDate);
+            rows.Add(new SchemeRow(s, RiskProfiler.IsSuitable(profile?.Client.RiskProfile, s.RiskLevel),
+                holdings.Where(h => h.SchemeId == s.SchemeId).Sum(h => h.CurrentValue), PointToPoint(history, s.NavDate, 12)));
         }
-        else if (input.TransactionType is TransactionTypes.Purchase or TransactionTypes.Sip)
+        return new SchemeListViewModel
         {
-            if (input.Amount < fund.MinInvestment)
-                return ServiceResult.Fail($"The minimum investment for this fund is {Inr.Format(fund.MinInvestment)}.");
-            if (!RiskProfiler.IsSuitable(account.RiskProfile, fund.RiskLevel) && !input.AcknowledgeRisk)
-                return ServiceResult.Fail($"This fund is riskier than your {account.RiskProfile} profile. Tick the box to confirm you understand the risk.");
+            RiskProfile = profile?.Client.RiskProfile,
+            CanInvest = profile?.Onboarding.Status == OnboardingStatuses.InvestmentReady,
+            BlockedReason = BlockedReason(profile),
+            Schemes = rows,
+        };
+    }
+
+    public async Task<SchemeDetailViewModel?> GetSchemeAsync(int clientId, int schemeId, string range)
+    {
+        var scheme = await investments.GetSchemeAsync(schemeId);
+        if (scheme is null) return null;
+        var profile = await clients.GetProfileAsync(clientId);
+        range = range is "1M" or "6M" or "1Y" or "3Y" or "Max" ? range : "1Y";
+        var from = range switch
+        {
+            "1M" => scheme.NavDate.AddMonths(-1),
+            "6M" => scheme.NavDate.AddMonths(-6),
+            "1Y" => scheme.NavDate.AddYears(-1),
+            "3Y" => scheme.NavDate.AddYears(-3),
+            _ => NavGenerator.SeriesStart,
+        };
+        var full = await investments.GetNavHistoryAsync(schemeId, NavGenerator.SeriesStart, scheme.NavDate);
+        var holding = (await investments.GetHoldingsAsync(clientId)).FirstOrDefault(h => h.SchemeId == schemeId);
+        return new SchemeDetailViewModel
+        {
+            Scheme = scheme,
+            History = full.Where(p => p.NavDate >= from).ToList(),
+            Range = range,
+            Returns = [("1 month", PointToPoint(full, scheme.NavDate, 1)), ("6 months", PointToPoint(full, scheme.NavDate, 6)),
+                       ("1 year", PointToPoint(full, scheme.NavDate, 12)), ("3 years (a year)", PointToPoint(full, scheme.NavDate, 36))],
+            HeldUnits = holding?.Units ?? 0,
+            HeldValue = holding?.CurrentValue ?? 0,
+            IsSuitable = RiskProfiler.IsSuitable(profile?.Client.RiskProfile, scheme.RiskLevel),
+            CanInvest = profile?.Onboarding.Status == OnboardingStatuses.InvestmentReady,
+            RiskProfile = profile?.Client.RiskProfile,
+        };
+    }
+
+    public async Task<TradeInput?> GetTradeFormAsync(int clientId, int schemeId, string transactionType)
+    {
+        var scheme = await investments.GetSchemeAsync(schemeId);
+        var profile = await clients.GetProfileAsync(clientId);
+        if (scheme is null || profile is null) return null;
+        var holding = (await investments.GetHoldingsAsync(clientId)).FirstOrDefault(h => h.SchemeId == schemeId);
+        var redeem = transactionType == TransactionTypes.Redemption;
+        return new TradeInput
+        {
+            SchemeId = schemeId,
+            TransactionType = redeem ? TransactionTypes.Redemption : TransactionTypes.Purchase,
+            Scheme = scheme,
+            HeldValue = holding?.CurrentValue ?? 0,
+            HeldUnits = holding?.Units ?? 0,
+            RiskProfile = profile.Client.RiskProfile,
+            IsSuitable = RiskProfiler.IsSuitable(profile.Client.RiskProfile, scheme.RiskLevel),
+            Amount = redeem ? holding?.CurrentValue ?? 0 : scheme.MinInvestment,
+        };
+    }
+
+    public async Task<ServiceResult> TradeAsync(int clientId, TradeInput input)
+    {
+        var profile = await clients.GetProfileAsync(clientId);
+        if (BlockedReason(profile) is { } blocked) return ServiceResult.Fail(blocked);
+
+        var scheme = await investments.GetSchemeAsync(input.SchemeId);
+        if (scheme is null || !scheme.IsActive) return ServiceResult.Fail("This scheme is not open for investment.");
+
+        if (input.TransactionType == TransactionTypes.Purchase)
+        {
+            if (input.Amount < scheme.MinInvestment) return ServiceResult.Fail($"The minimum investment in this scheme is {Inr.Format(scheme.MinInvestment)}.");
+            if (!RiskProfiler.IsSuitable(profile!.Client.RiskProfile, scheme.RiskLevel) && !input.AcknowledgeRisk)
+                return ServiceResult.Fail($"This scheme's risk ({scheme.RiskLevel}) is above your {profile.Client.RiskProfile} profile. Tick the box to confirm you understand the risk.");
         }
-        else return ServiceResult.Fail("Choose purchase, SIP or redemption.");
+        else if (input.TransactionType == TransactionTypes.Redemption)
+        {
+            if (!input.RedeemAll && input.Amount <= 0) return ServiceResult.Fail("Enter the amount to redeem, or choose to redeem all units.");
+        }
+        else return ServiceResult.Fail("Choose buy or redeem.");
 
         try
         {
-            await investments.RecordTransactionAsync(clientId, fund.FundId, input.TransactionType, input.Amount);
+            await investments.ExecuteTradeAsync(new TradeRequest(clientId, scheme.SchemeId, input.TransactionType, input.Amount, Now, input.RedeemAll));
+            return ServiceResult.Ok;
         }
-        catch (BusinessRuleException ex)
+        catch (BusinessRuleException ex) { return ServiceResult.Fail(ex.Message); }
+    }
+
+    public async Task<SipPageViewModel> GetSipPageAsync(int clientId)
+    {
+        var profile = await clients.GetProfileAsync(clientId);
+        var plans = await investments.GetSipPlansAsync(clientId);
+        return new SipPageViewModel
         {
-            return ServiceResult.Fail(ex.Message);
+            Plans = plans,
+            Schemes = await investments.GetSchemesAsync(),
+            Input = new SipInput { StartDate = Today.AddDays(1) },
+            DueInstalments = plans.Where(p => p.Status == SipStatuses.Active).Sum(p => DueCount(p.NextInstalmentDate)),
+            CanInvest = profile?.Onboarding.Status == OnboardingStatuses.InvestmentReady,
+            BlockedReason = BlockedReason(profile),
+            RiskProfile = profile?.Client.RiskProfile,
+        };
+    }
+
+    public async Task<ServiceResult> CreateSipAsync(int clientId, SipInput input)
+    {
+        var profile = await clients.GetProfileAsync(clientId);
+        if (BlockedReason(profile) is { } blocked) return ServiceResult.Fail(blocked);
+        var scheme = await investments.GetSchemeAsync(input.SchemeId);
+        if (scheme is null || !scheme.IsActive) return ServiceResult.Fail("Choose a scheme that is open for investment.");
+        if (input.MonthlyAmount < scheme.MinSipAmount) return ServiceResult.Fail($"The minimum SIP in this scheme is {Inr.Format(scheme.MinSipAmount)} a month.");
+        if (input.DayOfMonth is < 1 or > 28) return ServiceResult.Fail("Choose a day from 1 to 28.");
+        if (input.StartDate is not { } start || start.Date < Today) return ServiceResult.Fail("The first instalment can't be in the past.");
+        if (start.Date > Today.AddYears(1)) return ServiceResult.Fail("Start the SIP within the next 12 months.");
+        if (!RiskProfiler.IsSuitable(profile!.Client.RiskProfile, scheme.RiskLevel) && !input.AcknowledgeRisk)
+            return ServiceResult.Fail($"This scheme's risk ({scheme.RiskLevel}) is above your {profile.Client.RiskProfile} profile. Tick the box to confirm you understand the risk.");
+
+        // The first instalment falls on the chosen day of the month, on or after the start date.
+        var first = new DateTime(start.Year, start.Month, input.DayOfMonth);
+        if (first < start.Date) first = first.AddMonths(1);
+        await investments.CreateSipPlanAsync(new SipPlan
+        {
+            ClientId = clientId, SchemeId = scheme.SchemeId, MonthlyAmount = input.MonthlyAmount, DayOfMonth = input.DayOfMonth,
+            StartDate = first, NextInstalmentDate = first, CreatedAt = Now,
+        });
+        return ServiceResult.Ok;
+    }
+
+    public async Task<ServiceResult> SetSipStatusAsync(int clientId, int sipPlanId, string status)
+    {
+        if (status is not (SipStatuses.Active or SipStatuses.Paused or SipStatuses.Cancelled)) return ServiceResult.Fail("Unknown SIP status.");
+        try
+        {
+            await investments.UpdateSipStatusAsync(clientId, sipPlanId, status, Now);
+            return ServiceResult.Ok;
         }
+        catch (BusinessRuleException ex) { return ServiceResult.Fail(ex.Message); }
+    }
+
+    public async Task<(int Paid, string? Error)> RunDueInstalmentsAsync(int clientId)
+    {
+        var profile = await clients.GetProfileAsync(clientId);
+        if (BlockedReason(profile) is { } blocked) return (0, blocked);
+        var paid = 0;
+        // A plan can be several months behind (if nobody signed in for a while), so keep going until nothing is due.
+        for (var guard = 0; guard < 240; guard++)
+        {
+            var due = await investments.GetDueSipPlansAsync(clientId, Today);
+            if (due.Count == 0) break;
+            foreach (var plan in due)
+            {
+                try
+                {
+                    await investments.ExecuteTradeAsync(new TradeRequest(clientId, plan.SchemeId, TransactionTypes.Sip, plan.MonthlyAmount,
+                        plan.NextInstalmentDate.Date.AddHours(9), SipPlanId: plan.SipPlanId));
+                    paid++;
+                }
+                catch (ConcurrencyException) { /* already paid by another request; the next loop sees the new date */ }
+                catch (BusinessRuleException ex) { return (paid, ex.Message); }
+            }
+        }
+        return (paid, null);
+    }
+
+    public async Task<TransactionListViewModel> GetTransactionsAsync(int clientId, DateTime? from, DateTime? to, string? type) => new()
+    {
+        Transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, from, to,
+            TransactionTypes.All.Contains(type) ? type : null)),
+        From = from,
+        To = to,
+        Type = TransactionTypes.All.Contains(type) ? type : null,
+    };
+
+    public Task<List<Transaction>> GetRecentTransactionsAsync(int clientId, int take = 100) =>
+        investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: take));
+
+    public async Task<ServiceResult> SaveRiskProfileAsync(int clientId, RiskProfileInput input)
+    {
+        if (new[] { input.Horizon, input.Reaction, input.Experience, input.IncomeStability, input.Goal }.Any(a => a is < 1 or > 4))
+            return ServiceResult.Fail("Answer every question.");
+        await clients.SaveRiskProfileAsync(clientId, RiskProfiler.FromScore(input.Score), input.Score, Now);
         return ServiceResult.Ok;
     }
 
@@ -143,18 +288,11 @@ public sealed class PortfolioService(
     {
         if (input.TargetYear <= CurrentYear) return ServiceResult.Fail($"Pick a target year after {CurrentYear}.");
         if (input.GoalId != 0 && await investments.GetGoalAsync(clientId, input.GoalId) is null) return ServiceResult.Fail("Goal not found.");
-
         await investments.SaveGoalAsync(new Goal
         {
-            GoalId = input.GoalId,
-            ClientId = clientId,
-            Name = input.Name.Trim(),
-            TargetAmountToday = input.TargetAmountToday,
-            TargetYear = input.TargetYear,
-            InflationPercent = input.InflationPercent,
-            MonthlySip = input.MonthlySip,
-            StepUpPercent = input.StepUpPercent,
-            EarmarkPercent = input.EarmarkPercent,
+            GoalId = input.GoalId, ClientId = clientId, Name = input.Name.Trim(), TargetAmountToday = input.TargetAmountToday,
+            TargetYear = input.TargetYear, InflationPercent = input.InflationPercent, MonthlySip = input.MonthlySip,
+            StepUpPercent = input.StepUpPercent, EarmarkPercent = input.EarmarkPercent,
         });
         return ServiceResult.Ok;
     }
@@ -171,32 +309,49 @@ public sealed class PortfolioService(
         var useModel = whatIf.UseModelAllocation || portfolio.Allocation.Count == 0;
         var allocation = useModel ? GoalPlanner.ModelAllocation(portfolio.RiskProfile) : portfolio.Allocation;
         var assumptions = simulation.AssumptionsFor(allocation);
-        var input = GoalPlanner.BuildInput(goal, portfolio.CurrentValue, assumptions, whatIf, CurrentYear);
+        var simInput = GoalPlanner.BuildInput(goal, portfolio.CurrentValue, assumptions, whatIf, CurrentYear);
 
         decimal? required;
-        try { required = simulation.RequiredMonthlySip(input); }
+        try { required = simulation.RequiredMonthlySip(simInput); }
         catch (InvalidOperationException) { required = null; }
 
         return new GoalPlanViewModel
         {
-            Goal = goal,
-            Projection = simulation.ProjectGoal(input),
-            RequiredMonthlySip = required,
-            Assumptions = assumptions,
-            AllocationUsed = allocation,
-            UsesModelAllocation = useModel,
-            WhatIf = whatIf,
-            RiskProfile = portfolio.RiskProfile,
-            CorpusToday = input.CurrentCorpus,
-            StartYear = CurrentYear,
+            Goal = goal, Projection = simulation.ProjectGoal(simInput), RequiredMonthlySip = required, Assumptions = assumptions,
+            AllocationUsed = allocation, UsesModelAllocation = useModel, WhatIf = whatIf, RiskProfile = portfolio.RiskProfile,
+            CorpusToday = simInput.CurrentCorpus, StartYear = CurrentYear,
         };
     }
-
-    public Task<List<Transaction>> GetTransactionsAsync(int clientId, int take = 100) => investments.GetTransactionsAsync(clientId, take);
 
     public async Task<StressResult> StressTestAsync(int clientId, string scenario) =>
         simulation.StressTest(await investments.GetHoldingsAsync(clientId), scenario);
 
-    private static decimal HeldValue(IEnumerable<PortfolioHolding> holdings, int fundId) =>
-        holdings.Where(h => h.FundId == fundId).Sum(h => h.CurrentValue);
+    /// <summary>Why this client can't invest yet, or null when they can.</summary>
+    private static string? BlockedReason(ClientProfile? p) => p switch
+    {
+        null => "Client not found.",
+        { Onboarding.Status: not OnboardingStatuses.InvestmentReady } =>
+            "Simulated investing opens once operations marks your account investment-ready. " +
+            $"Your onboarding status is '{OnboardingStatuses.Label(p.Onboarding.Status)}'.",
+        { Client.RiskProfile: null } => "Complete the short risk questionnaire first, so the simulator can flag schemes riskier than your profile.",
+        _ => null,
+    };
+
+    private int DueCount(DateTime next)
+    {
+        var count = 0;
+        for (var d = next.Date; d <= Today && count < 240; d = d.AddMonths(1)) count++;
+        return count;
+    }
+
+    /// <summary>Return from the NAV <paramref name="months"/> months before <paramref name="asOf"/>; annualised when longer than a year.</summary>
+    public static decimal? PointToPoint(IReadOnlyList<NavPoint> history, DateTime asOf, int months)
+    {
+        var end = history.LastOrDefault(p => p.NavDate <= asOf);
+        var start = history.LastOrDefault(p => p.NavDate <= asOf.AddMonths(-months));
+        if (end is null || start is null || start.Nav == 0 || start.NavDate < asOf.AddMonths(-months).AddDays(-7)) return null;
+        var growth = (double)(end.Nav / start.Nav);
+        var r = months > 12 ? Math.Pow(growth, 12.0 / months) - 1 : growth - 1;
+        return Math.Round((decimal)r * 100, 2);
+    }
 }

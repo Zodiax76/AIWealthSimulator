@@ -1,379 +1,899 @@
+using System.Data;
+using System.Reflection;
 using AIWealthSimulator.Models;
-using AIWealthSimulator.ViewModels;
-using Microsoft.AspNetCore.Identity;
 
 namespace AIWealthSimulator.Data;
 
 /// <summary>
-/// The built-in demo database: every repository in memory, seeded exactly like
-/// SQL Scripts/03_SeedDemoData.sql, and thread-safe. Used when SQL Server isn't available.
-/// It enforces the same rules as the database (unique email and PAN, redemption limits,
-/// the "redeem all" snap). Changes last until the server stops.
+/// The whole database in memory: all seven repositories, thread-safe, applying the same rules as the SQL tables,
+/// constraints and transactions (unique email and PAN, one current document per type, status moves that check the
+/// current status, trades that can't oversell). Used by the tests, and by the exe when SQL Server isn't installed;
+/// <see cref="DemoSeeder"/> fills it with the same demo data as 03_SeedDemoData.sql. Changes last until the app stops.
+/// Every read returns copies, so nothing outside can change the stored objects by accident.
 /// </summary>
-public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboardingRepository, IInvestmentRepository, IReportRepository
+public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboardingRepository, IAdminRepository,
+    IInvestmentRepository, IReportRepository, IAiLogRepository
 {
     private readonly Lock _gate = new();
-    private readonly TimeProvider _clock;
+
     private readonly List<User> _users = [];
     private readonly List<Client> _clients = [];
-    private readonly Dictionary<int, Onboarding> _onboarding = [];
+    private readonly Dictionary<int, ClientOnboarding> _onboarding = [];
+    private readonly Dictionary<int, int?> _verifiedBy = [], _readyBy = [];
+    private readonly List<ClientHolder> _holders = [];
     private readonly Dictionary<int, ClientPersonalDetails> _personal = [];
-    private readonly Dictionary<int, ClientKYC> _kyc = [];
-    private readonly List<BankDetails> _banks = [];
+    private readonly Dictionary<int, ClientNriDetails> _nri = [];
     private readonly List<Nominee> _nominees = [];
-    private readonly List<MutualFund> _funds = [];
-    private readonly List<PortfolioHolding> _holdings = [];
+    private readonly Dictionary<int, BankDetails> _banks = [];
+    private readonly List<(ClientDocument Doc, byte[] Content)> _documents = [];
+    private readonly Dictionary<(int ClientId, string Section), (SectionReview Review, int? ReviewedBy)> _sections = [];
+    private readonly List<(VerificationEvent Event, int ActorUserId)> _history = [];
+    private readonly List<(AssistanceEntry Entry, int AdminUserId)> _assistance = [];
+    private readonly List<AdminActivity> _activity = [];
+    private readonly List<MutualFundScheme> _schemes = [];
+    private readonly Dictionary<int, SortedList<DateTime, decimal>> _nav = [];
+    private readonly Dictionary<(int ClientId, int SchemeId), (decimal Units, decimal Invested, DateTime UpdatedAt)> _holdings = [];
     private readonly List<Transaction> _transactions = [];
+    private readonly List<SipPlan> _sipPlans = [];
     private readonly List<Goal> _goals = [];
+    private readonly List<AiLogEntry> _aiLogs = [];
+    private int _nextUcc = 100001, _nextId = 1;
 
-    public DemoDataStore(IPasswordHasher<User> hasher, TimeProvider clock)
+    private int NextId() => _nextId++;
+
+    // ======================= users =======================
+
+    /// <summary>Adds an admin login. Used by <see cref="DemoSeeder"/> and tests; there is no admin sign-up page.</summary>
+    public int AddAdmin(string fullName, string email, string mobile, string passwordHash, DateTime createdAt)
     {
-        _clock = clock;
-        Seed(hasher);
-    }
-
-    private DateTime Now => _clock.GetUtcNow().UtcDateTime;
-
-    // ---------------- seed (mirrors 03_SeedDemoData.sql) ----------------
-
-    private void Seed(IPasswordHasher<User> hasher)
-    {
-        var navDate = new DateTime(2026, 9, 25);
-        (string Code, string Name, string Category, string Asset, string Risk, decimal Nav, decimal Er, decimal Min)[] funds =
-        [
-            ("AIW-EQ-LC01", "Bluechip Index Fund - Direct Growth", "Large Cap", "Equity", "Very High", 268.45m, 0.20m, 500),
-            ("AIW-EQ-FC01", "Flexi Cap Fund - Direct Growth", "Flexi Cap", "Equity", "Very High", 92.18m, 0.65m, 500),
-            ("AIW-EQ-MC01", "Midcap 150 Index Fund - Direct Growth", "Mid Cap", "Equity", "Very High", 27.10m, 0.30m, 500),
-            ("AIW-EQ-SC01", "Small Cap Fund - Direct Growth", "Small Cap", "Equity", "Very High", 161.20m, 0.70m, 1000),
-            ("AIW-EQ-ELSS", "Tax Saver (ELSS) Fund - Direct Growth", "ELSS", "Equity", "Very High", 118.75m, 0.75m, 500),
-            ("AIW-HY-BA01", "Balanced Advantage Fund - Direct Growth", "Balanced Advantage", "Hybrid", "High", 45.32m, 0.55m, 500),
-            ("AIW-DT-CB01", "Corporate Bond Fund - Direct Growth", "Corporate Bond", "Debt", "Moderate", 34.12m, 0.35m, 500),
-            ("AIW-DT-GL01", "Gilt Fund - Direct Growth", "Gilt", "Debt", "Moderate", 101.40m, 0.45m, 500),
-            ("AIW-GD-FOF1", "Gold ETF Fund of Fund - Direct Growth", "Gold FoF", "Gold", "High", 31.85m, 0.15m, 500),
-            ("AIW-LQ-0001", "Liquid Fund - Direct Growth", "Liquid", "Liquid", "Low to Moderate", 4020.55m, 0.15m, 500),
-        ];
-        foreach (var f in funds)
-            _funds.Add(new MutualFund
-            {
-                FundId = _funds.Count + 1, SchemeCode = f.Code, SchemeName = f.Name, FundHouse = "Demo Mutual Fund", Category = f.Category,
-                AssetClass = f.Asset, RiskLevel = f.Risk, Nav = f.Nav, NavDate = navDate, ExpenseRatio = f.Er, MinInvestment = f.Min, IsActive = true,
-            });
-        int Fund(string code) => _funds.Single(f => f.SchemeCode == code).FundId;
-
-        var adminHash = hasher.HashPassword(new User(), "Admin@123");
-        var demoHash = hasher.HashPassword(new User(), "Demo@1234");
-        var admin = AddUser("admin@aiwealth.local", adminHash, "Operations Admin", "9800000001", Roles.Admin, new DateTime(2025, 11, 1));
-
-        // Priya: approved, invested.
-        var priya = AddClient(AddUser("demo@aiwealth.local", demoHash, "Priya Sharma", "9876543210", Roles.Client, new DateTime(2025, 11, 4)),
-            RiskProfiles.Balanced, 12, new DateTime(2025, 11, 4, 9, 0, 0));
-        _personal[priya] = new ClientPersonalDetails { ClientId = priya, FirstName = "Priya", LastName = "Sharma", DateOfBirth = new DateTime(1989, 3, 14), Gender = "Female",
-            AddressLine = "12, Lake View Apartments, Baner", City = "Pune", State = "Maharashtra", Pincode = "411045", Occupation = "Salaried", AnnualIncomeBand = "15-25 Lakh", UpdatedAt = new DateTime(2025, 11, 4) };
-        _kyc[priya] = new ClientKYC { ClientId = priya, PAN = "AKPPS4821L", AadhaarLast4 = "4821", KycStatus = KycStatuses.Verified, SubmittedAt = new DateTime(2025, 11, 4, 9, 20, 0),
-            VerifiedAt = new DateTime(2025, 11, 5, 11, 0, 0), VerifiedByUserId = admin, Remarks = "Documents match." };
-        _banks.Add(new BankDetails { BankDetailsId = 1, ClientId = priya, AccountHolderName = "Priya Sharma", BankName = "Demo Bank", AccountNumberLast4 = "6604", IFSC = "DEMO0001234", AccountType = "Savings", IsPrimary = true, CreatedAt = new DateTime(2025, 11, 4) });
-        _nominees.Add(new Nominee { NomineeId = 1, ClientId = priya, FullName = "Meera Sharma", Relationship = "Mother", DateOfBirth = new DateTime(1962, 7, 2), SharePercent = 100 });
-        _onboarding[priya] = new Onboarding { OnboardingId = priya, ClientId = priya, CurrentStep = 6, Status = OnboardingStatuses.Approved, StartedAt = new DateTime(2025, 11, 4, 9, 0, 0),
-            SubmittedAt = new DateTime(2025, 11, 4, 9, 40, 0), CompletedAt = new DateTime(2025, 11, 5, 11, 0, 0), ReviewRemarks = "Approved." };
-        foreach (var (code, units, invested) in new[] { ("AIW-EQ-FC01", 1520.3m, 110_000m), ("AIW-EQ-LC01", 400m, 85_000m), ("AIW-DT-CB01", 5200m, 165_000m), ("AIW-GD-FOF1", 1100m, 28_000m), ("AIW-LQ-0001", 12m, 47_000m) })
-            _holdings.Add(new PortfolioHolding { HoldingId = _holdings.Count + 1, ClientId = priya, FundId = Fund(code), Units = units, InvestedAmount = invested, UpdatedAt = navDate });
-        foreach (var (code, type, amount, units, date) in new[]
+        lock (_gate)
         {
-            ("AIW-EQ-FC01", TransactionTypes.Purchase, 60_000m, 880.3m, new DateTime(2025, 11, 6, 10, 0, 0)),
-            ("AIW-EQ-FC01", TransactionTypes.Sip, 50_000m, 640m, new DateTime(2026, 4, 6, 10, 0, 0)),
-            ("AIW-EQ-LC01", TransactionTypes.Purchase, 85_000m, 400m, new DateTime(2025, 11, 6, 10, 5, 0)),
-            ("AIW-DT-CB01", TransactionTypes.Purchase, 165_000m, 5200m, new DateTime(2025, 11, 6, 10, 10, 0)),
-            ("AIW-GD-FOF1", TransactionTypes.Purchase, 28_000m, 1100m, new DateTime(2026, 1, 12, 12, 0, 0)),
-            ("AIW-LQ-0001", TransactionTypes.Purchase, 47_000m, 12m, new DateTime(2026, 6, 30, 16, 0, 0)),
-        })
-            _transactions.Add(new Transaction { TransactionId = _transactions.Count + 1, ClientId = priya, FundId = Fund(code), TransactionType = type, Amount = amount, Units = units, Nav = Math.Round(amount / units, 4), TransactionDate = date });
-        _goals.Add(new Goal { GoalId = 1, ClientId = priya, Name = "Retire at 55", TargetAmountToday = 15_000_000, TargetYear = 2044, InflationPercent = 6, MonthlySip = 40_000, StepUpPercent = 10, EarmarkPercent = 70, CreatedAt = new DateTime(2025, 11, 6) });
-        _goals.Add(new Goal { GoalId = 2, ClientId = priya, Name = "Daughter's engineering degree", TargetAmountToday = 2_500_000, TargetYear = 2038, InflationPercent = 8, MonthlySip = 20_000, StepUpPercent = 10, EarmarkPercent = 30, CreatedAt = new DateTime(2025, 11, 6) });
-
-        // Rahul: submitted, waiting for review.
-        var rahul = AddClient(AddUser("rahul@aiwealth.local", demoHash, "Rahul Kulkarni", "9123456780", Roles.Client, new DateTime(2026, 9, 22)),
-            RiskProfiles.Growth, 15, new DateTime(2026, 9, 22, 14, 0, 0));
-        _personal[rahul] = new ClientPersonalDetails { ClientId = rahul, FirstName = "Rahul", LastName = "Kulkarni", DateOfBirth = new DateTime(1995, 8, 21), Gender = "Male",
-            AddressLine = "Flat 7B, Indiranagar 2nd Stage", City = "Bengaluru", State = "Karnataka", Pincode = "560038", Occupation = "Self-employed", AnnualIncomeBand = "25-50 Lakh", UpdatedAt = new DateTime(2026, 9, 22) };
-        _kyc[rahul] = new ClientKYC { ClientId = rahul, PAN = "BMRPK7310Q", AadhaarLast4 = "7310", KycStatus = KycStatuses.Submitted, SubmittedAt = new DateTime(2026, 9, 22, 14, 20, 0) };
-        _banks.Add(new BankDetails { BankDetailsId = 2, ClientId = rahul, AccountHolderName = "Rahul Kulkarni", BankName = "Demo Bank", AccountNumberLast4 = "0917", IFSC = "DEMO0005678", AccountType = "Savings", IsPrimary = true, CreatedAt = new DateTime(2026, 9, 22) });
-        _nominees.Add(new Nominee { NomineeId = 2, ClientId = rahul, FullName = "Sneha Kulkarni", Relationship = "Spouse", DateOfBirth = new DateTime(1996, 1, 30), SharePercent = 100 });
-        _onboarding[rahul] = new Onboarding { OnboardingId = rahul, ClientId = rahul, CurrentStep = 6, Status = OnboardingStatuses.Submitted, StartedAt = new DateTime(2026, 9, 22, 14, 0, 0), SubmittedAt = new DateTime(2026, 9, 22, 14, 35, 0) };
-
-        // Anita: stopped at the bank step.
-        var anita = AddClient(AddUser("anita@aiwealth.local", demoHash, "Anita Desai", "9988776655", Roles.Client, new DateTime(2026, 9, 24)),
-            null, null, new DateTime(2026, 9, 24, 18, 30, 0));
-        _personal[anita] = new ClientPersonalDetails { ClientId = anita, FirstName = "Anita", LastName = "Desai", DateOfBirth = new DateTime(1978, 12, 5), Gender = "Female",
-            AddressLine = "3, Sunrise Bungalows, Satellite", City = "Ahmedabad", State = "Gujarat", Pincode = "380015", Occupation = "Business", AnnualIncomeBand = "50 Lakh+", UpdatedAt = new DateTime(2026, 9, 24) };
-        _kyc[anita] = new ClientKYC { ClientId = anita, PAN = "CQDPD2206M", AadhaarLast4 = "2206", KycStatus = KycStatuses.Submitted, SubmittedAt = new DateTime(2026, 9, 24, 18, 45, 0) };
-        _onboarding[anita] = new Onboarding { OnboardingId = anita, ClientId = anita, CurrentStep = 3, Status = OnboardingStatuses.InProgress, StartedAt = new DateTime(2026, 9, 24, 18, 30, 0) };
+            if (_users.Any(u => u.Email == Normalise(email))) throw new DuplicateValueException("An account with this email already exists.");
+            var user = new User { UserId = NextId(), RoleName = Roles.Admin, FullName = fullName, Email = Normalise(email), Mobile = mobile, PasswordHash = passwordHash, CreatedAt = createdAt };
+            _users.Add(user);
+            return user.UserId;
+        }
     }
 
-    private int AddUser(string email, string hash, string name, string mobile, string role, DateTime created)
+    public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
-        var user = new User { UserId = _users.Count + 1, Email = email, PasswordHash = hash, FullName = name, Mobile = mobile, Role = role, IsActive = true, CreatedAt = created };
-        _users.Add(user);
-        return user.UserId;
+        lock (_gate) return Task.FromResult(Copy(_users.FirstOrDefault(u => u.Email == Normalise(email))));
     }
 
-    private int AddClient(int userId, string? profile, int? score, DateTime created)
+    public Task<User?> GetByIdAsync(int userId, CancellationToken ct = default)
     {
-        var id = _clients.Count + 1;
-        _clients.Add(new Client { ClientId = id, UserId = userId, ClientCode = $"AIW{id:000000}", RiskProfile = profile, RiskScore = score, CreatedAt = created });
+        lock (_gate) return Task.FromResult(Copy(_users.FirstOrDefault(u => u.UserId == userId)));
+    }
+
+    public Task<(int UserId, int ClientId)> RegisterClientAsync(NewClientRegistration r, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (_users.Any(u => u.Email == Normalise(r.Email))) throw new DuplicateValueException("An account with this email already exists. Sign in instead.");
+            var user = new User { UserId = NextId(), RoleName = Roles.Client, FullName = r.FullName, Email = Normalise(r.Email), Mobile = r.Mobile, PasswordHash = r.PasswordHash, CreatedAt = r.CreatedAt };
+            _users.Add(user);
+            var client = new Client { ClientId = NextId(), UserId = user.UserId, DemoUcc = $"AIW{_nextUcc++}", CreatedAt = r.CreatedAt };
+            _clients.Add(client);
+            _onboarding[client.ClientId] = new ClientOnboarding { ClientId = client.ClientId, Status = OnboardingStatuses.NotStarted, CurrentStep = 2, UpdatedAt = r.CreatedAt };
+            foreach (var s in Sections.All)
+            {
+                var review = new SectionReview
+                {
+                    SectionCode = s,
+                    ReviewStatus = s is Sections.JointHolders or Sections.Nri or Sections.Guardian ? ReviewStatuses.NotApplicable : ReviewStatuses.PendingReview,
+                };
+                if (s == Sections.Registration) { review.LastEditedByRole = EditorRoles.Client; review.LastEditedAt = r.CreatedAt; }
+                _sections[(client.ClientId, s)] = (review, null);
+            }
+            return Task.FromResult((user.UserId, client.ClientId));
+        }
+    }
+
+    public Task RecordSuccessfulLoginAsync(int userId, DateTime at, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (_users.FirstOrDefault(u => u.UserId == userId) is { } u) { u.LastLoginAt = at; u.FailedLoginCount = 0; u.LockoutEndsAt = null; }
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task RecordFailedLoginAsync(int userId, DateTime? lockoutEndsAt, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (_users.FirstOrDefault(u => u.UserId == userId) is { } u)
+            {
+                u.FailedLoginCount = lockoutEndsAt is null ? u.FailedLoginCount + 1 : 0;
+                u.LockoutEndsAt = lockoutEndsAt;
+            }
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task UpdatePasswordHashAsync(int userId, string passwordHash, CancellationToken ct = default)
+    {
+        lock (_gate) { if (_users.FirstOrDefault(u => u.UserId == userId) is { } u) u.PasswordHash = passwordHash; }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Tests use this to disable an account.</summary>
+    public void SetActive(int userId, bool active)
+    {
+        lock (_gate) { if (_users.FirstOrDefault(u => u.UserId == userId) is { } u) u.IsActive = active; }
+    }
+
+    // ======================= client profile =======================
+
+    public Task<int?> GetClientIdForUserAsync(int userId, CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(_clients.FirstOrDefault(c => c.UserId == userId)?.ClientId);
+    }
+
+    public Task<ClientProfile?> GetProfileAsync(int clientId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var client = _clients.FirstOrDefault(c => c.ClientId == clientId);
+            if (client is null) return Task.FromResult<ClientProfile?>(null);
+            var user = _users.First(u => u.UserId == client.UserId);
+            var c = Copy(client)!;
+            c.FullName = user.FullName; c.Email = user.Email; c.Mobile = user.Mobile; c.IsActive = user.IsActive;
+
+            var onboarding = Copy(_onboarding[clientId])!;
+            onboarding.VerifiedBy = NameOf(_verifiedBy.GetValueOrDefault(clientId));
+            onboarding.InvestmentReadyBy = NameOf(_readyBy.GetValueOrDefault(clientId));
+
+            var profile = new ClientProfile
+            {
+                Client = c,
+                Onboarding = onboarding,
+                Holders = _holders.Where(h => h.ClientId == clientId).Select(h => Copy(h)!).ToList(),
+                Personal = Copy(_personal.GetValueOrDefault(clientId)),
+                Nri = Copy(_nri.GetValueOrDefault(clientId)),
+                Nominees = _nominees.Where(n => n.ClientId == clientId).OrderBy(n => n.NomineeId).Select(n => Copy(n)!).ToList(),
+                Bank = Copy(_banks.GetValueOrDefault(clientId)),
+                Documents = _documents.Where(d => d.Doc.ClientId == clientId && d.Doc.IsCurrent).Select(d => Copy(d.Doc)!).ToList(),
+            };
+            foreach (var ((cid, code), (review, reviewedBy)) in _sections)
+            {
+                if (cid != clientId) continue;
+                var r = Copy(review)!;
+                r.ReviewedBy = NameOf(reviewedBy);
+                profile.Sections[code] = r;
+            }
+            return Task.FromResult<ClientProfile?>(profile);
+        }
+    }
+
+    public Task SaveRegistrationAsync(int clientId, string fullName, string mobile, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, Sections.Registration, edit, () =>
+        {
+            var user = _users.First(u => u.UserId == ClientOrThrow(clientId).UserId);
+            user.FullName = fullName; user.Mobile = mobile;
+        });
+
+    public Task SaveKycAsync(int clientId, KycUpdate kyc, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, Sections.Kyc, edit, () =>
+        {
+            UpsertHolder(clientId, kyc.Primary, edit);   // first: it is the step that can fail (duplicate PAN)
+            var client = ClientOrThrow(clientId);
+            client.ClientType = kyc.ClientType;
+            client.HoldingMode = kyc.HoldingMode;
+            foreach (var (section, applies) in kyc.SectionApplies)
+            {
+                var (review, by) = _sections[(clientId, section)];
+                review.ReviewStatus = !applies ? ReviewStatuses.NotApplicable
+                    : review.ReviewStatus == ReviewStatuses.NotApplicable ? ReviewStatuses.PendingReview : review.ReviewStatus;
+                _sections[(clientId, section)] = (review, by);
+            }
+            if (!kyc.SectionApplies.GetValueOrDefault(Sections.JointHolders)) _holders.RemoveAll(h => h.ClientId == clientId && h.HolderRole is HolderRoles.Second or HolderRoles.Third);
+            if (!kyc.SectionApplies.GetValueOrDefault(Sections.Guardian)) _holders.RemoveAll(h => h.ClientId == clientId && h.HolderRole == HolderRoles.Guardian);
+            if (!kyc.SectionApplies.GetValueOrDefault(Sections.Nri)) _nri.Remove(clientId);
+            if (!kyc.SectionApplies.GetValueOrDefault(Sections.Nominees, true))
+            {
+                _nominees.RemoveAll(n => n.ClientId == clientId);
+                _onboarding[clientId].NomineeDecision = null;
+            }
+        });
+
+    public Task SavePersonalAsync(int clientId, ClientPersonalDetails details, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, Sections.Personal, edit, () =>
+        {
+            var d = Copy(details)!;
+            d.ClientId = clientId; d.EnteredByRole = edit.Role; d.UpdatedAt = edit.At;
+            _personal[clientId] = d;
+        });
+
+    public Task SaveHolderAsync(int clientId, ClientHolder holder, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, holder.HolderRole == HolderRoles.Guardian ? Sections.Guardian : Sections.JointHolders, edit, () => UpsertHolder(clientId, holder, edit));
+
+    public Task RemoveHolderAsync(int clientId, string holderRole, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, holderRole == HolderRoles.Guardian ? Sections.Guardian : Sections.JointHolders, edit, () =>
+        {
+            _holders.RemoveAll(h => h.ClientId == clientId && h.HolderRole == holderRole);
+            if (holderRole == HolderRoles.Second && _holders.FirstOrDefault(h => h.ClientId == clientId && h.HolderRole == HolderRoles.Third) is { } third)
+                third.HolderRole = HolderRoles.Second;
+        });
+
+    public Task SaveNriAsync(int clientId, ClientNriDetails details, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, Sections.Nri, edit, () =>
+        {
+            if (details.CountryOfResidence.Trim().Equals("India", StringComparison.OrdinalIgnoreCase))
+                throw new BusinessRuleException("The country of residence must be outside India for an NRE/NRO account.");
+            var d = Copy(details)!;
+            d.ClientId = clientId; d.EnteredByRole = edit.Role; d.UpdatedAt = edit.At;
+            _nri[clientId] = d;
+        });
+
+    public async Task<int> SaveNomineeAsync(int clientId, Nominee nominee, SectionEdit edit, CancellationToken ct = default)
+    {
+        var id = nominee.NomineeId;
+        await Edit(clientId, Sections.Nominees, edit, () =>
+        {
+            var n = Copy(nominee)!;
+            n.ClientId = clientId; n.EnteredByRole = edit.Role; n.UpdatedAt = edit.At;
+            if (n.NomineeId == 0)
+            {
+                n.NomineeId = NextId();
+                _nominees.Add(n);
+                _onboarding[clientId].NomineeDecision = NomineeDecisions.Nominate;
+            }
+            else
+            {
+                var i = _nominees.FindIndex(x => x.NomineeId == n.NomineeId && x.ClientId == clientId);
+                if (i < 0) throw new BusinessRuleException("That nominee was not found.");
+                _nominees[i] = n;
+            }
+            id = n.NomineeId;
+        });
         return id;
     }
 
-    // Returned objects are shallow copies (the models hold only values), so callers can't change
-    // the store without going through it.
-    private static readonly System.Reflection.MethodInfo CloneMethod =
-        typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-    private static T Copy<T>(T item) where T : class => (T)CloneMethod.Invoke(item, null)!;
+    public Task RemoveNomineeAsync(int clientId, int nomineeId, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, Sections.Nominees, edit, () => _nominees.RemoveAll(n => n.NomineeId == nomineeId && n.ClientId == clientId));
 
-    private Client WithUser(Client c)
+    public Task SetNomineeDecisionAsync(int clientId, string decision, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, Sections.Nominees, edit, () =>
+        {
+            _onboarding[clientId].NomineeDecision = decision;
+            if (decision == NomineeDecisions.OptOut) _nominees.RemoveAll(n => n.ClientId == clientId);
+        });
+
+    public Task SaveBankAsync(int clientId, BankDetails bank, SectionEdit edit, CancellationToken ct = default) =>
+        Edit(clientId, Sections.Bank, edit, () =>
+        {
+            var b = Copy(bank)!;
+            b.ClientId = clientId; b.EnteredByRole = edit.Role; b.UpdatedAt = edit.At;
+            b.BankDetailsId = _banks.TryGetValue(clientId, out var old) ? old.BankDetailsId : NextId();
+            _banks[clientId] = b;
+        });
+
+    public async Task<int> AddDocumentAsync(int clientId, NewDocument document, SectionEdit edit, CancellationToken ct = default)
     {
-        var copy = Copy(c);
-        var user = _users.Single(u => u.UserId == c.UserId);
-        copy.FullName = user.FullName;
-        copy.Email = user.Email;
-        copy.Mobile = user.Mobile;
+        var id = 0;
+        await Edit(clientId, Sections.Documents, edit, () =>
+        {
+            foreach (var (doc, _) in _documents.Where(d => d.Doc.ClientId == clientId && d.Doc.DocumentType == document.DocumentType && d.Doc.IsCurrent))
+                doc.IsCurrent = false;
+            var added = new ClientDocument
+            {
+                DocumentId = NextId(), ClientId = clientId, DocumentType = document.DocumentType, OriginalFileName = document.OriginalFileName,
+                ContentType = document.ContentType, SizeBytes = document.Content.Length, UploadedByRole = edit.Role, UploadedAt = edit.At,
+            };
+            _documents.Add((added, document.Content.ToArray()));
+            id = added.DocumentId;
+        });
+        return id;
+    }
+
+    public Task<DocumentFile?> GetDocumentFileAsync(int clientId, int documentId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var match = _documents.FirstOrDefault(d => d.Doc.DocumentId == documentId && d.Doc.ClientId == clientId);
+            return Task.FromResult(match.Doc is null ? null : new DocumentFile(match.Doc.OriginalFileName, match.Doc.ContentType, match.Content.ToArray()));
+        }
+    }
+
+    public Task SaveRiskProfileAsync(int clientId, string riskProfile, int riskScore, DateTime at, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var c = ClientOrThrow(clientId);
+            c.RiskProfile = riskProfile; c.RiskScore = riskScore; c.RiskProfiledAt = at;
+        }
+        return Task.CompletedTask;
+    }
+
+    // ======================= onboarding workflow =======================
+
+    public Task ChangeStatusAsync(StatusChange change, CancellationToken ct = default)
+    {
+        lock (_gate) ApplyStatusChange(change);
+        return Task.CompletedTask;
+    }
+
+    public Task SetCurrentStepAsync(int clientId, int step, CancellationToken ct = default)
+    {
+        lock (_gate) { var o = _onboarding[clientId]; if (o.CurrentStep < step) o.CurrentStep = step; }
+        return Task.CompletedTask;
+    }
+
+    public Task ReviewSectionAsync(SectionReviewUpdate u, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (u.StatusChange is { } change) ApplyStatusChange(change);
+            var (review, _) = _sections[(u.ClientId, u.SectionCode)];
+            review.ReviewStatus = u.ReviewStatus; review.ReviewRemarks = u.Remarks; review.ReviewedAt = u.At;
+            _sections[(u.ClientId, u.SectionCode)] = (review, u.AdminUserId);
+            AddHistory(u.ClientId, HistoryEvents.SectionReviewed, u.SectionCode, null, u.ReviewStatus, u.Remarks, u.AdminUserId, EditorRoles.Admin, u.At);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task ReviewDocumentAsync(DocumentReviewUpdate u, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var doc = _documents.Select(d => d.Doc).FirstOrDefault(d => d.DocumentId == u.DocumentId && d.ClientId == u.ClientId && d.IsCurrent)
+                ?? throw new BusinessRuleException("That document was not found or has been replaced.");
+            doc.ReviewStatus = u.ReviewStatus; doc.ReviewRemarks = u.Remarks; doc.ReviewedAt = u.At;
+            var remarks = DocumentTypes.Label(doc.DocumentType) + (string.IsNullOrWhiteSpace(u.Remarks) ? "" : ": " + u.Remarks);
+            AddHistory(u.ClientId, HistoryEvents.DocumentReviewed, Sections.Documents, null, u.ReviewStatus, remarks, u.AdminUserId, EditorRoles.Admin, u.At);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<List<VerificationEvent>> GetHistoryAsync(int clientId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_history.Where(h => h.Event.ClientId == clientId)
+                .OrderByDescending(h => h.Event.CreatedAt).ThenByDescending(h => h.Event.HistoryId)
+                .Select(h => { var e = Copy(h.Event)!; e.ActorName = NameOf(h.ActorUserId) ?? ""; return e; }).ToList());
+        }
+    }
+
+    public Task<List<AssistanceEntry>> GetAssistanceAsync(int clientId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_assistance.Where(a => a.Entry.ClientId == clientId)
+                .OrderByDescending(a => a.Entry.CreatedAt).ThenBy(a => a.Entry.AssistanceId)
+                .Select(a => { var e = Copy(a.Entry)!; e.AdminName = NameOf(a.AdminUserId) ?? ""; return e; }).ToList());
+        }
+    }
+
+    public Task RespondToAssistanceAsync(AssistanceResponse a, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var pending = _assistance.Select(x => x.Entry)
+                .Where(e => e.BatchId == a.BatchId && e.ClientId == a.ClientId && e.RequiresClientConfirmation && e.ClientResponse is null).ToList();
+            if (pending.Count == 0) throw new BusinessRuleException("There is nothing waiting for your confirmation.");
+            foreach (var e in pending) { e.ClientResponse = a.Confirmed ? "Confirmed" : "Disputed"; e.ClientComment = a.Comment; e.ClientRespondedAt = a.At; }
+            var section = pending[0].SectionCode;
+            var (review, by) = _sections[(a.ClientId, section)];
+            review.AwaitingClientConfirmation = _assistance.Any(x => x.Entry.ClientId == a.ClientId && x.Entry.SectionCode == section
+                && x.Entry.RequiresClientConfirmation && x.Entry.ClientResponse is null);
+            if (!a.Confirmed)
+            {
+                review.ReviewStatus = ReviewStatuses.ChangesRequired;
+                review.ReviewRemarks = WorkflowSql.Truncate("The client disputed a change made by operations: " + (a.Comment ?? "no comment"), 500);
+            }
+            _sections[(a.ClientId, section)] = (review, by);
+            AddHistory(a.ClientId, a.Confirmed ? HistoryEvents.ClientConfirmed : HistoryEvents.ClientDisputed, section, null, null, a.Comment, a.UserId, EditorRoles.Client, a.At);
+        }
+        return Task.CompletedTask;
+    }
+
+    // ======================= admin =======================
+
+    public Task<SearchPage<ClientSearchRow>> SearchClientsAsync(ClientSearchCriteria c, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var text = string.IsNullOrWhiteSpace(c.SearchText) ? null : c.SearchText.Trim();
+            bool Has(string? value) => value is not null && text is not null && value.Contains(text, StringComparison.OrdinalIgnoreCase);
+
+            var rows = _clients.Select(client =>
+            {
+                var user = _users.First(u => u.UserId == client.UserId);
+                var o = _onboarding[client.ClientId];
+                var sections = _sections.Where(s => s.Key.ClientId == client.ClientId).Select(s => s.Value.Review.ReviewStatus).ToList();
+                return new ClientSearchRow
+                {
+                    ClientId = client.ClientId, DemoUcc = client.DemoUcc, FullName = user.FullName, Email = user.Email, Mobile = user.Mobile,
+                    ClientType = client.ClientType, CreatedAt = client.CreatedAt, Status = o.Status, CurrentStep = o.CurrentStep,
+                    PrimaryPan = _holders.FirstOrDefault(h => h.ClientId == client.ClientId && h.HolderRole == HolderRoles.Primary)?.PanDemo,
+                    SectionsVerified = sections.Count(s => s == ReviewStatuses.Verified),
+                    SectionsApplicable = sections.Count(s => s != ReviewStatuses.NotApplicable),
+                    SectionsNeedingChanges = sections.Count(s => s == ReviewStatuses.ChangesRequired),
+                    IsInvestmentReady = o.Status == OnboardingStatuses.InvestmentReady,
+                };
+            })
+            .Where(r => text is null || Has(r.FullName) || Has(r.Email) || Has(r.Mobile) || Has(r.DemoUcc)
+                || _holders.Any(h => h.ClientId == r.ClientId && (h.PanDemo == text.ToUpperInvariant() || Has(h.FullName))))
+            .Where(r => string.IsNullOrWhiteSpace(c.ClientType) || r.ClientType == c.ClientType)
+            .Where(r => string.IsNullOrWhiteSpace(c.Status) || r.Status == c.Status)
+            .ToList();
+
+            Func<ClientSearchRow, object?> key = c.SortColumn switch
+            {
+                "name" => r => r.FullName,
+                "ucc" => r => r.DemoUcc,
+                "type" => r => r.ClientType,
+                "status" => r => r.Status,
+                _ => r => r.CreatedAt,
+            };
+            var sorted = (c.SortDescending ? rows.OrderByDescending(key) : rows.OrderBy(key)).ThenByDescending(r => r.ClientId).ToList();
+            var size = c.PageSize is >= 1 and <= 100 ? c.PageSize : 20;
+            var page = Math.Max(1, c.PageNumber);
+            return Task.FromResult(new SearchPage<ClientSearchRow>(sorted.Skip((page - 1) * size).Take(size).ToList(), sorted.Count, page, size));
+        }
+    }
+
+    public Task<DashboardCounts> GetDashboardCountsAsync(CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var s = _onboarding.Values.Select(o => o.Status).ToList();
+            return Task.FromResult(new DashboardCounts
+            {
+                TotalClients = s.Count,
+                AwaitingVerification = s.Count(x => x is OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress),
+                IncompleteOnboarding = s.Count(x => x is OnboardingStatuses.NotStarted or OnboardingStatuses.InProgress),
+                ChangesRequested = s.Count(x => x == OnboardingStatuses.ChangesRequested),
+                Verified = s.Count(x => x == OnboardingStatuses.Verified),
+                InvestmentReady = s.Count(x => x == OnboardingStatuses.InvestmentReady),
+                Rejected = s.Count(x => x == OnboardingStatuses.Rejected),
+            });
+        }
+    }
+
+    public Task AddActivityAsync(AdminActivity activity, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var a = Copy(activity)!;
+            a.ActivityId = NextId();
+            a.Details = WorkflowSql.Truncate(a.Details, 1000);
+            _activity.Add(a);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<List<AdminActivity>> GetActivityAsync(int clientId, int take = 50, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_activity.Where(a => a.ClientId == clientId).OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.ActivityId).Take(take)
+                .Select(a => { var x = Copy(a)!; x.AdminName = NameOf(a.AdminUserId) ?? ""; return x; }).ToList());
+        }
+    }
+
+    // ======================= investments =======================
+
+    /// <summary>Adds a scheme with its NAV series up to <paramref name="navUntil"/>. Used by <see cref="DemoSeeder"/>.</summary>
+    public int AddScheme(MutualFundScheme scheme, DateTime navUntil)
+    {
+        lock (_gate)
+        {
+            var s = Copy(scheme)!;
+            s.SchemeId = _schemes.Count + 1;
+            _schemes.Add(s);
+            _nav[s.SchemeId] = new SortedList<DateTime, decimal>(NavGenerator.Series(s, navUntil).ToDictionary(p => p.NavDate, p => p.Nav));
+            return s.SchemeId;
+        }
+    }
+
+    public Task<List<MutualFundScheme>> GetSchemesAsync(bool activeOnly = true, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_schemes.Where(s => !activeOnly || s.IsActive)
+                .OrderBy(s => s.AssetClass).ThenBy(s => s.Category).ThenBy(s => s.SchemeName).Select(WithLatestNav).ToList());
+        }
+    }
+
+    public Task<MutualFundScheme?> GetSchemeAsync(int schemeId, CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(_schemes.FirstOrDefault(s => s.SchemeId == schemeId) is { } s ? WithLatestNav(s) : null);
+    }
+
+    public Task<List<NavPoint>> GetNavHistoryAsync(int schemeId, DateTime from, DateTime to, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_nav.TryGetValue(schemeId, out var series)) return Task.FromResult(new List<NavPoint>());
+            return Task.FromResult(series.Where(p => p.Key >= from.Date && p.Key <= to.Date).Select(p => new NavPoint(schemeId, p.Key, p.Value)).ToList());
+        }
+    }
+
+    public Task<Dictionary<int, DateTime>> GetLatestNavDatesAsync(CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(_nav.Where(n => n.Value.Count > 0).ToDictionary(n => n.Key, n => n.Value.Keys[^1]));
+    }
+
+    public Task AddNavPointsAsync(IReadOnlyList<NavPoint> points, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            foreach (var p in points)
+            {
+                if (!_nav.TryGetValue(p.SchemeId, out var series)) _nav[p.SchemeId] = series = [];
+                if (!series.TryAdd(p.NavDate.Date, p.Nav)) throw new DuplicateValueException("A NAV for that scheme and date already exists.");
+            }
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<List<PortfolioHolding>> GetHoldingsAsync(int clientId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_holdings.Where(h => h.Key.ClientId == clientId && h.Value.Units > 0).Select(h =>
+            {
+                var scheme = _schemes.First(s => s.SchemeId == h.Key.SchemeId);
+                var (navDate, nav) = LatestNav(scheme.SchemeId, DateTime.MaxValue);
+                return new PortfolioHolding
+                {
+                    ClientId = clientId, SchemeId = scheme.SchemeId, Units = h.Value.Units, InvestedAmount = h.Value.Invested, UpdatedAt = h.Value.UpdatedAt,
+                    RealizedGain = _transactions.Where(t => t.ClientId == clientId && t.SchemeId == scheme.SchemeId).Sum(t => t.RealizedGain ?? 0),
+                    SchemeName = scheme.SchemeName, Category = scheme.Category, AssetClass = scheme.AssetClass, RiskLevel = scheme.RiskLevel,
+                    Nav = nav, NavDate = navDate,
+                };
+            }).OrderByDescending(h => h.CurrentValue).ToList());
+        }
+    }
+
+    public Task<List<Transaction>> GetTransactionsAsync(TransactionFilter f, CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(FilterTransactions(f).Select(t => Copy(t)!).ToList());
+    }
+
+    public Task<TradeResult> ExecuteTradeAsync(TradeRequest q, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var scheme = _schemes.FirstOrDefault(s => s.SchemeId == q.SchemeId && s.IsActive)
+                ?? throw new BusinessRuleException("This scheme has no NAV for that date or is closed.");
+            var (navDate, nav) = LatestNav(scheme.SchemeId, q.At.Date);
+            if (nav == 0) throw new BusinessRuleException("This scheme has no NAV for that date or is closed.");
+
+            var held = _holdings.GetValueOrDefault((q.ClientId, q.SchemeId));
+            var outcome = q.TransactionType == TransactionTypes.Redemption
+                ? TradeMath.Redeem(held.Units, held.Invested, q.Amount, nav, q.RedeemAll)
+                : TradeMath.Buy(held.Units, held.Invested, q.Amount, nav);
+
+            SipPlan? plan = null;
+            if (q.SipPlanId is { } planId)
+            {
+                plan = _sipPlans.FirstOrDefault(p => p.SipPlanId == planId && p.ClientId == q.ClientId && p.Status == SipStatuses.Active && p.NextInstalmentDate == q.At.Date)
+                    ?? throw new ConcurrencyException("This SIP instalment has already been processed.");
+            }
+
+            // Nothing has changed yet, so a failure above leaves the store exactly as it was, as a rolled-back transaction would.
+            _holdings[(q.ClientId, q.SchemeId)] = (outcome.NewUnits, outcome.NewInvested, q.At);
+            var t = new Transaction
+            {
+                TransactionId = NextId(), ClientId = q.ClientId, SchemeId = q.SchemeId, TransactionType = q.TransactionType, Amount = outcome.Amount,
+                Units = outcome.Units, Nav = nav, NavDate = navDate, CostOfUnitsSold = outcome.CostOfUnitsSold, RealizedGain = outcome.RealizedGain,
+                SipPlanId = q.SipPlanId, TransactionDate = q.At, SchemeName = scheme.SchemeName, AssetClass = scheme.AssetClass,
+            };
+            _transactions.Add(t);
+            if (plan is not null) plan.NextInstalmentDate = plan.NextInstalmentDate.AddMonths(1);
+            return Task.FromResult(new TradeResult(t.TransactionId, t.Units, nav, navDate, t.Amount, t.RealizedGain));
+        }
+    }
+
+    public Task<List<SipPlan>> GetSipPlansAsync(int clientId, CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(_sipPlans.Where(p => p.ClientId == clientId).OrderBy(p => p.NextInstalmentDate).ThenBy(p => p.SipPlanId).Select(PlanWithTotals).ToList());
+    }
+
+    public Task<List<SipPlan>> GetDueSipPlansAsync(int? clientId, DateTime asOf, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_sipPlans.Where(p => p.Status == SipStatuses.Active && p.NextInstalmentDate <= asOf.Date && (clientId is null || p.ClientId == clientId))
+                .OrderBy(p => p.NextInstalmentDate).ThenBy(p => p.SipPlanId).Select(PlanWithTotals).ToList());
+        }
+    }
+
+    public Task<int> CreateSipPlanAsync(SipPlan plan, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var p = Copy(plan)!;
+            p.SipPlanId = NextId();
+            p.NextInstalmentDate = p.StartDate.Date;
+            p.Status = SipStatuses.Active;
+            p.SchemeName = _schemes.First(s => s.SchemeId == p.SchemeId).SchemeName;
+            _sipPlans.Add(p);
+            return Task.FromResult(p.SipPlanId);
+        }
+    }
+
+    public Task UpdateSipStatusAsync(int clientId, int sipPlanId, string status, DateTime at, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var p = _sipPlans.FirstOrDefault(x => x.SipPlanId == sipPlanId && x.ClientId == clientId && x.Status != SipStatuses.Cancelled)
+                ?? throw new BusinessRuleException("That SIP was not found or is already cancelled.");
+            p.Status = status;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<List<Goal>> GetGoalsAsync(int clientId, CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(_goals.Where(g => g.ClientId == clientId).OrderBy(g => g.TargetYear).ThenBy(g => g.GoalId).Select(g => Copy(g)!).ToList());
+    }
+
+    public Task<Goal?> GetGoalAsync(int clientId, int goalId, CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(Copy(_goals.FirstOrDefault(g => g.ClientId == clientId && g.GoalId == goalId)));
+    }
+
+    public Task<int> SaveGoalAsync(Goal goal, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var g = Copy(goal)!;
+            if (g.GoalId == 0) { g.GoalId = NextId(); _goals.Add(g); return Task.FromResult(g.GoalId); }
+            var i = _goals.FindIndex(x => x.GoalId == g.GoalId && x.ClientId == g.ClientId);
+            if (i < 0) throw new BusinessRuleException("Goal not found.");
+            g.CreatedAt = _goals[i].CreatedAt;
+            _goals[i] = g;
+            return Task.FromResult(g.GoalId);
+        }
+    }
+
+    public Task DeleteGoalAsync(int clientId, int goalId, CancellationToken ct = default)
+    {
+        lock (_gate) _goals.RemoveAll(g => g.ClientId == clientId && g.GoalId == goalId);
+        return Task.CompletedTask;
+    }
+
+    // ======================= reports =======================
+
+    public Task<List<AumByAssetClassRow>> GetAumByAssetClassAsync(CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_holdings.Where(h => h.Value.Units > 0)
+                .Select(h => (Scheme: _schemes.First(s => s.SchemeId == h.Key.SchemeId), h.Key.ClientId, h.Value.Units, h.Value.Invested))
+                .GroupBy(x => x.Scheme.AssetClass)
+                .Select(g => new AumByAssetClassRow
+                {
+                    AssetClass = g.Key,
+                    Aum = Math.Round(g.Sum(x => x.Units * LatestNav(x.Scheme.SchemeId, DateTime.MaxValue).Nav), 2),
+                    Invested = g.Sum(x => x.Invested),
+                    Investors = g.Select(x => x.ClientId).Distinct().Count(),
+                })
+                .OrderByDescending(r => r.Aum).ToList());
+        }
+    }
+
+    public Task<List<OnboardingFunnelRow>> GetOnboardingFunnelAsync(CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var o = _onboarding.Values.ToList();
+            return Task.FromResult(new List<OnboardingFunnelRow>
+            {
+                new() { StageOrder = 1, Stage = "Registered", Clients = o.Count },
+                new() { StageOrder = 2, Stage = "Started onboarding", Clients = o.Count(x => x.StartedAt is not null) },
+                new() { StageOrder = 3, Stage = "Submitted", Clients = o.Count(x => x.SubmittedAt is not null) },
+                new() { StageOrder = 4, Stage = "Verified", Clients = o.Count(x => x.VerifiedAt is not null) },
+                new() { StageOrder = 5, Stage = "Investment ready", Clients = o.Count(x => x.Status == OnboardingStatuses.InvestmentReady) },
+            });
+        }
+    }
+
+    public Task<List<ClientsByTypeRow>> GetClientsByTypeAndStatusAsync(CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_clients.GroupBy(c => (Type: c.ClientType ?? "NotChosen", _onboarding[c.ClientId].Status))
+                .Select(g => new ClientsByTypeRow { ClientType = g.Key.Type, Status = g.Key.Status, Clients = g.Count() })
+                .OrderBy(r => r.ClientType).ThenBy(r => r.Status).ToList());
+        }
+    }
+
+    public Task<List<TopSchemeRow>> GetTopSchemesAsync(int top = 5, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_holdings.Where(h => h.Value.Units > 0)
+                .GroupBy(h => h.Key.SchemeId)
+                .Select(g =>
+                {
+                    var s = _schemes.First(x => x.SchemeId == g.Key);
+                    return new TopSchemeRow
+                    {
+                        SchemeId = s.SchemeId, SchemeName = s.SchemeName, Category = s.Category, AssetClass = s.AssetClass,
+                        Aum = Math.Round(g.Sum(h => h.Value.Units) * LatestNav(s.SchemeId, DateTime.MaxValue).Nav, 2),
+                        Investors = g.Select(h => h.Key.ClientId).Distinct().Count(),
+                    };
+                })
+                .OrderByDescending(r => r.Aum).Take(top).ToList());
+        }
+    }
+
+    public Task<DataTable> GetTransactionsTableAsync(TransactionFilter f, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var table = new DataTable("Transactions");
+            table.Columns.Add("Date", typeof(DateTime));
+            table.Columns.Add("Scheme", typeof(string));
+            table.Columns.Add("Type", typeof(string));
+            table.Columns.Add("Amount (Rs)", typeof(decimal));
+            table.Columns.Add("Units", typeof(decimal));
+            table.Columns.Add("NAV", typeof(decimal));
+            table.Columns.Add("NAV date", typeof(DateTime));
+            table.Columns.Add("Realised gain (Rs)", typeof(decimal));
+            foreach (var t in FilterTransactions(f with { Take = int.MaxValue }))
+                table.Rows.Add(t.TransactionDate, t.SchemeName, t.TransactionType, t.Amount, t.Units, t.Nav, t.NavDate, (object?)t.RealizedGain ?? DBNull.Value);
+            return Task.FromResult(table);
+        }
+    }
+
+    // ======================= AI log =======================
+
+    public Task AddAsync(AiLogEntry entry, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var e = Copy(entry)!;
+            e.AiLogId = NextId();
+            _aiLogs.Add(e);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<List<AiLogEntry>> GetRecentAsync(int? clientId, int take = 20, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_aiLogs.Where(e => clientId is null || e.ClientId == clientId)
+                .OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.AiLogId).Take(take).Select(e => Copy(e)!).ToList());
+        }
+    }
+
+    // ======================= helpers (callers hold _gate) =======================
+
+    /// <summary>The in-memory equivalent of a section save's transaction: validate, change, then bookkeeping.</summary>
+    private Task Edit(int clientId, string section, SectionEdit edit, Action change)
+    {
+        lock (_gate)
+        {
+            ClientOrThrow(clientId);
+            // Check the status move first: in SQL it runs inside the same transaction, so a stale status rolls back the edit too.
+            if (edit.StatusChange is { } sc && _onboarding[clientId].Status != sc.From)
+                throw new ConcurrencyException("This application changed while you were looking at it. Reload the page and try again.");
+            change();
+
+            var (review, by) = _sections[(clientId, section)];
+            if (review.ReviewStatus != ReviewStatuses.NotApplicable) review.ReviewStatus = ReviewStatuses.PendingReview;
+            review.ReviewRemarks = null;
+            review.LastEditedByRole = edit.Role;
+            review.LastEditedAt = edit.At;
+            review.AwaitingClientConfirmation = edit.Role == EditorRoles.Client ? false
+                : edit.Assistance?.RequiresClientConfirmation == true || review.AwaitingClientConfirmation;
+            _sections[(clientId, section)] = (review, by);
+
+            var onboarding = _onboarding[clientId];
+            if (edit.ReachedStep is { } step && onboarding.CurrentStep < step) onboarding.CurrentStep = step;
+            onboarding.UpdatedAt = edit.At;
+
+            if (edit.Assistance is { } a)
+            {
+                foreach (var c in a.Changes)
+                {
+                    _assistance.Add((new AssistanceEntry
+                    {
+                        AssistanceId = NextId(), BatchId = a.BatchId, ClientId = clientId, SectionCode = section, FieldName = c.Field,
+                        OldValue = WorkflowSql.Truncate(c.OldValue, 400), NewValue = WorkflowSql.Truncate(c.NewValue, 400), Reason = a.Reason,
+                        RequiresClientConfirmation = a.RequiresClientConfirmation, CreatedAt = edit.At,
+                    }, edit.UserId));
+                }
+                AddHistory(clientId, HistoryEvents.AssistedEdit, section, null, null, a.Reason, edit.UserId, EditorRoles.Admin, edit.At);
+            }
+            if (edit.StatusChange is { } change2) ApplyStatusChange(change2);
+        }
+        return Task.CompletedTask;
+    }
+
+    private void ApplyStatusChange(StatusChange s)
+    {
+        var o = _onboarding.GetValueOrDefault(s.ClientId);
+        if (o is null || o.Status != s.From)
+            throw new ConcurrencyException("This application changed while you were looking at it. Reload the page and try again.");
+        o.Status = s.To;
+        if (s.To == OnboardingStatuses.InProgress) o.StartedAt ??= s.At;
+        if (s.To == OnboardingStatuses.SubmittedForVerification) o.SubmittedAt = s.At;
+        if (s.To == OnboardingStatuses.Verified) { o.VerifiedAt = s.At; _verifiedBy[s.ClientId] = s.ActorUserId; }
+        if (s.To is OnboardingStatuses.VerificationInProgress or OnboardingStatuses.ChangesRequested) { o.VerifiedAt = null; _verifiedBy.Remove(s.ClientId); }
+        if (s.To == OnboardingStatuses.InvestmentReady) { o.InvestmentReadyAt = s.At; o.InvestmentReadyNotes = s.Remarks; _readyBy[s.ClientId] = s.ActorUserId; }
+        if (s.From == OnboardingStatuses.InvestmentReady) { o.InvestmentReadyAt = null; o.InvestmentReadyNotes = null; _readyBy.Remove(s.ClientId); }
+        if (s.To == OnboardingStatuses.Rejected) { o.RejectedAt = s.At; o.RejectionReason = s.Remarks; }
+        o.UpdatedAt = s.At;
+        AddHistory(s.ClientId, HistoryEvents.StatusChanged, null, s.From, s.To, s.Remarks, s.ActorUserId, s.ActorRole, s.At);
+    }
+
+    private void AddHistory(int clientId, string eventType, string? section, string? from, string? to, string? remarks, int actorUserId, string actorRole, DateTime at) =>
+        _history.Add((new VerificationEvent
+        {
+            HistoryId = NextId(), ClientId = clientId, EventType = eventType, SectionCode = section, FromStatus = from, ToStatus = to,
+            Remarks = WorkflowSql.Truncate(remarks, 500), ActorRole = actorRole, CreatedAt = at,
+        }, actorUserId));
+
+    private void UpsertHolder(int clientId, ClientHolder holder, SectionEdit edit)
+    {
+        var h = Copy(holder)!;
+        h.ClientId = clientId; h.EnteredByRole = edit.Role; h.UpdatedAt = edit.At;
+        if (h.HolderRole == HolderRoles.Primary && h.PanDemo is not null
+            && _holders.Any(x => x.HolderRole == HolderRoles.Primary && x.PanDemo == h.PanDemo && x.ClientId != clientId))
+            throw new DuplicateValueException("This PAN is already registered to another account.");
+        var i = _holders.FindIndex(x => x.ClientId == clientId && x.HolderRole == h.HolderRole);
+        if (i >= 0) { h.HolderId = _holders[i].HolderId; _holders[i] = h; }
+        else { h.HolderId = NextId(); _holders.Add(h); }
+    }
+
+    private Client ClientOrThrow(int clientId) =>
+        _clients.FirstOrDefault(c => c.ClientId == clientId) ?? throw new BusinessRuleException("Client not found.");
+
+    private string? NameOf(int? userId) => userId is null ? null : _users.FirstOrDefault(u => u.UserId == userId)?.FullName;
+
+    private (DateTime Date, decimal Nav) LatestNav(int schemeId, DateTime onOrBefore)
+    {
+        if (!_nav.TryGetValue(schemeId, out var series) || series.Count == 0) return (default, 0);
+        // Binary search for the last date on or before the one asked for.
+        var keys = series.Keys;
+        int lo = 0, hi = keys.Count - 1, found = -1;
+        while (lo <= hi)
+        {
+            var mid = (lo + hi) / 2;
+            if (keys[mid] <= onOrBefore) { found = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+        return found < 0 ? (default, 0) : (keys[found], series.Values[found]);
+    }
+
+    private MutualFundScheme WithLatestNav(MutualFundScheme s)
+    {
+        var copy = Copy(s)!;
+        var (date, nav) = LatestNav(s.SchemeId, DateTime.MaxValue);
+        copy.Nav = nav == 0 ? s.StartNav : nav;
+        copy.NavDate = nav == 0 ? NavGenerator.SeriesStart : date;
         return copy;
     }
 
-    private T Read<T>(Func<T> read) { lock (_gate) return read(); }
-    private Task<T> ReadAsync<T>(Func<T> read) => Task.FromResult(Read(read));
-    private Task WriteAsync(Action write) { lock (_gate) write(); return Task.CompletedTask; }
-
-    // ---------------- IUserRepository ----------------
-
-    public Task<User?> GetByEmailAsync(string email) =>
-        ReadAsync(() => _users.FirstOrDefault(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)) is { } u ? Copy(u) : null);
-
-    Task<User?> IUserRepository.GetByIdAsync(int userId) => ReadAsync(() => _users.FirstOrDefault(u => u.UserId == userId) is { } u ? Copy(u) : null);
-
-    public Task<(int UserId, int ClientId)> RegisterClientAsync(string email, string passwordHash, string fullName, string mobile) => ReadAsync(() =>
+    private SipPlan PlanWithTotals(SipPlan p)
     {
-        if (_users.Any(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)))
-            throw new DuplicateValueException("An account with this email already exists.");
-        var userId = AddUser(email, passwordHash, fullName, mobile, Roles.Client, Now);
-        var clientId = AddClient(userId, null, null, Now);
-        _onboarding[clientId] = new Onboarding { OnboardingId = clientId, ClientId = clientId, StartedAt = Now };
-        return (userId, clientId);
-    });
+        var copy = Copy(p)!;
+        var paid = _transactions.Where(t => t.SipPlanId == p.SipPlanId).ToList();
+        copy.InstalmentsPaid = paid.Count;
+        copy.TotalInvested = paid.Sum(t => t.Amount);
+        return copy;
+    }
 
-    public Task UpdateLastLoginAsync(int userId) => WriteAsync(() => _users.Single(u => u.UserId == userId).LastLoginAt = Now);
-    public Task UpdatePasswordHashAsync(int userId, string passwordHash) => WriteAsync(() => _users.Single(u => u.UserId == userId).PasswordHash = passwordHash);
-
-    // ---------------- IClientRepository ----------------
-
-    public Task<Client?> GetByUserIdAsync(int userId) => ReadAsync(() => _clients.FirstOrDefault(c => c.UserId == userId) is { } c ? WithUser(c) : null);
-    Task<Client?> IClientRepository.GetByIdAsync(int clientId) => ReadAsync(() => _clients.FirstOrDefault(c => c.ClientId == clientId) is { } c ? WithUser(c) : null);
-
-    public Task UpdateRiskProfileAsync(int clientId, string riskProfile, int riskScore) => WriteAsync(() =>
-    {
-        var c = _clients.Single(x => x.ClientId == clientId);
-        c.RiskProfile = riskProfile;
-        c.RiskScore = riskScore;
-    });
-
-    public Task<(List<ClientSearchResult> Rows, int TotalCount)> SearchAsync(AdminClientSearchViewModel query) => ReadAsync(() =>
-    {
-        var text = query.SearchText?.Trim();
-        var matches = _clients.Select(WithUser)
-            .Select(c => new ClientSearchResult
-            {
-                ClientId = c.ClientId, ClientCode = c.ClientCode, FullName = c.FullName, Email = c.Email, Mobile = c.Mobile, RiskProfile = c.RiskProfile,
-                KycStatus = _kyc.GetValueOrDefault(c.ClientId)?.KycStatus ?? KycStatuses.Pending, PAN = _kyc.GetValueOrDefault(c.ClientId)?.PAN,
-                OnboardingStatus = _onboarding.GetValueOrDefault(c.ClientId)?.Status, CurrentStep = _onboarding.GetValueOrDefault(c.ClientId)?.CurrentStep,
-                CreatedAt = c.CreatedAt, CurrentValue = HoldingsOf(c.ClientId).Sum(h => h.CurrentValue),
-            })
-            .Where(r => string.IsNullOrEmpty(text)
-                || r.FullName.Contains(text, StringComparison.OrdinalIgnoreCase) || r.Email.Contains(text, StringComparison.OrdinalIgnoreCase)
-                || r.ClientCode.Contains(text, StringComparison.OrdinalIgnoreCase) || (r.Mobile ?? "").Contains(text) || string.Equals(r.PAN, text, StringComparison.OrdinalIgnoreCase))
-            .Where(r => string.IsNullOrEmpty(query.KycStatus) || r.KycStatus == query.KycStatus)
-            .Where(r => string.IsNullOrEmpty(query.OnboardingStatus) || r.OnboardingStatus == query.OnboardingStatus)
-            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.ClientId)
-            .ToList();
-        var page = Math.Max(1, query.Page);
-        var size = Math.Clamp(query.PageSize, 1, 100);
-        return (matches.Skip((page - 1) * size).Take(size).ToList(), matches.Count);
-    });
-
-    // ---------------- IOnboardingRepository ----------------
-
-    public Task<Onboarding?> GetAsync(int clientId) => ReadAsync(() => _onboarding.GetValueOrDefault(clientId) is { } o ? Copy(o) : null);
-    public Task<ClientPersonalDetails?> GetPersonalDetailsAsync(int clientId) => ReadAsync(() => _personal.GetValueOrDefault(clientId) is { } p ? Copy(p) : null);
-    public Task<ClientKYC?> GetKycAsync(int clientId) => ReadAsync(() => _kyc.GetValueOrDefault(clientId) is { } k ? Copy(k) : null);
-    public Task<BankDetails?> GetPrimaryBankAsync(int clientId) => ReadAsync(() => _banks.LastOrDefault(b => b.ClientId == clientId && b.IsPrimary) is { } b ? Copy(b) : null);
-    public Task<List<Nominee>> GetNomineesAsync(int clientId) => ReadAsync(() => _nominees.Where(n => n.ClientId == clientId).Select(Copy).ToList());
-
-    public Task SavePersonalDetailsAsync(ClientPersonalDetails details) => WriteAsync(() =>
-    {
-        var copy = Copy(details);
-        copy.UpdatedAt = Now;
-        _personal[details.ClientId] = copy;
-    });
-
-    public Task SaveKycAsync(ClientKYC kyc) => WriteAsync(() =>
-    {
-        if (_kyc.Values.Any(k => k.PAN == kyc.PAN && k.ClientId != kyc.ClientId))
-            throw new DuplicateValueException("This PAN is already registered with another account.");
-        _kyc[kyc.ClientId] = new ClientKYC { ClientId = kyc.ClientId, PAN = kyc.PAN, AadhaarLast4 = kyc.AadhaarLast4, KycStatus = KycStatuses.Submitted, SubmittedAt = Now };
-    });
-
-    public Task SavePrimaryBankAsync(BankDetails bank) => WriteAsync(() =>
-    {
-        foreach (var b in _banks.Where(b => b.ClientId == bank.ClientId)) b.IsPrimary = false;
-        var copy = Copy(bank);
-        copy.BankDetailsId = _banks.Count + 1;
-        copy.IsPrimary = true;
-        copy.CreatedAt = Now;
-        _banks.Add(copy);
-    });
-
-    public Task ReplaceNomineesAsync(int clientId, IReadOnlyCollection<Nominee> nominees) => WriteAsync(() =>
-    {
-        _nominees.RemoveAll(n => n.ClientId == clientId);
-        foreach (var n in nominees)
-        {
-            var copy = Copy(n);
-            copy.NomineeId = _nominees.Count == 0 ? 1 : _nominees.Max(x => x.NomineeId) + 1;
-            _nominees.Add(copy);
-        }
-    });
-
-    public Task AdvanceStepAsync(int clientId, OnboardingStep step) => WriteAsync(() =>
-    {
-        var o = _onboarding[clientId];
-        o.CurrentStep = Math.Max(o.CurrentStep, (int)step);
-    });
-
-    public Task SubmitAsync(int clientId) => WriteAsync(() =>
-    {
-        var o = _onboarding[clientId];
-        if (o.Status is not (OnboardingStatuses.InProgress or OnboardingStatuses.Rejected)) return;
-        o.Status = OnboardingStatuses.Submitted;
-        o.SubmittedAt = Now;
-        o.CurrentStep = 6;
-        o.ReviewRemarks = null;
-    });
-
-    public Task<bool> ReviewAsync(int clientId, bool approve, string? remarks, int reviewerUserId) => ReadAsync(() =>
-    {
-        // Same guard as the SQL version: only the first review of a submitted application counts.
-        var o = _onboarding.GetValueOrDefault(clientId);
-        if (o?.Status != OnboardingStatuses.Submitted) return false;
-        o.Status = approve ? OnboardingStatuses.Approved : OnboardingStatuses.Rejected;
-        o.ReviewRemarks = remarks;
-        o.CompletedAt = approve ? Now : null;
-        if (_kyc.GetValueOrDefault(clientId) is { } k)
-        {
-            k.KycStatus = approve ? KycStatuses.Verified : KycStatuses.Rejected;
-            k.VerifiedAt = Now;
-            k.VerifiedByUserId = reviewerUserId;
-            k.Remarks = remarks;
-        }
-        return true;
-    });
-
-    // ---------------- IInvestmentRepository ----------------
-
-    public Task<List<MutualFund>> GetActiveFundsAsync() => ReadAsync(() => _funds.Where(f => f.IsActive).OrderBy(f => f.AssetClass).ThenBy(f => f.Category).ThenBy(f => f.SchemeName).Select(Copy).ToList());
-    public Task<MutualFund?> GetFundAsync(int fundId) => ReadAsync(() => _funds.FirstOrDefault(f => f.FundId == fundId) is { } f ? Copy(f) : null);
-    public Task<List<PortfolioHolding>> GetHoldingsAsync(int clientId) => ReadAsync(() => HoldingsOf(clientId));
-
-    private List<PortfolioHolding> HoldingsOf(int clientId) => _holdings
-        .Where(h => h.ClientId == clientId && h.Units > 0)
-        .Select(h =>
-        {
-            var f = _funds.Single(x => x.FundId == h.FundId);
-            return new PortfolioHolding
-            {
-                HoldingId = h.HoldingId, ClientId = h.ClientId, FundId = h.FundId, Units = h.Units, InvestedAmount = h.InvestedAmount, UpdatedAt = h.UpdatedAt,
-                SchemeName = f.SchemeName, Category = f.Category, AssetClass = f.AssetClass, RiskLevel = f.RiskLevel, Nav = f.Nav, NavDate = f.NavDate,
-            };
-        })
-        .OrderByDescending(h => h.Units * h.Nav)
-        .ToList();
-
-    public Task<List<Transaction>> GetTransactionsAsync(int clientId, int take = 50) => ReadAsync(() => _transactions
-        .Where(t => t.ClientId == clientId)
+    private IEnumerable<Transaction> FilterTransactions(TransactionFilter f) => _transactions
+        .Where(t => t.ClientId == f.ClientId
+            && (f.From is null || t.TransactionDate >= f.From.Value.Date)
+            && (f.To is null || t.TransactionDate < f.To.Value.Date.AddDays(1))
+            && (string.IsNullOrWhiteSpace(f.TransactionType) || t.TransactionType == f.TransactionType))
         .OrderByDescending(t => t.TransactionDate).ThenByDescending(t => t.TransactionId)
-        .Take(take)
-        .Select(t => { var copy = Copy(t); copy.SchemeName = _funds.Single(f => f.FundId == t.FundId).SchemeName; return copy; })
-        .ToList());
+        .Take(f.Take);
 
-    /// <summary>Same rules as usp_RecordTransaction.</summary>
-    public Task<long> RecordTransactionAsync(int clientId, int fundId, string transactionType, decimal amount) => ReadAsync(() =>
-    {
-        if (amount <= 0) throw new BusinessRuleException("Amount must be greater than zero.");
-        var fund = _funds.FirstOrDefault(f => f.FundId == fundId && f.IsActive) ?? throw new BusinessRuleException("Fund not found or no longer open for investment.");
-        var units = Math.Round(amount / fund.Nav, 4);
-        var holding = _holdings.FirstOrDefault(h => h.ClientId == clientId && h.FundId == fundId);
+    private static string Normalise(string email) => email.Trim().ToLowerInvariant();
 
-        if (transactionType is TransactionTypes.Purchase or TransactionTypes.Sip)
-        {
-            if (holding is null) _holdings.Add(new PortfolioHolding { HoldingId = _holdings.Count + 1, ClientId = clientId, FundId = fundId, Units = units, InvestedAmount = amount, UpdatedAt = Now });
-            else { holding.Units += units; holding.InvestedAmount += amount; holding.UpdatedAt = Now; }
-        }
-        else if (transactionType == TransactionTypes.Redemption)
-        {
-            // Within one paisa's worth of units, redeem exactly what is held (no failures, no dust).
-            if (holding is not null && Math.Abs(holding.Units - units) <= 0.01m / fund.Nav + 0.0001m) units = holding.Units;
-            if (holding is null || units > holding.Units) throw new BusinessRuleException("Redemption amount is more than the value of units held.");
-            holding.InvestedAmount = Math.Round(holding.InvestedAmount * (1 - units / holding.Units), 2);
-            holding.Units -= units;
-            holding.UpdatedAt = Now;
-        }
-        else throw new BusinessRuleException("Unknown transaction type.");
+    private static readonly MethodInfo CloneMethod = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-        var id = _transactions.Count + 1;
-        _transactions.Add(new Transaction { TransactionId = id, ClientId = clientId, FundId = fundId, TransactionType = transactionType, Amount = amount, Units = units, Nav = fund.Nav, TransactionDate = Now });
-        return (long)id;
-    });
-
-    public Task<List<Goal>> GetGoalsAsync(int clientId) => ReadAsync(() => _goals.Where(g => g.ClientId == clientId).OrderBy(g => g.TargetYear).ThenBy(g => g.GoalId).Select(Copy).ToList());
-    public Task<Goal?> GetGoalAsync(int clientId, int goalId) => ReadAsync(() => _goals.FirstOrDefault(g => g.ClientId == clientId && g.GoalId == goalId) is { } g ? Copy(g) : null);
-
-    public Task<int> SaveGoalAsync(Goal goal) => ReadAsync(() =>
-    {
-        var copy = Copy(goal);
-        if (copy.GoalId == 0)
-        {
-            copy.GoalId = _goals.Count == 0 ? 1 : _goals.Max(g => g.GoalId) + 1;
-            copy.CreatedAt = Now;
-        }
-        else _goals.RemoveAll(g => g.GoalId == copy.GoalId && g.ClientId == copy.ClientId);
-        _goals.Add(copy);
-        return copy.GoalId;
-    });
-
-    public Task DeleteGoalAsync(int clientId, int goalId) => WriteAsync(() => _goals.RemoveAll(g => g.ClientId == clientId && g.GoalId == goalId));
-
-    // ---------------- IReportRepository ----------------
-
-    public Task<List<AumByAssetClassRow>> GetAumByAssetClassAsync() => ReadAsync(() => _clients
-        .SelectMany(c => HoldingsOf(c.ClientId))
-        .GroupBy(h => h.AssetClass)
-        .Select(g => new AumByAssetClassRow { AssetClass = g.Key, Aum = g.Sum(h => h.CurrentValue), Invested = g.Sum(h => h.InvestedAmount), Investors = g.Select(h => h.ClientId).Distinct().Count() })
-        .OrderByDescending(r => r.Aum)
-        .ToList());
-
-    public Task<List<OnboardingFunnelRow>> GetOnboardingFunnelAsync() => ReadAsync(() => new List<OnboardingFunnelRow>
-    {
-        new() { StageOrder = 1, Stage = "Registered", Clients = _clients.Count },
-        new() { StageOrder = 2, Stage = "Personal details", Clients = _personal.Count },
-        new() { StageOrder = 3, Stage = "KYC submitted", Clients = _kyc.Count },
-        new() { StageOrder = 4, Stage = "Bank linked", Clients = _banks.Select(b => b.ClientId).Distinct().Count() },
-        new() { StageOrder = 5, Stage = "Risk profiled", Clients = _clients.Count(c => c.RiskProfile is not null) },
-        new() { StageOrder = 6, Stage = "Submitted for review", Clients = _onboarding.Values.Count(o => o.Status is OnboardingStatuses.Submitted or OnboardingStatuses.Approved) },
-        new() { StageOrder = 7, Stage = "Approved", Clients = _onboarding.Values.Count(o => o.Status == OnboardingStatuses.Approved) },
-    });
-
-    public Task<List<TopFundRow>> GetTopFundsAsync(int top = 5) => ReadAsync(() => _clients
-        .SelectMany(c => HoldingsOf(c.ClientId))
-        .GroupBy(h => h.FundId)
-        .Select(g => { var f = _funds.Single(x => x.FundId == g.Key); return new TopFundRow { FundId = f.FundId, SchemeName = f.SchemeName, Category = f.Category, AssetClass = f.AssetClass, Aum = g.Sum(h => h.CurrentValue), Investors = g.Select(h => h.ClientId).Distinct().Count() }; })
-        .OrderByDescending(r => r.Aum)
-        .Take(top)
-        .ToList());
+    /// <summary>A shallow copy. The stored classes only hold values and strings, so a shallow copy is a full one.</summary>
+    private static T? Copy<T>(T? item) where T : class => item is null ? null : (T)CloneMethod.Invoke(item, null)!;
 }

@@ -1,176 +1,171 @@
+using System.Data;
 using AIWealthSimulator.Models;
-using Dapper;
 using Microsoft.Data.SqlClient;
 
 namespace AIWealthSimulator.Data;
 
-public interface IOnboardingRepository
+/// <summary>The onboarding workflow: status moves, section and document reviews, history and assisted-edit replies.</summary>
+public sealed class OnboardingRepository(IDb db) : IOnboardingRepository
 {
-    Task<Onboarding?> GetAsync(int clientId);
-    Task<ClientPersonalDetails?> GetPersonalDetailsAsync(int clientId);
-    Task<ClientKYC?> GetKycAsync(int clientId);
-    Task<BankDetails?> GetPrimaryBankAsync(int clientId);
-    Task<List<Nominee>> GetNomineesAsync(int clientId);
-
-    Task SavePersonalDetailsAsync(ClientPersonalDetails details);
-    Task SaveKycAsync(ClientKYC kyc);
-    Task SavePrimaryBankAsync(BankDetails bank);
-    Task ReplaceNomineesAsync(int clientId, IReadOnlyCollection<Nominee> nominees);
-
-    /// <summary>Moves CurrentStep forward to <paramref name="step"/>; never moves it back.</summary>
-    Task AdvanceStepAsync(int clientId, OnboardingStep step);
-    Task SubmitAsync(int clientId);
-    /// <summary>Returns false when the application was no longer awaiting review (another admin got there first).</summary>
-    Task<bool> ReviewAsync(int clientId, bool approve, string? remarks, int reviewerUserId);
-}
-
-public sealed class OnboardingRepository(IDbConnectionFactory db) : IOnboardingRepository
-{
-    public async Task<Onboarding?> GetAsync(int clientId)
+    public async Task ChangeStatusAsync(StatusChange change, CancellationToken ct = default)
     {
-        using var conn = db.Create();
-        return await conn.QuerySingleOrDefaultAsync<Onboarding>("SELECT * FROM dbo.Onboarding WHERE ClientId = @clientId", new { clientId });
+        await using var connection = await db.OpenAsync(ct);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        await WorkflowSql.ApplyStatusChangeAsync(connection, tx, change, ct);
+        await tx.CommitAsync(ct);
     }
 
-    public async Task<ClientPersonalDetails?> GetPersonalDetailsAsync(int clientId)
+    public async Task SetCurrentStepAsync(int clientId, int step, CancellationToken ct = default)
     {
-        using var conn = db.Create();
-        return await conn.QuerySingleOrDefaultAsync<ClientPersonalDetails>("SELECT * FROM dbo.ClientPersonalDetails WHERE ClientId = @clientId", new { clientId });
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.Command(
+            "UPDATE dbo.ClientOnboarding SET CurrentStep = @Step WHERE ClientId = @ClientId AND CurrentStep < @Step;");
+        command.AddParam("@Step", SqlDbType.TinyInt, step);
+        command.AddParam("@ClientId", SqlDbType.Int, clientId);
+        await command.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task<ClientKYC?> GetKycAsync(int clientId)
+    public async Task ReviewSectionAsync(SectionReviewUpdate u, CancellationToken ct = default)
     {
-        using var conn = db.Create();
-        return await conn.QuerySingleOrDefaultAsync<ClientKYC>("SELECT * FROM dbo.ClientKYC WHERE ClientId = @clientId", new { clientId });
-    }
-
-    public async Task<BankDetails?> GetPrimaryBankAsync(int clientId)
-    {
-        using var conn = db.Create();
-        return await conn.QueryFirstOrDefaultAsync<BankDetails>(
-            "SELECT TOP (1) * FROM dbo.BankDetails WHERE ClientId = @clientId AND IsPrimary = 1 ORDER BY CreatedAt DESC", new { clientId });
-    }
-
-    public async Task<List<Nominee>> GetNomineesAsync(int clientId)
-    {
-        using var conn = db.Create();
-        return (await conn.QueryAsync<Nominee>("SELECT * FROM dbo.Nominees WHERE ClientId = @clientId ORDER BY NomineeId", new { clientId })).ToList();
-    }
-
-    public async Task SavePersonalDetailsAsync(ClientPersonalDetails d)
-    {
-        using var conn = db.Create();
-        await conn.ExecuteAsync("""
-            MERGE dbo.ClientPersonalDetails WITH (HOLDLOCK) AS t
-            USING (SELECT @ClientId AS ClientId) AS s ON t.ClientId = s.ClientId
-            WHEN MATCHED THEN UPDATE SET
-                FirstName = @FirstName, LastName = @LastName, DateOfBirth = @DateOfBirth, Gender = @Gender,
-                AddressLine = @AddressLine, City = @City, State = @State, Pincode = @Pincode,
-                Occupation = @Occupation, AnnualIncomeBand = @AnnualIncomeBand, UpdatedAt = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN INSERT
-                (ClientId, FirstName, LastName, DateOfBirth, Gender, AddressLine, City, State, Pincode, Occupation, AnnualIncomeBand)
-                VALUES (@ClientId, @FirstName, @LastName, @DateOfBirth, @Gender, @AddressLine, @City, @State, @Pincode, @Occupation, @AnnualIncomeBand);
-            """, d);
-    }
-
-    public async Task SaveKycAsync(ClientKYC k)
-    {
-        using var conn = db.Create();
-        // Editing KYC always sends it back for verification.
-        try
+        await using var connection = await db.OpenAsync(ct);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        if (u.StatusChange is { } change) await WorkflowSql.ApplyStatusChangeAsync(connection, tx, change, ct);
+        await using (var command = connection.Command("""
+            UPDATE dbo.OnboardingSectionStatus
+            SET ReviewStatus = @Status, ReviewRemarks = @Remarks, ReviewedByUserId = @AdminId, ReviewedAt = @At
+            WHERE ClientId = @ClientId AND SectionCode = @Section;
+            """, tx))
         {
-            await conn.ExecuteAsync("""
-            MERGE dbo.ClientKYC WITH (HOLDLOCK) AS t
-            USING (SELECT @ClientId AS ClientId) AS s ON t.ClientId = s.ClientId
-            WHEN MATCHED THEN UPDATE SET
-                PAN = @PAN, AadhaarLast4 = @AadhaarLast4, KycStatus = N'Submitted', SubmittedAt = SYSUTCDATETIME(),
-                VerifiedAt = NULL, VerifiedByUserId = NULL, Remarks = NULL
-            WHEN NOT MATCHED THEN INSERT (ClientId, PAN, AadhaarLast4, KycStatus)
-                VALUES (@ClientId, @PAN, @AadhaarLast4, N'Submitted');
-            """, k);
+            command.AddParam("@Status", SqlDbType.VarChar, u.ReviewStatus, 20);
+            command.AddParam("@Remarks", SqlDbType.NVarChar, u.Remarks, 500);
+            command.AddParam("@AdminId", SqlDbType.Int, u.AdminUserId);
+            command.AddParam("@At", SqlDbType.DateTime2, u.At);
+            command.AddParam("@ClientId", SqlDbType.Int, u.ClientId);
+            command.AddParam("@Section", SqlDbType.VarChar, u.SectionCode, 20);
+            await command.ExecuteNonQueryAsync(ct);
         }
-        catch (SqlException ex) when (SqlErrors.IsUniqueViolation(ex))
+        await WorkflowSql.InsertHistoryAsync(connection, tx, u.ClientId, HistoryEvents.SectionReviewed, u.SectionCode, null, u.ReviewStatus,
+            u.Remarks, u.AdminUserId, EditorRoles.Admin, u.At, ct);
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task ReviewDocumentAsync(DocumentReviewUpdate u, CancellationToken ct = default)
+    {
+        await using var connection = await db.OpenAsync(ct);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        string type;
+        await using (var command = connection.Command("""
+            UPDATE dbo.ClientDocuments
+            SET ReviewStatus = @Status, ReviewRemarks = @Remarks, ReviewedByUserId = @AdminId, ReviewedAt = @At
+            OUTPUT INSERTED.DocumentType
+            WHERE DocumentId = @DocumentId AND ClientId = @ClientId AND IsCurrent = 1;
+            """, tx))
         {
-            throw new DuplicateValueException("This PAN is already registered with another account.");
+            command.AddParam("@Status", SqlDbType.VarChar, u.ReviewStatus, 10);
+            command.AddParam("@Remarks", SqlDbType.NVarChar, u.Remarks, 500);
+            command.AddParam("@AdminId", SqlDbType.Int, u.AdminUserId);
+            command.AddParam("@At", SqlDbType.DateTime2, u.At);
+            command.AddParam("@DocumentId", SqlDbType.Int, u.DocumentId);
+            command.AddParam("@ClientId", SqlDbType.Int, u.ClientId);
+            type = await command.ExecuteScalarAsync(ct) as string ?? throw new BusinessRuleException("That document was not found or has been replaced.");
         }
+        var remarks = DocumentTypes.Label(type) + (string.IsNullOrWhiteSpace(u.Remarks) ? "" : ": " + u.Remarks);
+        await WorkflowSql.InsertHistoryAsync(connection, tx, u.ClientId, HistoryEvents.DocumentReviewed, Sections.Documents, null, u.ReviewStatus,
+            remarks, u.AdminUserId, EditorRoles.Admin, u.At, ct);
+        await tx.CommitAsync(ct);
     }
 
-    public async Task SavePrimaryBankAsync(BankDetails b)
+    public async Task<List<VerificationEvent>> GetHistoryAsync(int clientId, CancellationToken ct = default)
     {
-        using var conn = db.Create();
-        conn.Open();
-        using var tx = conn.BeginTransaction();
-        await conn.ExecuteAsync("UPDATE dbo.BankDetails SET IsPrimary = 0 WHERE ClientId = @ClientId", b, tx);
-        await conn.ExecuteAsync("""
-            INSERT dbo.BankDetails (ClientId, AccountHolderName, BankName, AccountNumberLast4, IFSC, AccountType, IsPrimary)
-            VALUES (@ClientId, @AccountHolderName, @BankName, @AccountNumberLast4, @IFSC, @AccountType, 1);
-            """, b, tx);
-        tx.Commit();
-    }
-
-    public async Task ReplaceNomineesAsync(int clientId, IReadOnlyCollection<Nominee> nominees)
-    {
-        using var conn = db.Create();
-        conn.Open();
-        using var tx = conn.BeginTransaction();
-        await conn.ExecuteAsync("DELETE FROM dbo.Nominees WHERE ClientId = @clientId", new { clientId }, tx);
-        await conn.ExecuteAsync("""
-            INSERT dbo.Nominees (ClientId, FullName, Relationship, DateOfBirth, SharePercent)
-            VALUES (@ClientId, @FullName, @Relationship, @DateOfBirth, @SharePercent);
-            """, nominees, tx);
-        tx.Commit();
-    }
-
-    public async Task AdvanceStepAsync(int clientId, OnboardingStep step)
-    {
-        using var conn = db.Create();
-        await conn.ExecuteAsync(
-            "UPDATE dbo.Onboarding SET CurrentStep = CASE WHEN CurrentStep < @step THEN @step ELSE CurrentStep END WHERE ClientId = @clientId",
-            new { clientId, step = (int)step });
-    }
-
-    public async Task SubmitAsync(int clientId)
-    {
-        using var conn = db.Create();
-        await conn.ExecuteAsync("""
-            UPDATE dbo.Onboarding
-            SET Status = N'Submitted', SubmittedAt = SYSUTCDATETIME(), CurrentStep = 6, ReviewRemarks = NULL
-            WHERE ClientId = @clientId AND Status IN (N'InProgress', N'Rejected');
-            """, new { clientId });
-    }
-
-    public async Task<bool> ReviewAsync(int clientId, bool approve, string? remarks, int reviewerUserId)
-    {
-        using var conn = db.Create();
-        conn.Open();
-        using var tx = conn.BeginTransaction();
-        var p = new
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.Command("""
+            SELECT h.HistoryId, h.ClientId, h.EventType, h.SectionCode, h.FromStatus, h.ToStatus, h.Remarks, h.ActorRole, h.CreatedAt, u.FullName AS ActorName
+            FROM dbo.ClientVerificationHistory h
+            JOIN dbo.Users u ON u.UserId = h.ActorUserId
+            WHERE h.ClientId = @ClientId
+            ORDER BY h.CreatedAt DESC, h.HistoryId DESC;
+            """);
+        command.AddParam("@ClientId", SqlDbType.Int, clientId);
+        await using var r = await command.ExecuteReaderAsync(ct);
+        var list = new List<VerificationEvent>();
+        while (await r.ReadAsync(ct))
         {
-            clientId,
-            remarks,
-            reviewerUserId,
-            kycStatus = approve ? KycStatuses.Verified : KycStatuses.Rejected,
-            onboardingStatus = approve ? OnboardingStatuses.Approved : OnboardingStatuses.Rejected,
-        };
-        // Claim the application first. If another admin already reviewed it, nothing matches
-        // and KYC is left alone, so onboarding and KYC can never disagree.
-        var claimed = await conn.ExecuteAsync("""
-            UPDATE dbo.Onboarding
-            SET Status = @onboardingStatus, ReviewRemarks = @remarks,
-                CompletedAt = CASE WHEN @onboardingStatus = N'Approved' THEN SYSUTCDATETIME() ELSE NULL END
-            WHERE ClientId = @clientId AND Status = N'Submitted';
-            """, p, tx);
-        if (claimed == 0)
-        {
-            tx.Rollback();
-            return false;
+            list.Add(new VerificationEvent
+            {
+                HistoryId = r.Long("HistoryId"), ClientId = clientId, EventType = r.Str("EventType"), SectionCode = r.StrOrNull("SectionCode"),
+                FromStatus = r.StrOrNull("FromStatus"), ToStatus = r.StrOrNull("ToStatus"), Remarks = r.StrOrNull("Remarks"),
+                ActorName = r.Str("ActorName"), ActorRole = r.Str("ActorRole"), CreatedAt = r.Date("CreatedAt"),
+            });
         }
-        await conn.ExecuteAsync("""
-            UPDATE dbo.ClientKYC
-            SET KycStatus = @kycStatus, VerifiedAt = SYSUTCDATETIME(), VerifiedByUserId = @reviewerUserId, Remarks = @remarks
-            WHERE ClientId = @clientId;
-            """, p, tx);
-        tx.Commit();
-        return true;
+        return list;
+    }
+
+    public async Task<List<AssistanceEntry>> GetAssistanceAsync(int clientId, CancellationToken ct = default)
+    {
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.Command("""
+            SELECT l.*, u.FullName AS AdminName
+            FROM dbo.AdminAssistanceLog l
+            JOIN dbo.Users u ON u.UserId = l.AdminUserId
+            WHERE l.ClientId = @ClientId
+            ORDER BY l.CreatedAt DESC, l.AssistanceId;
+            """);
+        command.AddParam("@ClientId", SqlDbType.Int, clientId);
+        await using var r = await command.ExecuteReaderAsync(ct);
+        var list = new List<AssistanceEntry>();
+        while (await r.ReadAsync(ct))
+        {
+            list.Add(new AssistanceEntry
+            {
+                AssistanceId = r.Long("AssistanceId"), BatchId = r.Guid("BatchId"), ClientId = clientId, AdminName = r.Str("AdminName"),
+                SectionCode = r.Str("SectionCode"), FieldName = r.Str("FieldName"), OldValue = r.StrOrNull("OldValue"), NewValue = r.StrOrNull("NewValue"),
+                Reason = r.Str("Reason"), RequiresClientConfirmation = r.Bool("RequiresClientConfirmation"),
+                ClientResponse = r.StrOrNull("ClientResponse"), ClientComment = r.StrOrNull("ClientComment"),
+                ClientRespondedAt = r.DateOrNull("ClientRespondedAt"), CreatedAt = r.Date("CreatedAt"),
+            });
+        }
+        return list;
+    }
+
+    public async Task RespondToAssistanceAsync(AssistanceResponse a, CancellationToken ct = default)
+    {
+        await using var connection = await db.OpenAsync(ct);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        string section;
+        await using (var command = connection.Command("""
+            UPDATE dbo.AdminAssistanceLog
+            SET ClientResponse = @Response, ClientComment = @Comment, ClientRespondedAt = @At
+            OUTPUT INSERTED.SectionCode
+            WHERE BatchId = @BatchId AND ClientId = @ClientId AND RequiresClientConfirmation = 1 AND ClientResponse IS NULL;
+            """, tx))
+        {
+            command.AddParam("@Response", SqlDbType.VarChar, a.Confirmed ? "Confirmed" : "Disputed", 10);
+            command.AddParam("@Comment", SqlDbType.NVarChar, a.Comment, 500);
+            command.AddParam("@At", SqlDbType.DateTime2, a.At);
+            command.AddParam("@BatchId", SqlDbType.UniqueIdentifier, a.BatchId);
+            command.AddParam("@ClientId", SqlDbType.Int, a.ClientId);
+            section = await command.ExecuteScalarAsync(ct) as string ?? throw new BusinessRuleException("There is nothing waiting for your confirmation.");
+        }
+
+        // Confirmed: the section can now be verified. Disputed: it goes back for changes, with the client's comment.
+        await using (var command = connection.Command("""
+            UPDATE dbo.OnboardingSectionStatus
+            SET AwaitingClientConfirmation = CASE WHEN EXISTS (SELECT 1 FROM dbo.AdminAssistanceLog
+                                                               WHERE ClientId = @ClientId AND SectionCode = @Section
+                                                                 AND RequiresClientConfirmation = 1 AND ClientResponse IS NULL) THEN 1 ELSE 0 END,
+                ReviewStatus  = CASE WHEN @Confirmed = 0 THEN 'ChangesRequired' ELSE ReviewStatus END,
+                ReviewRemarks = CASE WHEN @Confirmed = 0 THEN @Remarks ELSE ReviewRemarks END
+            WHERE ClientId = @ClientId AND SectionCode = @Section;
+            """, tx))
+        {
+            command.AddParam("@ClientId", SqlDbType.Int, a.ClientId);
+            command.AddParam("@Section", SqlDbType.VarChar, section, 20);
+            command.AddParam("@Confirmed", SqlDbType.Bit, a.Confirmed);
+            command.AddParam("@Remarks", SqlDbType.NVarChar, WorkflowSql.Truncate("The client disputed a change made by operations: " + (a.Comment ?? "no comment"), 500), 500);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+        await WorkflowSql.InsertHistoryAsync(connection, tx, a.ClientId, a.Confirmed ? HistoryEvents.ClientConfirmed : HistoryEvents.ClientDisputed,
+            section, null, null, a.Comment, a.UserId, EditorRoles.Client, a.At, ct);
+        await tx.CommitAsync(ct);
     }
 }

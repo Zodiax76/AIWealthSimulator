@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text.Json;
+using AIWealthSimulator.Data;
 using AIWealthSimulator.Models;
 using AIWealthSimulator.ViewModels;
 using Microsoft.Extensions.Options;
@@ -27,15 +29,17 @@ public interface IAIService
 {
     bool IsConfigured { get; }
     Task<bool> IsAvailableAsync(CancellationToken ct = default);
-    Task<AdvisorReply> GetInsightsAsync(int clientId, CancellationToken ct = default);
-    Task<AdvisorReply> AskAsync(int clientId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default);
+    Task<AdvisorReply> GetInsightsAsync(int clientId, int userId, CancellationToken ct = default);
+    Task<AdvisorReply> AskAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default);
+    /// <summary>For admins: a summary of one client's onboarding and reports. Read-only; it can't change anything.</summary>
+    Task<AdvisorReply> SummariseClientAsync(int clientId, int adminUserId, CancellationToken ct = default);
 }
 
 /// <summary>One earlier chat message. Role is "user" or "assistant".</summary>
 public record ChatTurn(string Role, string Text);
 
 /// <summary>
-/// Source is "local" when AIWealth Advisor answered and "rules" for the built-in fallback.
+/// Source is "local" when AIWealth Advisor answered and "rules" for the built-in mock mode.
 /// UnverifiedFigures lists ₹ amounts or percentages in the answer that no tool produced.
 /// </summary>
 public record AdvisorReply(string Text, string Source, IReadOnlyList<ToolCallRecord> ToolCalls, string? Model = null, IReadOnlyList<string>? UnverifiedFigures = null);
@@ -44,11 +48,17 @@ public record ToolCallRecord(string Name, string Input, string Output, bool IsEr
 
 public record AdvisorToolDefinition(string Name, string Description, string InputSchemaJson);
 
+/// <summary>Extra facts the toolbox can report: the ledger and each scheme's returns from its NAV history.</summary>
+public record AdvisorContext(IReadOnlyList<Transaction> Transactions, IReadOnlyDictionary<int, SchemeReturns> Returns, ReadinessResult? Onboarding = null);
+
+public record SchemeReturns(string SchemeName, DateTime NavDate, decimal Nav, decimal? OneMonthPercent, decimal? SixMonthPercent, decimal? OneYearPercent, decimal? ThreeYearAnnualPercent);
+
 /// <summary>
 /// The simulator functions the model may call. Numbers in the AI's answers come from here,
 /// never from the model's own arithmetic, and every call is kept for the audit trail.
+/// No tool can change data: the AI reads and explains, it never buys, sells or approves.
 /// </summary>
-public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<MutualFund> funds, ISimulationService simulation, int currentYear)
+public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<MutualFundScheme> funds, ISimulationService simulation, int currentYear, AdvisorContext? context = null)
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
@@ -62,8 +72,39 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
     public IReadOnlyList<AdvisorToolDefinition> Definitions { get; } =
     [
         new("get_portfolio",
-            "The client's value, invested amount, gain, holdings (with each scheme's gain and share of total gain), asset allocation, risk profile, readiness and goals with goal_id.",
+            "The client's current value, invested amount (cost of units held), unrealised gain, realised gain from redemptions, holdings (with each scheme's gain and share of total gain), " +
+            "asset allocation, SIP plans, risk profile, onboarding status and goals with goal_id.",
             """{"type":"object","properties":{}}"""),
+        new("get_transactions",
+            "The client's simulated transactions, newest first: purchases, SIP instalments and redemptions with amount, units, NAV and realised gain, plus totals.",
+            """
+            {"type":"object","properties":{
+              "type":{"type":"string","enum":["Purchase","SIP","Redemption"],"description":"Only this kind of transaction. Optional."},
+              "limit":{"type":"integer","description":"How many to return, 1 to 50. Default 15."}
+            }}
+            """),
+        new("scheme_performance",
+            "Point-to-point returns from each scheme's synthetic NAV history (1 month, 6 months, 1 year, 3 years a year). Use to explain why a holding's value changed.",
+            """
+            {"type":"object","properties":{
+              "fund":{"type":"string","description":"A fund name or scheme code. Leave out for every scheme the client holds."}
+            }}
+            """),
+        new("get_onboarding_status",
+            "The client's onboarding status, the seven steps done or pending, sections needing changes with the admin's remarks, and the next action.",
+            """{"type":"object","properties":{}}"""),
+        new("sip_calculator",
+            "Deterministic SIP calculator with a return the client assumes (no randomness): total invested, final value and gain, year by year. " +
+            "Use when the client gives an assumed yearly return.",
+            """
+            {"type":"object","properties":{
+              "monthly_sip":{"type":"number","description":"Rupees each month."},
+              "years":{"type":"integer","description":"1 to 40."},
+              "annual_return_percent":{"type":"number","description":"The assumed yearly return, -10 to 30."},
+              "annual_step_up_percent":{"type":"number","description":"Yearly SIP increase in percent. Default 0."},
+              "lump_sum":{"type":"number","description":"One-time amount invested today. Default 0."}
+            },"required":["monthly_sip","years","annual_return_percent"]}
+            """),
         new("project_goal",
             "Monte Carlo projection (2,000 paths) for one saved goal: chance of reaching it, likely range, inflated target and the monthly SIP needed for an 80% chance. "
             + "Optional what-ifs: extra monthly SIP, lower returns, or the model mix for the risk profile.",
@@ -76,7 +117,7 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
             },"required":["goal_id"]}
             """),
         new("simulate_sip",
-            "What-if calculator for any SIP or lump sum, without a saved goal: total invested and the likely range of the final value after N years.",
+            "What-if simulator for any SIP or lump sum without a saved goal, using the simulator's own return assumptions: total invested and the likely range of the final value after N years.",
             """
             {"type":"object","properties":{
               "monthly_sip":{"type":"number","description":"Rupees invested each month. Default 0."},
@@ -97,14 +138,14 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
             "Portfolio risk: expected return, volatility, 1-year 95% value at risk, equity share against the profile's ceiling, largest holding, exposure by category and riskometer, and data limitations.",
             """{"type":"object","properties":{}}"""),
         new("compare_funds",
-            "Side-by-side scheme details (category, riskometer, expense ratio, NAV, minimum, suitability, amount held) for 2 or 3 funds from the catalogue.",
+            "Side-by-side scheme details (category, riskometer, expense ratio, NAV, minimum, suitability, amount held, 1-year return) for 2 or 3 schemes from the catalogue.",
             """
             {"type":"object","properties":{
               "funds":{"type":"array","items":{"type":"string"},"description":"2 or 3 fund names or scheme codes, e.g. [\"Flexi Cap\", \"Corporate Bond\"]"}
             },"required":["funds"]}
             """),
         new("lookup_knowledge",
-            "Approved explanations of investing concepts (riskometer, SIP, NAV, ELSS, capital gains, expense ratio, Monte Carlo, VaR...). Use for any 'what is' or 'explain' question.",
+            "Approved explanations of investing concepts (riskometer, SIP, NAV, ELSS, capital gains, realised gains, client types, Monte Carlo, VaR...). Use for any 'what is' or 'explain' question.",
             """
             {"type":"object","properties":{
               "topic":{"type":"string","description":"The concept to explain, e.g. \"riskometer\""}
@@ -121,6 +162,10 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
             var output = name switch
             {
                 "get_portfolio" => GetPortfolio(),
+                "get_transactions" => GetTransactions(doc.RootElement),
+                "scheme_performance" => SchemePerformance(doc.RootElement),
+                "get_onboarding_status" => GetOnboardingStatus(),
+                "sip_calculator" => SipCalculator(doc.RootElement),
                 "project_goal" => ProjectGoal(doc.RootElement),
                 "stress_test" => StressTest(doc.RootElement),
                 "simulate_sip" => SimulateSip(doc.RootElement),
@@ -145,26 +190,36 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
     private object GetPortfolio() => new
     {
         Client = portfolio.ClientName,
+        ClientType = ClientTypes.Label(portfolio.ClientType),
         portfolio.RiskProfile,
-        portfolio.OnboardingStatus,
+        OnboardingStatus = OnboardingStatuses.Label(portfolio.OnboardingStatus),
         ReadyToInvest = portfolio.Readiness.IsReadyToInvest,
         portfolio.Readiness.NextAction,
         portfolio.CurrentValue,
         CurrentValueText = Inr.Compact(portfolio.CurrentValue),
         Invested = portfolio.TotalInvested,
         InvestedText = Inr.Compact(portfolio.TotalInvested),
-        portfolio.Gain,
-        GainText = Inr.Compact(portfolio.Gain),
+        InvestedMeaning = "What the units still held cost (average cost). Money already redeemed is not included.",
+        UnrealisedGain = portfolio.Gain,
+        UnrealisedGainText = Inr.Compact(portfolio.Gain),
         OverallReturnPercent = portfolio.GainPercent,
+        RealisedGain = portfolio.RealizedGain,
+        RealisedGainText = Inr.Compact(portfolio.RealizedGain),
+        NavDate = portfolio.NavDate?.ToString("dd MMM yyyy"),
         Allocation = portfolio.Allocation.Select(a => new { a.AssetClass, a.Percent, a.Value }),
         // Named so a small model can't confuse a scheme's own return with its share of the total gain.
         Holdings = portfolio.Holdings.Select(h => new
         {
-            Fund = h.SchemeName, h.Category, h.AssetClass, h.RiskLevel,
+            Fund = h.SchemeName, h.Category, h.AssetClass, h.RiskLevel, h.Units, h.Nav,
             Value = h.CurrentValue, ValueText = Inr.Compact(h.CurrentValue), Invested = h.InvestedAmount,
             h.Gain, GainText = Inr.Compact(h.Gain),
             ReturnPercent = h.GainPercent,
             ShareOfTotalGainPercent = portfolio.Gain == 0 ? 0 : Math.Round(h.Gain / portfolio.Gain * 100, 1),
+        }),
+        SipPlans = portfolio.SipPlans.Select(p => new
+        {
+            Fund = p.SchemeName, p.MonthlyAmount, MonthlyAmountText = Inr.Format(p.MonthlyAmount), p.DayOfMonth, p.Status,
+            NextInstalment = p.NextInstalmentDate.ToString("dd MMM yyyy"), p.InstalmentsPaid, p.TotalInvested,
         }),
         Goals = portfolio.Goals.Select(g => new
         {
@@ -173,6 +228,95 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
         }),
         ModelAllocationForProfile = GoalPlanner.ModelAllocation(portfolio.RiskProfile).Select(a => new { a.AssetClass, a.Percent }),
     };
+
+    private object GetTransactions(JsonElement input)
+    {
+        var all = context?.Transactions ?? portfolio.RecentTransactions;
+        string? type = input.TryGetProperty("type", out var t) ? t.GetString() : null;
+        if (type is not null && !TransactionTypes.All.Contains(type)) throw new ArgumentException("type must be Purchase, SIP or Redemption.");
+        var limit = input.TryGetProperty("limit", out var l) && l.TryGetInt32(out var n) ? Math.Clamp(n, 1, 50) : 15;
+        var chosen = all.Where(x => type is null || x.TransactionType == type).ToList();
+        var bought = chosen.Where(x => x.TransactionType != TransactionTypes.Redemption).Sum(x => x.Amount);
+        var redeemed = chosen.Where(x => x.TransactionType == TransactionTypes.Redemption).Sum(x => x.Amount);
+        return new
+        {
+            Count = chosen.Count,
+            TotalBought = bought, TotalBoughtText = Inr.Compact(bought),
+            TotalRedeemed = redeemed, TotalRedeemedText = Inr.Compact(redeemed),
+            RealisedGain = chosen.Sum(x => x.RealizedGain ?? 0),
+            Transactions = chosen.Take(limit).Select(x => new
+            {
+                Date = x.TransactionDate.ToString("dd MMM yyyy"), Fund = x.SchemeName, Type = x.TransactionType,
+                x.Amount, AmountText = Inr.Format(x.Amount), x.Units, x.Nav, x.RealizedGain,
+            }),
+        };
+    }
+
+    private object SchemePerformance(JsonElement input)
+    {
+        var returns = context?.Returns ?? new Dictionary<int, SchemeReturns>();
+        var name = input.TryGetProperty("fund", out var f) ? f.GetString() : null;
+        IEnumerable<int> ids;
+        if (string.IsNullOrWhiteSpace(name)) ids = portfolio.Holdings.Select(h => h.SchemeId);
+        else
+        {
+            var fund = funds.FirstOrDefault(x => string.Equals(x.SchemeCode, name, StringComparison.OrdinalIgnoreCase))
+                ?? funds.FirstOrDefault(x => x.SchemeName.Contains(name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException($"No fund matches '{name}'. Funds: {string.Join("; ", funds.Select(x => x.SchemeName))}.");
+            ids = [fund.SchemeId];
+        }
+        return new
+        {
+            Schemes = ids.Where(returns.ContainsKey).Select(id => returns[id]).Select(r => new
+            {
+                Fund = r.SchemeName, NavDate = r.NavDate.ToString("dd MMM yyyy"), r.Nav,
+                OneMonthReturnPercent = r.OneMonthPercent, SixMonthReturnPercent = r.SixMonthPercent,
+                OneYearReturnPercent = r.OneYearPercent, ThreeYearReturnPercentAYear = r.ThreeYearAnnualPercent,
+            }),
+            Note = "Returns come from the simulator's synthetic NAV history, not real market data. Past returns don't predict future ones.",
+        };
+    }
+
+    private object GetOnboardingStatus()
+    {
+        var r = context?.Onboarding ?? portfolio.Readiness;
+        return new
+        {
+            Status = OnboardingStatuses.Label(portfolio.OnboardingStatus),
+            ReadyToInvest = r.IsReadyToInvest,
+            CompletePercent = r.Score,
+            r.NextAction,
+            Sections = r.Sections.Where(s => s.Applies).Select(s => new
+            {
+                Section = s.Label, Complete = s.IsComplete, Missing = s.MissingItems,
+                Review = ReviewStatuses.Label(s.Review.ReviewStatus), AdminRemarks = s.Review.ReviewRemarks,
+                AwaitingYourConfirmation = s.Review.AwaitingClientConfirmation,
+            }),
+        };
+    }
+
+    private static object SipCalculator(JsonElement input)
+    {
+        var result = ScenarioCalculator.Calculate(new ScenarioInput
+        {
+            MonthlySip = Number(input, "monthly_sip", 100, 10_000_000, 0),
+            Years = input.TryGetProperty("years", out var y) && y.TryGetInt32(out var years) && years is >= 1 and <= 40
+                ? years : throw new ArgumentException("years must be a whole number from 1 to 40."),
+            AnnualReturnPercent = Number(input, "annual_return_percent", -10, 30, 12),
+            StepUpPercent = Number(input, "annual_step_up_percent", 0, 25, 0),
+            LumpSum = Number(input, "lump_sum", 0, 100_000_000, 0),
+        });
+        return new
+        {
+            result.Input.MonthlySip, result.Input.Years, AssumedAnnualReturnPercent = result.Input.AnnualReturnPercent,
+            TotalInvested = result.TotalInvested, TotalInvestedText = Inr.Compact(result.TotalInvested),
+            FinalValue = result.FinalValue, FinalValueText = Inr.Compact(result.FinalValue),
+            Gain = result.Gain, GainText = Inr.Compact(result.Gain),
+            YearByYear = result.Years.Where(x => x.Year == 1 || x.Year % 5 == 0 || x.Year == result.Input.Years)
+                .Select(x => new { x.Year, x.InvestedToDate, x.Value, ValueText = Inr.Compact(x.Value) }),
+            Note = ScenarioResult.Disclaimer,
+        };
+    }
 
     private IReadOnlyList<AllocationSlice> AllocationFor(bool useModel) =>
         useModel || portfolio.Allocation.Count == 0 ? GoalPlanner.ModelAllocation(portfolio.RiskProfile) : portfolio.Allocation;
@@ -238,8 +382,8 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
             ByCategory = portfolio.Holdings.GroupBy(h => h.Category).Select(g => new { Category = g.Key, Percent = Share(g.Sum(h => h.CurrentValue)) }).OrderByDescending(x => x.Percent),
             ByRiskometer = portfolio.Holdings.GroupBy(h => h.RiskLevel).Select(g => new { RiskLevel = g.Key, Percent = Share(g.Sum(h => h.CurrentValue)) }).OrderByDescending(x => x.Percent),
             HoldingsAboveProfile = portfolio.Holdings.Where(h => !RiskProfiler.IsSuitable(portfolio.RiskProfile, h.RiskLevel)).Select(h => h.SchemeName),
-            DataLimitations = "Expected return and volatility use the simulator's illustrative long-run assumptions for each asset class, not this portfolio's history. " +
-                "There is no NAV history, so past volatility and drawdowns can't be measured.",
+            DataLimitations = "Expected return and volatility use the simulator's illustrative long-run assumptions for each asset class. " +
+                "The NAV history is synthetic, so use scheme_performance for past returns and treat them as practice data.",
         };
     }
 
@@ -262,9 +406,10 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
                 f.SchemeCode, f.SchemeName, f.Category, f.AssetClass, f.RiskLevel,
                 ExpenseRatioPercent = f.ExpenseRatio, f.Nav, f.MinInvestment,
                 SuitableForProfile = RiskProfiler.IsSuitable(portfolio.RiskProfile, f.RiskLevel),
-                HeldValue = portfolio.Holdings.Where(h => h.FundId == f.FundId).Sum(h => h.CurrentValue),
+                HeldValue = portfolio.Holdings.Where(h => h.SchemeId == f.SchemeId).Sum(h => h.CurrentValue),
+                OneYearReturnPercent = context?.Returns.GetValueOrDefault(f.SchemeId)?.OneYearPercent,
             }),
-            Note = "The simulator has no historical returns for these schemes, so compare category, risk and cost only.",
+            Note = "Returns come from synthetic NAV history. Compare category, risk and cost first; past returns don't predict future ones.",
         };
     }
 
@@ -348,7 +493,7 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
     }
 }
 
-/// <summary>Deterministic insights used when the local model isn't available.</summary>
+/// <summary>Deterministic insights for mock mode, used when the local model isn't available.</summary>
 public static class RuleBasedInsights
 {
     // Equity share a typical investor of each profile holds at most.
@@ -369,10 +514,16 @@ public static class RuleBasedInsights
 
         if (portfolio.Holdings.Count == 0)
         {
-            insights.Add($"You have no investments yet. Start with a first SIP in a fund that suits your {portfolio.RiskProfile ?? "risk"} profile.");
+            if (portfolio.Readiness.IsReadyToInvest)
+                insights.Add($"You have no investments yet. Start with a first SIP in a scheme that suits your {portfolio.RiskProfile ?? "risk"} profile.");
         }
         else
         {
+            insights.Add($"Your portfolio is worth {Inr.Compact(portfolio.CurrentValue)} against {Inr.Compact(portfolio.TotalInvested)} invested, " +
+                         $"an unrealised {(portfolio.Gain >= 0 ? "gain" : "loss")} of {Inr.Compact(Math.Abs(portfolio.Gain))} ({portfolio.GainPercent:0.0}%).");
+            if (portfolio.RealizedGain != 0)
+                insights.Add($"Redemptions so far have booked a realised {(portfolio.RealizedGain >= 0 ? "gain" : "loss")} of {Inr.Compact(Math.Abs(portfolio.RealizedGain))}.");
+
             var equity = portfolio.Allocation.FirstOrDefault(a => a.AssetClass == "Equity")?.Percent ?? 0;
             var ceiling = EquityCeiling(portfolio.RiskProfile);
             if (equity > ceiling + 5)
@@ -385,10 +536,7 @@ public static class RuleBasedInsights
             var biggest = portfolio.Holdings.MaxBy(h => h.CurrentValue)!;
             var share = portfolio.CurrentValue == 0 ? 0 : biggest.CurrentValue / portfolio.CurrentValue * 100;
             if (portfolio.Holdings.Count > 1 && share > 35)
-                insights.Add($"{biggest.SchemeName} is {share:0}% of your portfolio. Spreading across funds reduces single-fund risk.");
-
-            if (portfolio.Gain < 0)
-                insights.Add($"Your portfolio is down {Math.Abs(portfolio.GainPercent):0.0}% on cost. Short-term falls are normal for equity; review only if your goals have changed.");
+                insights.Add($"{biggest.SchemeName} is {share:0}% of your portfolio. Spreading across schemes reduces single-scheme risk.");
         }
 
         foreach (var (goal, projection) in plans)
@@ -403,14 +551,40 @@ public static class RuleBasedInsights
         if (insights.Count == 0) insights.Add("Your portfolio is in line with your risk profile. Keep your SIPs running.");
         return insights;
     }
+
+    /// <summary>A deterministic onboarding summary for admins, built only from the saved record.</summary>
+    public static string SummariseOnboarding(ClientProfile p, ReadinessResult r, IReadOnlyList<VerificationEvent> history)
+    {
+        var lines = new List<string>
+        {
+            $"{p.Client.FullName} ({p.Client.DemoUcc}), {ClientTypes.Label(p.Client.ClientType)} client, is '{OnboardingStatuses.Label(p.Onboarding.Status)}' with {r.Score}% of applicable sections complete.",
+        };
+        var incomplete = r.Sections.Where(s => s.Applies && !s.IsComplete).ToList();
+        if (incomplete.Count > 0) lines.Add("Incomplete: " + string.Join("; ", incomplete.Select(s => $"{s.Label} ({string.Join(", ", s.MissingItems)})")) + ".");
+        var changes = r.Sections.Where(s => s.Applies && s.Review.ReviewStatus == ReviewStatuses.ChangesRequired).ToList();
+        if (changes.Count > 0) lines.Add("Changes requested: " + string.Join("; ", changes.Select(s => $"{s.Label}: {s.Review.ReviewRemarks}")) + ".");
+        var awaiting = r.Sections.Where(s => s.Applies && s.Review.AwaitingClientConfirmation).Select(s => s.Label).ToList();
+        if (awaiting.Count > 0) lines.Add("Waiting for the client to confirm assisted changes to: " + string.Join(", ", awaiting) + ".");
+        var verified = r.Sections.Count(s => s.Applies && s.Review.ReviewStatus == ReviewStatuses.Verified);
+        lines.Add($"{verified} of {r.Sections.Count(s => s.Applies)} applicable sections are verified.");
+        var unmet = r.Unmet.Select(c => c.Label).ToList();
+        lines.Add(unmet.Count == 0 ? "Every readiness check passes." : "Readiness checks not yet met: " + string.Join(", ", unmet) + ".");
+        if (history.Count > 0) lines.Add($"Last activity: {Ui.HistoryLabel(history[0])} on {Ui.When(history[0].CreatedAt)} by {history[0].ActorName}.");
+        return string.Join("\n", lines.Select(l => "- " + l));
+    }
 }
 
 /// <summary>
-/// The AI co-pilot. AIWealth Advisor (a local model) reasons over the client's data but gets every
-/// figure from <see cref="AdvisorToolbox"/>. When the model isn't available, <see cref="RuleBasedInsights"/> answers.
+/// The AI co-pilot. AIWealth Advisor (a local model) reasons over the client's data but gets every figure from
+/// <see cref="AdvisorToolbox"/>. When the model isn't running, mock mode (<see cref="RuleBasedInsights"/>) answers.
+/// Every request is written to AIAnalysisLogs.
 /// </summary>
 public sealed class AIService(
     IPortfolioService portfolios,
+    IInvestmentRepository investments,
+    IClientRepository clients,
+    IOnboardingRepository onboarding,
+    IAiLogRepository aiLog,
     ISimulationService simulation,
     IChatModel model,
     IOptions<LocalAiOptions> options,
@@ -423,23 +597,68 @@ public sealed class AIService(
         "Review my portfolio and goals with your tools, then give the three to five most important observations, most important first. " +
         "Write each as one short line starting with \"- \".";
 
-    private const string SwitchedOffNote = "The local AI is switched off (LocalAi:Enabled is false). Here is what the rules engine sees:";
-    private const string NotRunningNote = "AIWealth Advisor isn't running. Start it with LocalAI\\start-ai.ps1. Here is what the rules engine sees:";
+    private const string SwitchedOffNote = "Mock mode: the local AI is switched off (LocalAi:Enabled is false), so these are rule-based observations:";
+    private const string NotRunningNote = "Mock mode: AIWealth Advisor isn't running (start it with LocalAI\\start-ai.ps1), so these are rule-based observations:";
 
     public bool IsConfigured => _o.Enabled && !string.IsNullOrWhiteSpace(_o.Model);
 
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default) => IsConfigured && await model.IsAvailableAsync(ct);
 
-    public async Task<AdvisorReply> GetInsightsAsync(int clientId, CancellationToken ct = default)
+    public async Task<AdvisorReply> GetInsightsAsync(int clientId, int userId, CancellationToken ct = default)
     {
+        var watch = Stopwatch.StartNew();
         var portfolio = await LoadAsync(clientId);
-        return IsConfigured ? await RunAsync(portfolio, InsightsQuestion, [], ct) : RulesReply(portfolio, null);
+        var reply = IsConfigured ? await RunAsync(portfolio, InsightsQuestion, [], ct) : RulesReply(portfolio, null);
+        await LogAsync(AiFeatures.Insights, userId, clientId, null, reply, watch);
+        return reply;
     }
 
-    public async Task<AdvisorReply> AskAsync(int clientId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default)
+    public async Task<AdvisorReply> AskAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default)
     {
+        var watch = Stopwatch.StartNew();
         var portfolio = await LoadAsync(clientId);
-        return IsConfigured ? await RunAsync(portfolio, question, history, ct) : RulesReply(portfolio, SwitchedOffNote);
+        var reply = IsConfigured ? await RunAsync(portfolio, question, history, ct) : RulesReply(portfolio, SwitchedOffNote);
+        await LogAsync(AiFeatures.ClientAssistant, userId, clientId, question, reply, watch);
+        return reply;
+    }
+
+    public async Task<AdvisorReply> SummariseClientAsync(int clientId, int adminUserId, CancellationToken ct = default)
+    {
+        var watch = Stopwatch.StartNew();
+        var profile = await clients.GetProfileAsync(clientId) ?? throw new InvalidOperationException($"Client {clientId} not found.");
+        var readiness = ReadinessService.Evaluate(profile, IndiaTime.Today(clock));
+        var history = await onboarding.GetHistoryAsync(clientId);
+        var summary = RuleBasedInsights.SummariseOnboarding(profile, readiness, history);
+
+        AdvisorReply reply;
+        if (!IsConfigured) reply = new AdvisorReply(summary, "rules", []);
+        else
+        {
+            // The model only rewrites the facts below into a short briefing. It gets no tools, so it can't change anything.
+            var record = new ToolCallRecord("get_onboarding_record", "{}", summary, false);
+            List<ChatMessage> messages =
+            [
+                new("system", """
+                    You write short briefings for an operations admin in an educational mutual-fund simulator.
+                    Rules: use only the facts given; don't add numbers; never say the client is approved or verified unless the facts say so;
+                    you can't approve anything, so end with the next action the admin should take. At most 120 words, as lines starting with "- ".
+                    """),
+                new("user", "Summarise this client's onboarding for me. Facts from the system:\n" + summary),
+            ];
+            try
+            {
+                var answer = await model.ChatAsync(messages, [], ct);
+                reply = new AdvisorReply(answer.Content.Trim().Length > 0 ? answer.Content.Trim() : summary, "local", [record], model.ModelName,
+                    GroundingCheck.FindUnsupportedFigures(answer.Content, [summary], null));
+            }
+            catch (LocalModelUnavailableException ex)
+            {
+                logger.LogWarning(ex, "Local AI unavailable for an admin summary");
+                reply = new AdvisorReply(summary, "rules", []);
+            }
+        }
+        await LogAsync(AiFeatures.AdminSummary, adminUserId, clientId, "Summarise this client's onboarding.", reply, watch);
+        return reply;
     }
 
     private async Task<PortfolioViewModel> LoadAsync(int clientId) =>
@@ -447,30 +666,35 @@ public sealed class AIService(
 
     /// <summary>The system prompt is written for a small model: numbered rules and an explicit tool guide.</summary>
     public string SystemPrompt(PortfolioViewModel portfolio) => $"""
-        You are AIWealth Advisor, the AI co-pilot in AIWealthSimulator, an educational mutual-fund simulator for Indian investors.
+        You are AIWealth Advisor, the AI assistant in AI Wealth Simulator, an educational mutual-fund simulator for Indian investors.
         You are helping {portfolio.ClientName} (risk profile: {portfolio.RiskProfile ?? "not assessed yet"}). Today is {clock.GetUtcNow():d MMMM yyyy}.
 
         Rules:
         1. Every ₹ amount and every % you write must come from a tool result in this conversation. Never calculate or guess numbers.
         2. Choose tools like this:
-           - portfolio value, invested amount, gains, holdings, which scheme gained most, list of goals: get_portfolio
+           - portfolio value, invested amount, gains, holdings, SIP plans, which scheme gained most, list of goals: get_portfolio
+           - past transactions, purchases, redemptions, what was bought when: get_transactions
+           - why a holding's value changed, past returns of a scheme: scheme_performance
+           - onboarding, "is anything pending", what to do next: get_onboarding_status
+           - "what if I invest X a month for N years at Y% return" (the client gives a return): sip_calculator
+           - "what if I invest X a month for N years" (no return given): simulate_sip
            - chance of reaching a saved goal, or the SIP it needs: project_goal (take goal_id from get_portfolio)
-           - "what if I invest X a month for N years", lump sums: simulate_sip
            - risk, volatility, concentration, category exposure: risk_metrics
            - a market crash or shock: stress_test
            - comparing two or three schemes: compare_funds
            - "what is" or "explain" an investing idea: lookup_knowledge
-        3. The simulator has no past NAV history. If asked why the value changed over time, or for past returns, say that data isn't available.
+        3. All NAVs and returns are synthetic demo data. Say so when you quote a past return.
         4. Write money as ₹ with L (lakh) or Cr (crore), for example ₹5.08 L. When a tool gives a field ending in _text, copy it exactly.
         5. Answer only what was asked, in under 150 words, in short sentences or lines starting with "- ". Don't list every holding unless asked.
         6. Use each figure with the meaning its field name gives. Read any field ending in _meaning before describing a number.
-        7. This is a learning simulator, not investment advice. If you suggest an action, say so once.
+        7. This is a learning simulator, not investment advice, and you can't place orders or change anything. If you suggest an action, say so once.
         """;
 
     private async Task<AdvisorReply> RunAsync(PortfolioViewModel portfolio, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct)
     {
-        var funds = (await portfolios.GetFundsAsync(portfolio.ClientId)).Funds.Select(f => f.Fund).ToList();
-        var toolbox = new AdvisorToolbox(portfolio, funds, simulation, clock.GetUtcNow().Year);
+        var funds = await investments.GetSchemesAsync(ct: ct);
+        var context = await BuildContextAsync(portfolio, funds, ct);
+        var toolbox = new AdvisorToolbox(portfolio, funds, simulation, IndiaTime.Today(clock).Year, context);
         var trimmedQuestion = question.Length > 1000 ? question[..1000] : question;
 
         List<ChatMessage> messages = [new("system", SystemPrompt(portfolio))];
@@ -510,6 +734,21 @@ public sealed class AIService(
         }
     }
 
+    /// <summary>The ledger and each scheme's returns, worked out from the NAV history for the tools.</summary>
+    private async Task<AdvisorContext> BuildContextAsync(PortfolioViewModel portfolio, IReadOnlyList<MutualFundScheme> funds, CancellationToken ct)
+    {
+        var transactions = await investments.GetTransactionsAsync(new TransactionFilter(portfolio.ClientId, Take: 200), ct);
+        var returns = new Dictionary<int, SchemeReturns>();
+        foreach (var f in funds)
+        {
+            var history = await investments.GetNavHistoryAsync(f.SchemeId, f.NavDate.AddYears(-3).AddDays(-10), f.NavDate, ct);
+            returns[f.SchemeId] = new SchemeReturns(f.SchemeName, f.NavDate, f.Nav,
+                PortfolioService.PointToPoint(history, f.NavDate, 1), PortfolioService.PointToPoint(history, f.NavDate, 6),
+                PortfolioService.PointToPoint(history, f.NavDate, 12), PortfolioService.PointToPoint(history, f.NavDate, 36));
+        }
+        return new AdvisorContext(transactions, returns);
+    }
+
     private AdvisorReply Local(string text, AdvisorToolbox toolbox, string question) =>
         new(text, "local", toolbox.Calls, model.ModelName, GroundingCheck.FindUnsupportedFigures(text, toolbox.Calls.Select(c => c.Output), question));
 
@@ -517,10 +756,31 @@ public sealed class AIService(
     {
         var allocation = portfolio.Allocation.Count == 0 ? GoalPlanner.ModelAllocation(portfolio.RiskProfile) : portfolio.Allocation;
         var assumptions = simulation.AssumptionsFor(allocation);
+        var year = IndiaTime.Today(clock).Year;
         var plans = portfolio.Goals
-            .Select(g => (g, simulation.ProjectGoal(GoalPlanner.BuildInput(g, portfolio.CurrentValue, assumptions, new WhatIf(), clock.GetUtcNow().Year))))
+            .Select(g => (g, simulation.ProjectGoal(GoalPlanner.BuildInput(g, portfolio.CurrentValue, assumptions, new WhatIf(), year))))
             .ToList();
         var bullets = string.Join("\n", RuleBasedInsights.Generate(portfolio, plans).Select(l => "- " + l));
         return new AdvisorReply(note is null ? bullets : note + "\n" + bullets, "rules", [], UnverifiedFigures: []);
+    }
+
+    private async Task LogAsync(string feature, int userId, int clientId, string? question, AdvisorReply reply, Stopwatch watch)
+    {
+        try
+        {
+            await aiLog.AddAsync(new AiLogEntry
+            {
+                UserId = userId, ClientId = clientId, Feature = feature,
+                Mode = reply.Source == "local" ? AiModes.LocalModel : AiModes.Mock, ModelName = reply.Model,
+                Question = question, Answer = reply.Text, ToolsUsed = string.Join(",", reply.ToolCalls.Select(c => c.Name).Distinct()),
+                UnverifiedFigures = reply.UnverifiedFigures?.Count ?? 0, DurationMs = (int)watch.ElapsedMilliseconds,
+                CreatedAt = clock.GetUtcNow().UtcDateTime,
+            });
+        }
+        catch (Exception ex)
+        {
+            // The answer matters more than its log line; never fail the reply because logging failed.
+            logger.LogWarning(ex, "Could not write the AI log");
+        }
     }
 }

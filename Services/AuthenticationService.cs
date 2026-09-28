@@ -10,7 +10,8 @@ namespace AIWealthSimulator.Services;
 public interface IAuthService
 {
     Task<AuthResult> RegisterAsync(RegistrationViewModel model);
-    Task<AuthResult> SignInAsync(string email, string password);
+    /// <summary>Checks the password for a login page that accepts only <paramref name="role"/> (Admin or Client).</summary>
+    Task<AuthResult> SignInAsync(string email, string password, string role);
     ClaimsPrincipal CreatePrincipal(User user, int? clientId);
 }
 
@@ -23,6 +24,7 @@ public static class AppClaims
 
 public static class ClaimsPrincipalExtensions
 {
+    /// <summary>The signed-in client's id, from their cookie. Never read a client id from the URL for a client.</summary>
     public static int? GetClientId(this ClaimsPrincipal principal) =>
         int.TryParse(principal.FindFirstValue(AppClaims.ClientId), out var id) ? id : null;
 
@@ -32,24 +34,29 @@ public static class ClaimsPrincipalExtensions
             : throw new InvalidOperationException("The current user has no user id claim.");
 }
 
-/// <summary>Registration and credential checks. Cookie sign-in itself happens in AccountController.</summary>
-public sealed class AuthenticationService(IUserRepository users, IClientRepository clients, IPasswordHasher<User> hasher) : IAuthService
+/// <summary>Registration and password checks. The cookie itself is issued by AccountController.</summary>
+public sealed class AuthenticationService(IUserRepository users, IClientRepository clients, IPasswordHasher<User> hasher, TimeProvider clock) : IAuthService
 {
-    // One message for both unknown email and wrong password, so the form can't be used to discover accounts.
+    public const int MaxFailedAttempts = 5;
+    public static readonly TimeSpan LockoutPeriod = TimeSpan.FromMinutes(15);
+
+    // One message for an unknown email, a wrong password and the wrong login page, so the form can't be used to find
+    // out which emails exist or which belong to admins.
     private const string InvalidCredentials = "Email or password is incorrect.";
 
     private static readonly Lazy<string> DummyHash = new(() => new PasswordHasher<User>().HashPassword(new User(), Guid.NewGuid().ToString()));
 
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
     public async Task<AuthResult> RegisterAsync(RegistrationViewModel model)
     {
-        var email = Normalise(model.Email);
+        var email = model.Email.Trim().ToLowerInvariant();
         if (await users.GetByEmailAsync(email) is not null)
-            return new AuthResult(false, "An account with this email already exists.");
-
-        var hash = hasher.HashPassword(new User { Email = email }, model.Password);
+            return new AuthResult(false, "An account with this email already exists. Sign in instead.");
         try
         {
-            var (userId, clientId) = await users.RegisterClientAsync(email, hash, model.FullName.Trim(), model.Mobile.Trim());
+            var hash = hasher.HashPassword(new User { Email = email }, model.Password);
+            var (userId, clientId) = await users.RegisterClientAsync(new NewClientRegistration(model.FullName.Trim(), email, model.Mobile.Trim(), hash, Now));
             return new AuthResult(true, User: await users.GetByIdAsync(userId), ClientId: clientId);
         }
         catch (DuplicateValueException ex)
@@ -58,26 +65,35 @@ public sealed class AuthenticationService(IUserRepository users, IClientReposito
         }
     }
 
-    public async Task<AuthResult> SignInAsync(string email, string password)
+    public async Task<AuthResult> SignInAsync(string email, string password, string role)
     {
-        var user = await users.GetByEmailAsync(Normalise(email));
+        var user = await users.GetByEmailAsync(email);
         if (user is null)
         {
-            // Hash anyway so an unknown email takes as long as a wrong password.
+            // Hash anyway, so an unknown email takes as long as a wrong password.
             hasher.VerifyHashedPassword(new User(), DummyHash.Value, password);
             return new AuthResult(false, InvalidCredentials);
         }
+        if (user.LockoutEndsAt is { } until && until > Now)
+            return new AuthResult(false, $"Too many wrong passwords. Try again after {until.Add(IndiaTime.Offset):HH:mm} (India time).");
 
         var verification = hasher.VerifyHashedPassword(user, user.PasswordHash, password);
-        if (verification == PasswordVerificationResult.Failed) return new AuthResult(false, InvalidCredentials);
+        if (verification == PasswordVerificationResult.Failed)
+        {
+            var locking = user.FailedLoginCount + 1 >= MaxFailedAttempts;
+            await users.RecordFailedLoginAsync(user.UserId, locking ? Now.Add(LockoutPeriod) : null);
+            return new AuthResult(false, locking ? $"Too many wrong passwords. The account is locked for {LockoutPeriod.TotalMinutes:0} minutes." : InvalidCredentials);
+        }
+        // The right password on the wrong login page: same message, and it doesn't count as a failure.
+        if (user.RoleName != role) return new AuthResult(false, InvalidCredentials);
         if (!user.IsActive) return new AuthResult(false, "This account is disabled. Contact support.");
 
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
             await users.UpdatePasswordHashAsync(user.UserId, hasher.HashPassword(user, password));
-        await users.UpdateLastLoginAsync(user.UserId);
+        await users.RecordSuccessfulLoginAsync(user.UserId, Now);
 
-        var client = user.Role == Roles.Client ? await clients.GetByUserIdAsync(user.UserId) : null;
-        return new AuthResult(true, User: user, ClientId: client?.ClientId);
+        var clientId = user.RoleName == Roles.Client ? await clients.GetClientIdForUserAsync(user.UserId) : null;
+        return new AuthResult(true, User: user, ClientId: clientId);
     }
 
     public ClaimsPrincipal CreatePrincipal(User user, int? clientId)
@@ -87,11 +103,9 @@ public sealed class AuthenticationService(IUserRepository users, IClientReposito
             new(ClaimTypes.NameIdentifier, user.UserId.ToString()),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, user.Role),
+            new(ClaimTypes.Role, user.RoleName),
         ];
         if (clientId is not null) claims.Add(new Claim(AppClaims.ClientId, clientId.Value.ToString()));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
     }
-
-    private static string Normalise(string email) => email.Trim().ToLowerInvariant();
 }

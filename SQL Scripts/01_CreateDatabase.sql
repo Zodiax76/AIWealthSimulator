@@ -1,13 +1,21 @@
 /*
     01_CreateDatabase.sql
-    Creates the AIWealthSimulator database on SQL Server (2019+ / Azure SQL Edge / LocalDB).
-    Run order: 01 -> 02 -> 03 -> 04. Scripts 02-04 are safe to re-run on a dev machine.
+    Creates the AIWealthSimulatorDB database.
+
+    Run order in SQL Server Management Studio (connect to .\SQLEXPRESS with Windows Authentication):
+        01_CreateDatabase.sql  ->  02_CreateTables.sql  ->  03_SeedDemoData.sql  ->  04_StoredProcedures.sql
+    05_SampleQueries.sql is optional: ready-made queries to explore the data.
+
+    Scripts 02 to 04 can be re-run on a development PC. 02 deletes every table and all its data.
+    Written for SQL Server 2019 or later (Express, Developer or LocalDB).
 */
-IF DB_ID(N'AIWealthSimulator') IS NULL
+IF DB_ID(N'AIWealthSimulatorDB') IS NULL
 BEGIN
-    CREATE DATABASE AIWealthSimulator;
+    CREATE DATABASE AIWealthSimulatorDB;
 END
 GO
 
-ALTER DATABASE AIWealthSimulator SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+-- Readers see the last committed version of a row instead of waiting for writers,
+-- so a report never blocks an admin who is saving a review.
+ALTER DATABASE AIWealthSimulatorDB SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
 GO

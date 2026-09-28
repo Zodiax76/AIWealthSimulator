@@ -2,23 +2,27 @@ using AIWealthSimulator.Models;
 
 namespace AIWealthSimulator.ViewModels;
 
-/// <summary>Small presentation mappings shared by the Razor views.</summary>
+/// <summary>Small presentation mappings shared by the Razor views. Colour always comes with a word, never alone.</summary>
 public static class Ui
 {
-    /// <summary>CSS tone class for a KYC, onboarding or transaction status.</summary>
+    /// <summary>CSS tone class (good, info, warn, bad, muted) for an onboarding, review, document or SIP status.</summary>
     public static string StatusTone(string? status) => status switch
     {
-        OnboardingStatuses.Approved or KycStatuses.Verified or "Completed" => "good",
-        OnboardingStatuses.Submitted => "info",
-        OnboardingStatuses.InProgress or KycStatuses.Pending => "warn",
-        OnboardingStatuses.Rejected => "bad",
+        OnboardingStatuses.InvestmentReady or OnboardingStatuses.Verified or ReviewStatuses.Verified
+            or DocumentReviewStatuses.Accepted or SipStatuses.Active or "Confirmed" => "good",
+        OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress => "info",
+        OnboardingStatuses.InProgress or OnboardingStatuses.ChangesRequested or ReviewStatuses.ChangesRequired
+            or ReviewStatuses.PendingReview or DocumentReviewStatuses.Pending or SipStatuses.Paused => "warn",
+        OnboardingStatuses.Rejected or DocumentReviewStatuses.Rejected or "Disputed" => "bad",
         _ => "muted",
     };
 
+    /// <summary>A readable label for any status code used in the app.</summary>
     public static string StatusLabel(string? status) => status switch
     {
-        OnboardingStatuses.InProgress => "In progress",
         null or "" => "Not started",
+        _ when OnboardingStatuses.All.Contains(status) => OnboardingStatuses.Label(status),
+        ReviewStatuses.PendingReview or ReviewStatuses.ChangesRequired or ReviewStatuses.NotApplicable => ReviewStatuses.Label(status),
         _ => status,
     };
 
@@ -39,4 +43,23 @@ public static class Ui
         "Liquid" => "var(--asset-liquid)",
         _ => "var(--asset-other)",
     };
+
+    /// <summary>"Client" or "Operations (assisted)" for who entered or changed something.</summary>
+    public static string EditorLabel(string? role) => role == EditorRoles.Admin ? "Operations (assisted)" : role == EditorRoles.Client ? "Client" : "";
+
+    public static string HistoryLabel(VerificationEvent e) => e.EventType switch
+    {
+        HistoryEvents.StatusChanged => $"Status: {OnboardingStatuses.Label(e.FromStatus ?? "")} → {OnboardingStatuses.Label(e.ToStatus ?? "")}",
+        HistoryEvents.SectionReviewed => $"{Sections.Label(e.SectionCode ?? "")}: {ReviewStatuses.Label(e.ToStatus ?? "")}",
+        HistoryEvents.DocumentReviewed => $"Document {(e.ToStatus ?? "").ToLowerInvariant()}",
+        HistoryEvents.AssistedEdit => $"{Sections.Label(e.SectionCode ?? "")} updated by operations",
+        HistoryEvents.ClientConfirmed => $"Client confirmed the change to {Sections.Label(e.SectionCode ?? "").ToLowerInvariant()}",
+        HistoryEvents.ClientDisputed => $"Client disputed the change to {Sections.Label(e.SectionCode ?? "").ToLowerInvariant()}",
+        _ => e.EventType,
+    };
+
+    /// <summary>Shows a UTC time from the database as India time.</summary>
+    public static string When(DateTime utc) => utc.Add(Services.IndiaTime.Offset).ToString("dd MMM yyyy, HH:mm");
+
+    public static string Day(DateTime date) => date.ToString("dd MMM yyyy");
 }
