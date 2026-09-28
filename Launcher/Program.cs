@@ -77,8 +77,10 @@ public static partial class Program
 
         if (await ModelsAsync() is { } models)
         {
-            if (models.Contains("aiwealth-advisor:3b")) Ok("model aiwealth-advisor:3b ready" + (models.Contains("aiwealth-advisor:7b") ? " (7B also installed)" : ""));
-            else Warn("model aiwealth-advisor:3b missing: run LocalAI\\setup-ai.ps1 once.");
+            // The app's default is 7B (it scored 72.5% against 3B's 61.2% on the evaluation).
+            if (models.Contains("aiwealth-advisor:7b")) Ok("model aiwealth-advisor:7b ready" + (models.Contains("aiwealth-advisor:3b") ? " (3B also installed)" : ""));
+            else if (models.Contains("aiwealth-advisor:3b")) Warn("model aiwealth-advisor:7b missing (only 3B is installed): run LocalAI\\setup-ai.ps1, or set LocalAi:Model to aiwealth-advisor:3b.");
+            else Warn("model aiwealth-advisor:7b missing: run LocalAI\\setup-ai.ps1 once.");
         }
 
         // 2. The web server, on this PC only.
@@ -104,7 +106,7 @@ public static partial class Program
         if (details?.DataMode == "demo")
         {
             Ok("data: built-in demo data (SQL Server not connected; changes last until the server stops)");
-            Info("logins: demo@aiwealth.local / Demo@1234 (client) · admin@aiwealth.local / Admin@123 (operations)");
+            Info("logins: demo@aiwealth.local / Demo@1234 (Client Login) · admin@aiwealth.local / Admin@123 (Admin Login)");
         }
         else if (details?.DataMode == "sql") Ok("data: SQL Server");
         if (details is not null)
