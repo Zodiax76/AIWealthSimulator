@@ -99,7 +99,7 @@ This project was built on a branch called `college-brief`, with `main` holding t
 git clone https://github.com/<your-user>/AIWealthSimulator.git
 cd AIWealthSimulator
 dotnet build AIWealthSimulator.slnx      # restores NuGet packages and builds
-dotnet test  AIWealthSimulator.slnx      # optional: 305 tests
+dotnet test  AIWealthSimulator.slnx      # optional: 354 tests
 dotnet run                               # starts the site; open the URL it prints
 ```
 
@@ -117,7 +117,8 @@ dotnet user-secrets set "ConnectionStrings:WealthDb" "Server=<server>;Database=A
 ```
 
 The local AI's engine is in Git, but its models aren't (they're several GB). On the new PC, run `.\LocalAI\setup-ai.ps1`
-once to download them. Without them, the assistant uses Rules mode.
+once to download them. Without them, the assistant uses Rules mode, which still answers the common questions from
+the same tools.
 
 ## 7. What must never go into Git
 

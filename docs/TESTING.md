@@ -1,6 +1,6 @@
 # Testing
 
-AIWealth Simulator has **305 automated tests**. On 28 Sep 2026 all 305 passed, none failed and none were skipped. SQL Server Express was available for that run. The tests take about 12 seconds, or about 20 seconds with the build.
+AIWealth Simulator has **354 automated tests**. On 28 Sep 2026 all 354 passed, none failed and none were skipped. SQL Server Express was available for that run. The tests take about 12 seconds, or about 20 seconds with the build.
 
 The formal list of test cases for the college submission, with the manual cases, is in [college/TEST-CASES.md](college/TEST-CASES.md).
 
@@ -44,14 +44,14 @@ dotnet run --project Tests\AIWealthSimulator.Eval -- --check         # check eve
 
 | Layer | Classes | Test runs | What it proves |
 |---|---|---|---|
-| Rules and unit tests | `StatusMachineTests`, `RequirementsMatrixTests`, `DocumentValidatorTests`, `NavGeneratorTests`, `ScenarioCalculatorTests`, `SimulationServiceTests`, `GoalPlannerTests`, `RiskProfilerTests`, `PortfolioAllocationTests`, `InrTests`, `DemoSeederTests`, `LauncherTests` | 120 | The rules on their own. Allowed and forbidden status moves. Which sections and documents each client type needs. Age limits. File checks. The NAV formula matching SQL Server's. The calculator and Monte Carlo maths against closed-form answers. Risk bands. INR formatting. The demo data. The launcher's arguments and folders. |
-| Workflow contract, on both stores | `WorkflowContract`, run as `InMemoryWorkflowTests` and `SqlWorkflowTests` | 66 (33 + 33) | The brief's whole workflow through the real services: registration, sign-in and lockout, onboarding for all four client types, assisted edits with audit and client confirm or dispute, section review, requesting changes, verify, investment readiness, buying, redeeming, SIPs, search, the dashboard, CSV export and the AI log. The same tests run on the in-memory store and on SQL Server, so the two can't drift apart. |
+| Rules and unit tests | `StatusMachineTests`, `RequirementsMatrixTests`, `DocumentValidatorTests`, `NavGeneratorTests`, `ScenarioCalculatorTests`, `SimulationServiceTests`, `GoalPlannerTests`, `RiskProfilerTests`, `PortfolioAllocationTests`, `InrTests`, `DemoSeederTests`, `DataModeTests`, `NavTopUpTests`, `LauncherTests` | 128 | The rules on their own. Allowed and forbidden status moves. Which sections and documents each client type needs. Age limits. File checks. The NAV formula matching SQL Server's, and the start-up NAV top-up continuing it. The calculator and Monte Carlo maths against closed-form answers. Risk bands. INR formatting. The demo data. The `Data:Mode` switch (Auto, Sql, Demo). The launcher's arguments and folders. |
+| Workflow contract, on both stores | `WorkflowContract`, run as `InMemoryWorkflowTests` and `SqlWorkflowTests` | 78 (39 + 39) | The brief's whole workflow through the real services: registration, sign-in and lockout, onboarding for all four client types, nominees (edit, remove, the limits, opt-out, another client's nominee), assisted edits with audit and client confirm or dispute, an admin adding a nominee and a document then resuming the review, section review, requesting changes, verify, investment readiness, buying, redeeming, SIPs (instalments, pause, resume, cancel), goals, search, the dashboard, CSV export and the AI log. Goals and SIPs can be changed only by their owner. The same tests run on the in-memory store and on SQL Server, so the two can't drift apart. |
 | SQL seed equals demo world | `SqlSeedTests` | 3 | A database built from all four SQL scripts has the same 9 clients and statuses as the built-in demo data. Every seeded NAV equals the C# generator. The demo logins work through the ADO.NET repositories. |
-| Web tests | `WebAppTests` | 30 | The real app hosted in memory with `WebApplicationFactory<Program>`. Security headers, sign-in redirects, role separation, antiforgery, one client unable to download another's document, every client and admin page opening for every demo client, assisted edits through the forms, and the full end-to-end journey through the real pages. |
+| Web tests | `WebAppTests`, `LoginRateLimitTests` | 38 (37 + 1) | The real app hosted in memory with `WebApplicationFactory<Program>`. Security headers, sign-in redirects, sign-out, role separation, a 403 for a wrong-role call to `/AI/*`, antiforgery, registration field errors, one client unable to download another's document or touch their goal or SIP by changing an id, every client and admin page opening for every demo client, search by PAN and mobile, the next-decision links on the client list, assisted edits through the forms and the assist banner, and the full end-to-end journey through the real pages, ending with an AI question. `LoginRateLimitTests` has its own `StrictLoginAppFactory` with the limit at 3 a minute and checks the 429. |
 | UI helper tests | `UiTests` | 15 | The display helpers: status colours and labels, goal probability bands, asset-class colours. These don't run a browser. |
-| AI tests | `AdvisorToolboxTests`, `NewAdvisorToolTests`, `RuleBasedInsightsTests`, `AIServiceTests`, `OllamaChatModelTests`, `LocalAIServiceTests`, `GroundingCheckTests`, `KnowledgeBaseTests` | 71 | The advisor's tools return the simulator's own numbers. Bad tool input goes back to the model as an error. The Ollama request and reply formats. The tool loop, round limit and cut-off replies. The grounding check that flags any ₹ or % figure no tool produced. The rules fallback when the model is down or switched off. The knowledge base. All of this uses a scripted model, never a real one. |
+| AI tests | `AdvisorToolboxTests`, `NewAdvisorToolTests`, `RuleBasedInsightsTests`, `AIServiceTests`, `MockModeTests`, `OllamaChatModelTests`, `LocalAIServiceTests`, `GroundingCheckTests`, `KnowledgeBaseTests` | 85 | The advisor's tools return the simulator's own numbers. Bad tool input goes back to the model as an error. The Ollama request and reply formats. The tool loop, round limit and cut-off replies. The grounding check that flags any ₹ or % figure no tool produced, comparing sizes so a loss without its minus sign still matches. The rules fallback when the model is down or switched off. Mock mode answering each kind of question from the right tool, and the admin summary with and without investments. The knowledge base. All of this uses a scripted model, never a real one. |
 | AI evaluation (not in `dotnet test`) | `Tests/AIWealthSimulator.Eval` | 80 questions | The real local model's answer quality on the demo household. On 26 Sep 2026 `aiwealth-advisor:3b` passed 49 of 80 (61.2%) and `aiwealth-advisor:7b` passed 58 of 80 (72.5%). See [ai-eval/README.md](ai-eval/README.md). |
-| **Total in `dotnet test`** | 25 classes, 192 test methods | **305** | |
+| **Total in `dotnet test`** | 29 classes, 229 test methods | **354** | |
 
 A test method can run more than once. Each data row of an xUnit theory counts as one run, and every `WorkflowContract` method runs on both stores.
 
@@ -75,7 +75,7 @@ All in `Tests/AIWealthSimulator.Tests/TestWorld.cs` unless noted.
   - `AddScheme` makes a fund with a flat NAV (0% return, 0% volatility), so money values in tests are exact.
   - `Ok(result)` and `Fails(result, "text")` check a service result and its message.
 - **`ScriptedChatModel`** (in `LocalAiTests.cs`) replays scripted model replies and records what it was sent. **`FakeHttp`** stands in for Ollama's HTTP API.
-- **`AppFactory`** and **`Browser`** (in `WebAppTests.cs`) host the app in memory. The app runs on the built-in demo data (`Data:Mode = Demo`), the login rate limit is raised, and the AI behaves as if stopped. `Browser` keeps cookies, reads the antiforgery token from each page and posts forms like a real browser.
+- **`AppFactory`** and **`Browser`** (in `WebAppTests.cs`) host the app in memory. The app runs on the built-in demo data (`Data:Mode = Demo`), the login rate limit is raised, and the AI behaves as if stopped, so AI answers come from mock mode. **`StrictLoginAppFactory`** is the same app with the limit turned down to 3 a minute, for `LoginRateLimitTests`. `Browser` keeps cookies, reads the antiforgery token from each page and posts forms like a real browser.
 
 ## How the SQL tests create and drop their databases
 
@@ -93,23 +93,17 @@ For each one:
 3. **Run.** The contract tests share one database. They don't clean up between tests, so each test makes its own unique data: fresh emails and PANs, and a unique surname for search. Tests that count rows compare before and after rather than expecting fixed totals.
 4. **Drop.** When the run ends, the fixture sets the database to single-user (rolling back open connections) and drops it.
 
-**When SQL Server isn't there**, the tests use `[SkippableFact]` and `[SkippableTheory]` (the `Xunit.SkippableFact` package) with `Skip.IfNot(SqlTestDatabase.Available, ...)`. The fixtures skip creating anything. The 36 SQL test runs (33 contract and 3 seed) are then reported as **Skipped**, not failed, and the other 269 still run. The result then reads "Passed: 269, Skipped: 36". Only a result with 0 skipped shows that the SQL side was checked too.
+**When SQL Server isn't there**, the tests use `[SkippableFact]` and `[SkippableTheory]` (the `Xunit.SkippableFact` package) with `Skip.IfNot(SqlTestDatabase.Available, ...)`. The fixtures skip creating anything. The 42 SQL test runs (39 contract and 3 seed) are then reported as **Skipped**, not failed, and the other 305 still run. The result then reads "Passed: 305, Skipped: 42". Only a result with 0 skipped shows that the SQL side was checked too.
 
 ## What isn't covered
 
 These have no automated test. The manual ones have steps in [college/TEST-CASES.md](college/TEST-CASES.md).
 
-- **Features with no test at all:**
-  - Creating, editing and deleting goals through the service. Goals are only added straight to the store in the AI tests.
-  - Setting up, pausing and cancelling a SIP through the service or page. Only paying due instalments is tested.
-  - Editing, removing and opting out of nominees, and the three-nominee limit.
-  - The start-up NAV top-up (`NavTopUpService`).
-  - The data-mode switch (`Data:Mode` Auto, Sql or Demo).
-  - The login rate limit, which the web tests raise on purpose.
-- **Form validation on the pages:** weak passwords, a confirm password that differs, bad mobile numbers, and the upload page's own 2 MB cut-off. The validator and service rules behind them are tested; the form attributes are not.
-- **Some status moves** are allowed by the table but not tested one by one: Not started, In progress, Verification in progress, Changes requested or Verified to Rejected; Changes requested to Verification in progress; Verified back to Verification in progress. Submitted to Rejected and Investment ready back to Verification in progress are tested through the services.
+- **Form validation on the pages:** a password under 8 characters, the SIP form's day-of-month and 12-month checks, and the upload page's own 2 MB cut-off. The validator and service rules behind them are tested. Registration's other field errors (no digit, passwords that differ, a bad mobile) are tested through the page.
+- **Some status moves** are allowed by the table but not tested one by one: Not started, In progress, Verification in progress, Changes requested or Verified to Rejected; Verified back to Verification in progress. Submitted to Rejected, Changes requested to Verification in progress (resuming the review) and Investment ready back to Verification in progress are tested through the services.
 - **Admin list:** sorting by UCC, type and registration date, and moving to page 2. Sorting by name and the first page are tested.
-- **Changing an id in the URL** for goals, SIPs and nominees. The code filters by the signed-in client, but only the document download is tested.
+- **Changing a nominee's id in a form post.** The service refuses another client's nominee, and that is tested on both stores, but not over HTTP. Goals, SIPs and documents are tested over HTTP.
+- **Other wordings in mock mode.** Each kind of question is tested with one or two phrasings. Mock mode matches keywords, so a question worded differently may get the general notes instead.
 - **The web pages over SQL Server.** The web tests run on the demo store. SQL is covered at the service level by the contract tests.
 - **The browser itself:** layout, CSS, JavaScript and charts. No test runs a real browser, and `UiTests` only checks helper functions.
 - **The real model's answers** in `dotnet test`. The evaluation measures that, and it needs the local AI running.

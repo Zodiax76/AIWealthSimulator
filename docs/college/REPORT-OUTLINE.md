@@ -101,7 +101,8 @@ Sections:
    - SIP future value (`ScenarioCalculator`);
    - grounding check (`GroundingCheck`).
 4. Admin-assisted editing: the `Editor` record, field-level audit, client confirmation.
-5. The AI assistant: tool calling with a local model, the rules fallback.
+5. The AI assistant: tool calling with a local model, and the rules fallback (`RulesAssistant`), which answers common
+   questions from the same tools.
 6. The demo mode and the launcher ([ADR-007](../decisions/ADR-007-one-exe-launcher-and-demo-data.md)).
 
 Keep listings short (10–20 lines) and put full scripts in the appendix.
@@ -112,7 +113,8 @@ Keep listings short (10–20 lines) and put full scripts in the appendix.
    tests, and the AI evaluation ([TESTING.md](../TESTING.md)).
 2. The test-case table: a selection of about 30 of the most important cases, with the full list in the appendix
    ([TEST-CASES.md](TEST-CASES.md)).
-3. Results: 305 automated tests passing; the end-to-end workflow test (R16.1).
+3. Results: 354 automated tests passing; the end-to-end workflow test (R16.1), which includes an assisted edit and
+   an AI question.
 4. AI evaluation: 80 questions with known answers, 7B at 72.5% against 3B at 61.2%, and what the failures were
    ([docs/ai-eval](../ai-eval/README.md)).
 5. Security checks: access to another client's data by changing the URL, forms without an antiforgery token, uploads with a
@@ -137,7 +139,7 @@ One screenshot per step of the central workflow, with a caption saying what it s
 13. A trade.
 14. Holdings with P&L.
 15. The report and its CSV.
-16. The AI assistant with its tool list.
+16. The AI assistant with its tool list, once in mock mode and once answered by the local 7B model.
 17. The scenario calculator.
 
 ## Chapter 8: Conclusion and future work (2–3 pages)

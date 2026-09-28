@@ -20,7 +20,9 @@ The college brief ("AI Wealth Simulator" master development prompt). Traceabilit
   - Demo documents are checked by file signature and size.
 - **Eight onboarding statuses with an enforced status machine.** Every move is recorded. Status changes are optimistic
   (`WHERE Status = @From`), so two admins can't act over each other.
-- The local AI's default model is now `aiwealth-advisor:7b` (72.5% on the evaluation against 61.2% for 3B).
+- The local AI's default model is now `aiwealth-advisor:7b` (72.5% on the evaluation against 61.2% for 3B), in
+  `appsettings.json` and in the code. The launcher checks for 7B, and says what to do when only 3B is installed.
+- Deleting a goal that isn't yours says "Goal not found." instead of "Goal deleted."
 - Data charts use Chart.js 4.5, stored locally and configured through `data-chart` attributes, so there is still no
   inline script (ADR-009).
 
@@ -29,7 +31,9 @@ The college brief ("AI Wealth Simulator" master development prompt). Traceabilit
   - dashboard cards and charts;
   - paged server-side client search (`usp_SearchClients`: whitelisted sort, `OFFSET/FETCH`, total count as an `OUTPUT`
     parameter);
-  - a client record with a review status and remarks per section, document review, history and notes.
+  - a client record with a review status and remarks per section, document review, history and notes;
+  - each row in the client list offers the next decision for its status (Request corrections and Verify while in
+    review, Mark ready once verified). It opens the record's Actions panel, where the server's checks still decide.
 - **Admin-assisted onboarding:**
   - an admin completes or corrects any section with a required reason, through the same validation as the client;
   - old and new values are logged per field, in the same transaction as the edit;
@@ -50,18 +54,29 @@ The college brief ("AI Wealth Simulator" master development prompt). Traceabilit
 - **AI:**
   - 11 read-only tools, including transactions, scheme performance, onboarding status and a deterministic SIP calculator;
   - a scenario calculator page;
-  - admin onboarding summaries;
+  - admin summaries of a client's onboarding and, once the client is investment-ready or has transactions, their
+    investments: portfolio value, schemes, P&L, SIPs and the latest transaction;
   - every AI call is logged in `AIAnalysisLogs`;
-  - a rules-based mock mode when the model isn't running.
+  - a rules-based mock mode when the model isn't running. It recognises the common kinds of question (portfolio value
+    and gains, transactions, onboarding, goals, past returns, risk, a market crash, SIP what-ifs and "What is ...?")
+    and answers from the same read-only tools, so every figure is still one the server computed. Anything else gets
+    the portfolio notes and a list of what it can answer;
+  - the grounding check compares sizes, so "a fall of ₹1.93 L" matches a tool's impact of -193126;
+  - a wrong-role call to `/AI/*` gets a plain 403, not the HTML access-denied page the panel's script couldn't read.
 - College documents in `docs/college/`: viva questions and answers, test cases, report outline, SSMS setup and a GitHub
   guide. Also a rewritten README, design, architecture, database and routes documentation, and ADR-008 and ADR-009.
 
 ### Tests
-- 305 tests:
+- 354 tests, all passing with SQL Server available:
   - `WorkflowContractTests` runs every workflow scenario on both the in-memory store and a throwaway SQL Server database.
   - `SqlSeedTests` proves the SQL seed and the demo data are the same world, NAV for NAV.
   - `WebAppTests` drive the real app over HTTP, including the full journey: register, 7 steps, submit, request changes,
-    correct, verify, mark ready, buy.
+    correct, an assisted edit the client confirms, verify, mark ready, buy, and an AI question answered from the
+    portfolio tool.
+  - `MockModeTests` check that mock mode answers each kind of question from the right tool, and the admin summary.
+  - Gaps closed with tests: nominee edit, remove, limits and opt-out; admin-assisted nominees and documents; goals and
+    SIPs changed only by their owner (also over HTTP); registration errors, sign-out, search by mobile, the assist
+    banner, the login rate limit (429), the data-mode switch and the NAV top-up.
 - The AI evaluation and the fine-tuning dataset generator run on the seeded demo world. All 80 evaluation cases resolve.
 
 ## [0.3.0] - 2026-09-26

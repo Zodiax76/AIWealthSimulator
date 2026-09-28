@@ -21,12 +21,12 @@ that runs on this PC. Every figure the AI quotes comes from the server's own cal
 | **Portal and login** | Landing page with separate **Client Login** and **Admin Login**. Hashed passwords, role checks on every controller, lockout after 5 failed attempts, a login rate limit. |
 | **Onboarding** | Registration, KYC, personal details, nominees, bank, documents, review and submit. The forms, checks and required documents depend on the client type. Progress is shown on every step. |
 | **Status system** | NotStarted → InProgress → SubmittedForVerification → VerificationInProgress ⇄ ChangesRequested → Verified → InvestmentReady, or Rejected. Any other move is refused, and every move is recorded. |
-| **Admin portal** | Dashboard cards and charts, server-side search by UCC, PAN, name, email or mobile, with filters, sorting and paging. Client record with a review status per section, remarks and full history. |
+| **Admin portal** | Dashboard cards and charts, server-side search by UCC, PAN, name, email or mobile, with filters, sorting and paging. Each row in the client list offers the next decision (Request corrections, Verify, Mark ready), which opens the record. Client record with a review status per section, remarks and full history. |
 | **Admin-assisted onboarding** | An admin can complete or correct any section for a client, with a required reason. Old and new values are logged per field, the UI marks it clearly, and the admin can ask the client to confirm. |
 | **Verification and readiness** | Separate **Verify Client** and **Mark Investment Ready** actions. A 10-point readiness check runs on the server and lists exactly what's missing. There is no override. |
 | **Investment simulator** | Unlocked only for investment-ready clients. Synthetic NAV history, buy and redeem in one database transaction, holdings, average-cost P&L, SIP plans, charts. |
 | **Reports** | Client report (profile, onboarding, history, holdings, transactions with date and type filters, SIPs), admin reports (AUM, funnel, clients by type and status, top schemes). CSV export and print to PDF. |
-| **AI** | Client assistant with 11 read-only tools, a deterministic SIP scenario calculator, admin onboarding summaries, a grounding check that flags any figure no tool produced, a rules-based mock mode, and a log of every AI call. |
+| **AI** | Client assistant with 11 read-only tools, a deterministic SIP scenario calculator, admin summaries of a client's onboarding and, once they invest, their portfolio, a grounding check that flags any figure no tool produced, a rules-based mock mode that still answers common questions from the same tools, and a log of every AI call. |
 
 ## Run it
 
@@ -55,9 +55,9 @@ people and portfolios as the SQL seed, kept in memory until the server stops. A 
    From a terminal instead:
 
    ```powershell
-   sqlcmd -S .\SQLEXPRESS -E -i "SQL Scripts\01_CreateDatabase.sql"
+   sqlcmd -S .\SQLEXPRESS -E -C -i "SQL Scripts\01_CreateDatabase.sql"
    foreach ($f in "02_CreateTables", "03_SeedDemoData", "04_StoredProcedures") {
-       sqlcmd -S .\SQLEXPRESS -E -d AIWealthSimulatorDB -i "SQL Scripts\$f.sql"
+       sqlcmd -S .\SQLEXPRESS -E -C -d AIWealthSimulatorDB -i "SQL Scripts\$f.sql"
    }
    ```
 
@@ -84,7 +84,9 @@ to `Sql` or `Demo` to force one.
 ```
 
 AIWealth Advisor is a private Ollama instance on `127.0.0.1:11535`, separate from any other Ollama on the PC. Nothing
-leaves the PC and no API key is needed. Without it, the assistant runs in **Rules mode** and the rest of the app is
+leaves the PC and no API key is needed. Without it, the assistant runs in **Rules mode** (mock mode): it recognises the common kinds of
+question (portfolio value, transactions, onboarding, goals, returns, risk, a crash, SIP what-ifs and "What is ...?")
+and answers them from the same read-only tools, so the figures are still the server's. The rest of the app is
 unaffected. See [LocalAI/README.md](LocalAI/README.md).
 
 ## Demo logins
@@ -126,7 +128,7 @@ The same journey runs as an automated test (`WebAppTests`, the full-workflow tes
 | Command | What it does |
 |---|---|
 | `dotnet build AIWealthSimulator.slnx` | Builds the app, launcher and tests. Warnings fail the build. |
-| `dotnet test AIWealthSimulator.slnx` | Runs 305 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
+| `dotnet test AIWealthSimulator.slnx` | Runs 354 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
 | `dotnet run` | Starts the site. |
 | `.\build-exe.ps1` | Runs the tests, then builds `dist\AIWealthSimulator.exe` and `dist\server\`. `-SkipTests` skips the tests. |
 | `.\LocalAI\start-ai.ps1` / `stop-ai.ps1` | Starts or stops AIWealth Advisor. |

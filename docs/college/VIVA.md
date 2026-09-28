@@ -136,7 +136,10 @@ attempts lock the account for 15 minutes, and a rate limit per IP address slows 
   menu isn't the only protection (R2.2).
 - A client's id always comes from their sign-in cookie, never from the URL or a form. Changing a number in the address
   bar can't show another client's report or document (R10.5, R13.8).
-- There are tests for both (`A_client_cannot_open_admin_pages`, `A_client_cannot_download_another_clients_document`).
+- The AI endpoints (`/AI/*`) answer a wrong role with a plain 403 rather than the access-denied page, because a script
+  reads them, not a person.
+- There are tests for all of this (`A_client_cannot_open_admin_pages`, `A_client_cannot_download_another_clients_document`,
+  `A_client_cannot_touch_another_clients_goal_or_SIP_by_changing_an_id`, `A_client_calling_an_admin_AI_endpoint_gets_403_not_a_page`).
 
 **Q24. What other protections are there?**
 - Antiforgery tokens on every form.
@@ -238,20 +241,25 @@ today at that day's NAV, as a normal purchase marked SIP.
 
 **Q39. What does the AI do, and what doesn't it do?**
 It **explains**: portfolio value, gains, allocation, transactions, SIP maths, terms such as NAV or ELSS. For admins, it
-summarises a client's onboarding. It **never calculates and never decides**. It can't approve anyone, and it has no
-tool that changes data (R12.1, R12.5).
+summarises a client's onboarding and, once they can invest, their portfolio value, schemes, P&L, SIPs and latest
+transaction. It **never calculates and never decides**. It can't approve anyone, and it has no tool that changes data
+(R12.1, R12.5). Mock mode does the same job without the model: it answers from the same tools.
 
 **Q40. How do you stop it inventing numbers?**
 - The model gets 11 read-only **tools**, for example `get_portfolio`, `get_transactions`, `scheme_performance` and
   `sip_calculator`. The server computes every figure in C#.
-- The model calls the tools and writes the answer.
+- The model calls the tools and writes the answer. In mock mode, keyword rules (`Services/RulesAssistant.cs`) call the
+  same tools and fill the answer in from their outputs, so those figures come from the server too.
 - A grounding check then compares every ₹ amount and % in the answer with the tool outputs, and flags any it can't
-  trace (R12.3, [ADR-002](../decisions/ADR-002-ground-ai-in-simulator-tools.md)).
+  trace. It compares sizes, so "a fall of ₹1.93 L" matches a tool's impact of -193126 (R12.3,
+  [ADR-002](../decisions/ADR-002-ground-ai-in-simulator-tools.md)).
 
 **Q41. Which AI model, and does it need a key?**
 AIWealth Advisor: a Qwen 2.5 model (7B by default) running in a private Ollama instance on `127.0.0.1:11535`, on this
 PC. No data leaves the PC and no key is needed. If it isn't running, a deterministic rules engine answers ("Rules
-mode"). Every answer shows which mode produced it (R1.6, R12.6, [ADR-006](../decisions/ADR-006-private-local-model.md)).
+mode"). It recognises the common kinds of question (portfolio value, transactions, onboarding, goals, past returns,
+risk, a crash, SIP what-ifs, "What is ...?") and answers from the same read-only tools the model would use. Anything
+else gets the portfolio notes and a list of what it can answer. Every answer shows which mode produced it (R1.6, R12.6, [ADR-006](../decisions/ADR-006-private-local-model.md)).
 
 **Q42. Why 7B and not 3B?**
 I measured it. On an 80-question evaluation with known correct answers, 7B passed 72.5% and 3B 61.2%. 3B is about three
@@ -269,21 +277,22 @@ nothing else. Every AI call is logged in `AIAnalysisLogs` with the feature, the 
 ## 9. Testing
 
 **Q45. How did you test it?**
-305 automated xUnit tests, all passing. They fall into five layers:
+354 automated xUnit tests, all passing. They fall into five layers:
 - Rule tests: status machine, requirements matrix, readiness, trade maths, CSV.
 - Workflow contract tests: each scenario runs on both the in-memory store and a real SQL Server test database.
 - A seed test that proves the SQL seed and the demo data are the same world.
 - Web tests that drive the real app over HTTP, including antiforgery and access checks.
-- AI tests.
+- AI tests, including mock mode answering each kind of question from the right tool.
 
 The formal list is [TEST-CASES.md](TEST-CASES.md).
 
 **Q46. Is the central workflow tested end to end?**
 Yes. `WebAppTests.Register_onboard_review_correct_verify_activate_and_invest` registers a client over HTTP, then:
 1. fills in all 7 steps and submits;
-2. the admin requests a change, and the client corrects it and resubmits;
-3. the admin verifies and marks the client investment-ready;
-4. the client buys a fund (R16.1).
+2. the admin finds the client, requests a change, and the client corrects it and resubmits;
+3. the admin corrects a detail on the client's behalf and asks them to confirm, and the client confirms;
+4. the admin verifies and marks the client investment-ready;
+5. the client buys a fund and asks the AI assistant, which answers from the portfolio tool (R16.1).
 
 **Q47. How do the SQL tests avoid damaging the real database?**
 They create a throwaway database, `AIWealthSimulatorDB_Tests`, run the real scripts into it, and drop it afterwards. If

@@ -12,7 +12,8 @@ Rules that apply everywhere:
   calls. A global `AutoValidateAntiforgeryTokenAttribute` filter checks it.
 - "Client" and "Admin" are the two roles (`Roles.Client`, `Roles.Admin`). There are no named policies.
 - If you aren't signed in, admin pages send you to `/Account/AdminLogin`, `/AI/*` returns `401`, and everything else
-  sends you to `/Account/ClientLogin`. Signed in with the wrong role, you see `/Account/AccessDenied`.
+  sends you to `/Account/ClientLogin`. Signed in with the wrong role, you see `/Account/AccessDenied`, except that
+  `/AI/*` returns a plain `403`, because a script reads it.
 - A client's own id always comes from their cookie (the `aiw:client_id` claim). Routes that name a client id are
   admin-only.
 - Many page actions (for example `Admin/Index`, `Investment/Schemes` and the onboarding GET pages) have no HTTP method
@@ -87,7 +88,7 @@ enforces this on every POST.
 | GET, POST | `/Investment/RiskProfile` | Client | Risk questionnaire |
 | GET | `/Investment/Goals?edit=` | Client | Goal list and form |
 | POST | `/Investment/SaveGoal` | Client | Add or change a goal |
-| POST | `/Investment/DeleteGoal/{id}` | Client | Delete a goal |
+| POST | `/Investment/DeleteGoal/{id}` | Client | Delete a goal. An id that isn't one of the client's own goals gives "Goal not found." |
 | GET | `/Investment/Planner/{id}?extraSip=&haircut=&model=` | Client | Monte Carlo goal planner with what-ifs. It can be bookmarked. |
 | GET | `/Investment/StressTest` | Client | All four stress scenarios on the current holdings |
 | GET | `/Investment/Calculator?MonthlySip=&Years=&AnnualReturnPercent=&StepUpPercent=&LumpSum=` | Client | Deterministic SIP calculator with an assumed return |
@@ -101,7 +102,7 @@ Investing, SIPs and trades are refused unless the status is `InvestmentReady` an
 | Method | Route | Who | Purpose |
 |---|---|---|---|
 | GET | `/Admin` | Admin | Dashboard: counts, funnel, client types, who is waiting for review or needs help |
-| GET | `/Admin/Clients?Q=&Type=&Status=&Sort=&Dir=&Page=` | Admin | Client search. The filters are in the query string, so a search can be bookmarked. |
+| GET | `/Admin/Clients?Q=&Type=&Status=&Sort=&Dir=&Page=` | Admin | Client search. The filters are in the query string, so a search can be bookmarked. Each row also links to the next decision for its status: Request corrections and Verify while in review, Mark ready once verified. They open `/Admin/Client/{id}` (the onboarding tab, or the Actions panel at `#actions`), where the server's checks decide. |
 | GET | `/Admin/Client/{id}?tab=` | Admin | Client detail. Tabs: `overview`, `onboarding`, `history`, `assistance`, `activity`, `portfolio`, `ai`. Opening it is logged. |
 | GET | `/Admin/Document?clientId=&id=` | Admin | Download a client's document. Logged. |
 | POST | `/Admin/StartReview` | Admin | Take a submitted application into review (`id`) |
@@ -151,7 +152,7 @@ The whole controller is `[Authorize]` and rate limited by the `ai` policy (12 ca
 |---|---|---|---|
 | POST | `/AI/Insights` | Client | The three to five most important observations on the client's portfolio and goals |
 | POST | `/AI/Ask` | Client | Answer a question in the co-pilot chat |
-| POST | `/AI/ClientSummary/{id}` | Admin | A read-only summary of one client's onboarding |
+| POST | `/AI/ClientSummary/{id}` | Admin | A read-only summary of one client's onboarding and, once they can invest, their investments |
 
 ### Health
 
@@ -199,10 +200,21 @@ The body binds to `AskRequest`:
 
 The body limit is 64 KB (`RequestSizeLimit`). The browser sends at most the last 12 turns.
 
+In mock mode (`source` `"rules"`), `RulesAssistant` works out the kind of question from its words and calls the same
+read-only tools the model would: portfolio value and gains, transactions, onboarding, goals (only the goal named, if
+one is), past returns, risk, a market crash, a SIP what-if with a return (`sip_calculator`) or without one
+(`simulate_sip`), and "What is ...?" (`lookup_knowledge`). The answer is written from the tool outputs, and
+`toolCalls` and `unverifiedFigures` are filled in as for the model. A question it can't place gets the
+`RuleBasedInsights` notes and a list of what mock mode can answer, with no tool calls.
+
 ### `POST /AI/ClientSummary/{id}`
 
 No body. `id` is the client id. Returns an `AdvisorReply` whose `text` is a short list of lines starting with `- `.
-The model gets no tools. The facts it rewrote are in `toolCalls` as one record named `get_onboarding_record`.
+The facts come from `RuleBasedInsights.SummariseOnboarding`: status and progress, incomplete sections, requested changes
+and their remarks, changes waiting for the client, readiness and the last activity. Once the client is
+investment-ready or has any transactions, `SummariseInvestments` adds portfolio value, schemes, amount invested, P&L,
+the largest holding, active SIPs and the latest transaction. In mock mode those lines are the `text`. The model gets
+no tools. The facts it rewrote are in `toolCalls` as one record named `get_onboarding_record`.
 
 ### Response: `AdvisorReply`
 
@@ -232,7 +244,7 @@ public record ToolCallRecord(string Name, string Input, string Output, bool IsEr
 |---|---|
 | `text` | The answer. The browser escapes it, then applies minimal Markdown. |
 | `source` | `"local"` when AIWealth Advisor answered. `"rules"` for mock mode: the AI is switched off, not configured, or not running. |
-| `toolCalls` | Every tool the model called, in order, with its input, output and whether it failed. A failed call's output is `{"error": "..."}`. Empty in mock mode, unless the model failed part-way. |
+| `toolCalls` | Every tool the model called (or, in mock mode, `RulesAssistant`), in order, with its input, output and whether it failed. A failed call's output is `{"error": "..."}`. Empty for the mock-mode notes (unless the model failed part-way) and for a mock-mode admin summary. |
 | `model` | The model name when `source` is `"local"`, otherwise `null` |
 | `unverifiedFigures` | Each ₹ amount or percentage in `text` that doesn't match a tool output or the question. The chat shows them as "Check these figures". `null` for a mock-mode admin summary. |
 
@@ -242,7 +254,7 @@ public record ToolCallRecord(string Name, string Input, string Output, bool IsEr
 |---|---|---|
 | `400` | `Ask` with a missing or invalid body | `{ "error": "Ask a question of up to 1,000 characters." }` |
 | `401` | Not signed in | none |
-| `302` to `/Account/AccessDenied` | Signed in with the wrong role | HTML page |
+| `403` | Signed in with the wrong role, for example a client calling `ClientSummary` | none |
 | `404` | `ClientSummary` for an unknown client | `{ "error": "Client not found." }` |
 | `413` | `Ask` body over 64 KB | `{ "error": "That conversation is too long. Start a new one." }` when the app sees it; the server may reject a larger body before that |
 | `429` | More than 12 AI calls in a minute | none |

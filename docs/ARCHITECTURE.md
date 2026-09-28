@@ -178,6 +178,7 @@ flowchart LR
 | Login rate limit | The `login` policy allows `Security:LoginAttemptsPerMinute` attempts a minute per IP address (default 10, fixed window). It covers both sign-in POSTs and registration. Over the limit gives `429`. |
 | Cookie | `aiw.auth`, HTTP-only, SameSite=Lax, 8 hours with sliding expiry. Secure-only, except in Development or under `Hosting:LocalOnly`. |
 | Where the login redirect goes | `OnRedirectToLogin` looks at the path. `/Admin…` and `/Reports/Admin…` go to `/Account/AdminLogin`. `/AI…` gets a plain `401`, because it is called by `fetch`. Everything else goes to `/Account/ClientLogin`. Each redirect carries a `ReturnUrl`, which is used after sign-in only if `Url.IsLocalUrl` accepts it. |
+| Wrong role | `OnRedirectToAccessDenied` also looks at the path. `/AI…` gets a plain `403`, because a script reads the reply and can't use an HTML page. Everything else goes to `/Account/AccessDenied`. |
 | Revoked access | `OnValidatePrincipal` looks the user up on every request. A disabled account, or a changed role, is signed out at once. |
 | Role authorisation | `AdminController` and `AssistController`: `[Authorize(Roles = Roles.Admin)]`. `ClientController`, `OnboardingController` and `InvestmentController`: `[Authorize(Roles = Roles.Client)]`. `ReportsController` and `AIController`: `[Authorize]` on the class and a role on each action. `HomeController` and `AccountController` are public, except `POST /Account/Logout` (`[Authorize]`). There are no named policies. |
 | Client id | Never read from the browser for a client. See the code below. Admin actions take a client id in the URL, but only admins can reach them, and opening a client, viewing a document or exporting a report is written to the admin activity log. |
@@ -265,23 +266,36 @@ sequenceDiagram
 - **Small-model friendly.** The system prompt has numbered rules and a tool guide. Tool output is snake_case JSON with
   `_text` fields (for example `"₹5.08 L"`) and `_meaning` fields. Small models misread these far less than raw numbers.
 - **Grounding check.** `GroundingCheck.FindUnsupportedFigures` finds every ₹ amount and percentage in the answer and
-  matches it to a number in a tool output or the question, allowing for the rounding shown. Anything unmatched is
-  returned in `unverifiedFigures`, and the chat shows "Check these figures".
+  matches it to a number in a tool output or the question, allowing for the rounding shown. It compares sizes, because
+  text never carries the sign: "a fall of ₹1.93 L" matches an impact of -193126. Anything unmatched is returned in
+  `unverifiedFigures`, and the chat shows "Check these figures".
 - **Robust calls.** `OllamaChatModel` also accepts a tool call written as text inside `<tool_call>` tags or a JSON code
   block, but only for tools it was offered. A reply cut off at the length limit (`done_reason: "length"`) never runs its
   tools. A tool error (unknown goal, bad JSON, out-of-range what-if) goes back to the model as a tool result instead
   of throwing.
-- **Rules fallback (mock mode).** If `LocalAi:Enabled` is false or no model is set, `RuleBasedInsights` answers at
-  once. If the model is on but can't be reached (`LocalModelUnavailableException`), the reply says how to start it
-  (`LocalAI\start-ai.ps1`). Either way `source` is `"rules"`. The rules cover readiness, an empty portfolio, equity
-  above the profile's ceiling, cash drag, one scheme above 35%, realised gains and goal probability bands.
+- **Rules fallback (mock mode).** Used at once if `LocalAi:Enabled` is false or no model is set. If the model is on but
+  can't be reached (`LocalModelUnavailableException`), the reply also says how to start it (`LocalAI\start-ai.ps1`).
+  Either way `source` is `"rules"`.
+  - A question goes to `RulesAssistant.Answer`. Keyword rules work out what was asked and call the same read-only
+    tools the model would: `sip_calculator` for a SIP what-if with a return, `simulate_sip` for one without,
+    `lookup_knowledge` for "What is ...?", `stress_test` for a crash or shock, `project_goal` for goals (only the goal
+    named, if one is), `get_transactions`, `get_onboarding_status`, `scheme_performance` for past returns,
+    `risk_metrics` for risk, and `get_portfolio` for value and gains. The answer is written from the tool outputs, so
+    every figure is still one the server computed, and the tool calls and the grounding check come back as usual.
+  - A question it can't place, and the portfolio review (`/AI/Insights`), get the `RuleBasedInsights` notes: readiness,
+    an empty portfolio, equity above the profile's ceiling, cash drag, one scheme above 35%, realised gains and goal
+    probability bands. For a question, a list of what mock mode can answer follows.
 - **AI logs.** Every request writes an `AIAnalysisLogs` row through `IAiLogRepository`: the feature (`ClientAssistant`,
   `Insights` or `AdminSummary`), the mode (`LocalModel` or `Mock`), model, question, answer, tools used, the number of
   unverified figures and the time taken. A failed log write never fails the answer. Admins see the last 10 on the
   client's "AI log" tab.
 - **Admin summaries.** `POST /AI/ClientSummary/{id}`, for admins only. `RuleBasedInsights.SummariseOnboarding` builds
-  the facts from the saved record. The model gets **no tools** and only rewrites those facts into a short briefing. The
-  facts appear in `toolCalls` as `get_onboarding_record`. The page labels it "check before acting", and it can't
+  the facts from the saved record: status and percent complete, incomplete sections and what they miss, requested
+  changes with their remarks, changes waiting for the client, sections verified, unmet readiness checks and the last
+  activity. Once the client is investment-ready, or has any transactions, `SummariseInvestments` adds the portfolio
+  value, number of schemes, amount invested, unrealised and realised P&L, the largest holding, active SIPs and the
+  latest transaction. In mock mode those facts are the answer. The model gets **no tools** and only rewrites them into
+  a short briefing; they appear in `toolCalls` as `get_onboarding_record`. The page labels it "check before acting", and it can't
   approve anything.
 - **Evaluation.** `Tests/AIWealthSimulator.Eval` scores a model on a fixed question set. See
   [ai-eval/README.md](ai-eval/README.md).

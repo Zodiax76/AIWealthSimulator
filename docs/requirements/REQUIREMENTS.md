@@ -7,10 +7,12 @@ Status: ☐ not started · ◐ in progress · ☑ done and verified · ✎ chang
 
 Brief sections 19 and 20 set the way of working, not features. They are covered by the phase plan in [DESIGN.md](../DESIGN.md).
 
-Last audited 28 Sep 2026 against commit `acdd969`: `dotnet test AIWealthSimulator.slnx` passed 305 of 305, none skipped, with SQL Server Express running.
+Last audited 28 Sep 2026 against commit `8c48948`: `dotnet test AIWealthSimulator.slnx` passed 354 of 354, none skipped, with SQL Server Express running.
 Test names are `Class.Method`. `WorkflowContractTests.*` are written once and run twice, as `InMemoryWorkflowTests` and
 `SqlWorkflowTests` (ADO.NET on a throwaway SQL Server database). `StatusMachineTests`, `RequirementsMatrixTests`,
 `DocumentValidatorTests`, `ScenarioCalculatorTests`, `NavGeneratorTests` and `DemoSeederTests` are in `RulesTests.cs`.
+`AdvisorToolboxTests`, `AIServiceTests` and `MockModeTests` are in `AdvisorTests.cs`; `OllamaChatModelTests`, `LocalAIServiceTests`,
+`GroundingCheckTests` and `NewAdvisorToolTests` are in `LocalAiTests.cs`; `LoginRateLimitTests` is in `WebAppTests.cs`.
 
 ## 1. Environment and stack
 
@@ -21,28 +23,28 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 | R1.3 | SQL Server database `AIWealthSimulatorDB`, built from scripts | ☑ | `SQL Scripts/01..04`, `Data/SqlScriptRunner.cs`; `SqlSeedTests.*` build it from the scripts |
 | R1.4 | HTML, CSS, Bootstrap, JavaScript. Chart.js for charts where useful | ☑ | `wwwroot/lib/bootstrap`, `wwwroot/lib/chartjs`, `wwwroot/js/site.js`; charts on `Views/Admin/Index`, `Reports/Overview`, `Investment/Scheme`, `Investment/Calculator` |
 | R1.5 | Git and GitHub, repository `AIWealthSimulator` | ☑ | Private repo `Zodiax76/AIWealthSimulator`; `origin/college-brief` = local HEAD (checked with `git ls-remote`) |
-| R1.6 | AI that works in demo mode without a paid API key | ✎ | `Services/LocalChatModel.cs` (local model), `RuleBasedInsights` in `Services/AIService.cs`; `AdvisorTests.With_the_local_AI_switched_off_the_service_answers_from_rules` |
+| R1.6 | AI that works in demo mode without a paid API key | ✎ | `Services/LocalChatModel.cs` (local model), `RuleBasedInsights` in `Services/AIService.cs`; `AIServiceTests.With_the_local_AI_switched_off_the_service_answers_from_rules`, `MockModeTests.A_question_it_cannot_place_gets_the_portfolio_notes_and_what_it_can_answer` |
 | R1.7 | Nothing needs installing without a stated reason | ☑ | One NuGet package; installs listed in "Decisions"; `LocalAI/README.md` says why the optional AI engine is needed |
 | R1.8 | Folders: Controllers, Models, Views, Data (ADO.NET), Services (only where useful), wwwroot, SQL Scripts, Tests. Each folder and major class explained in simple language | ☑ | `docs/DESIGN.md` §2; a class-level `/// <summary>` in every file in `Controllers/`, `Services/`, `Data/`, `Models/` |
-| R1.9 | Educational simulator only: no real investments, payments or links to real transaction systems | ☑ | Footer in `Views/Shared/_Layout.cshtml`; the only outbound call is the local AI: `LocalAiTests.Requests_go_to_the_private_instance_with_model_options_and_tools` |
+| R1.9 | Educational simulator only: no real investments, payments or links to real transaction systems | ☑ | Footer in `Views/Shared/_Layout.cshtml`; the only outbound call is the local AI: `OllamaChatModelTests.Requests_go_to_the_private_instance_with_model_options_and_tools` |
 
 ## 2. Portal, login and security (brief §4)
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | R2.1 | Landing page with two separate options: **Admin Login** and **Client Login** | ☑ | `Views/Home/Index.cshtml`, `AccountController`; `WebAppTests.The_landing_page_offers_separate_admin_and_client_sign_in` |
-| R2.2 | Role-based authorisation on controller actions, not just hidden menus. Clients can't reach admin pages | ☑ | `[Authorize(Roles = ...)]` on every controller; `WebAppTests.A_client_cannot_open_admin_pages`, `Signed_out_visitors_are_sent_to_the_right_sign_in_page` |
-| R2.3 | Hashed passwords (never plaintext), auth cookies, roles or policies, session where needed, proper logout | ☑ | `Program.cs` (PasswordHasher, cookie); `WorkflowContractTests.Registration_creates_the_login_account_onboarding_and_section_rows`, `Five_wrong_passwords_lock_the_account_even_against_the_right_one` (logout has no test) |
+| R2.2 | Role-based authorisation on controller actions, not just hidden menus. Clients can't reach admin pages | ☑ | `[Authorize(Roles = ...)]` on every controller; `WebAppTests.A_client_cannot_open_admin_pages`, `Signed_out_visitors_are_sent_to_the_right_sign_in_page`, `A_client_calling_an_admin_AI_endpoint_gets_403_not_a_page` |
+| R2.3 | Hashed passwords (never plaintext), auth cookies, roles or policies, session where needed, proper logout | ☑ | `Program.cs` (PasswordHasher, cookie); `WorkflowContractTests.Registration_creates_the_login_account_onboarding_and_section_rows`, `Five_wrong_passwords_lock_the_account_even_against_the_right_one`; logout: `WebAppTests.Signing_out_ends_the_session`; sign-in rate limit: `LoginRateLimitTests.Sign_in_attempts_beyond_the_limit_are_refused_with_429` |
 | R2.4 | Demo admin created only by a development seed. No production credentials or secrets in git | ☑ | `SQL Scripts/03_SeedDemoData.sql`, `Data/DemoSeeder.cs`; `SqlSeedTests.The_seeded_demo_logins_work_through_the_ADO_NET_repositories` |
 
 ## 3. Client onboarding (brief §5)
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| R3.1 | Step 1, registration: full name, email, mobile, password, confirm password. Required fields checked; duplicate accounts blocked | ☑ | `ViewModels/RegistrationViewModel.cs`; `WorkflowContractTests.The_same_email_cannot_register_twice` |
+| R3.1 | Step 1, registration: full name, email, mobile, password, confirm password. Required fields checked; duplicate accounts blocked | ☑ | `ViewModels/RegistrationViewModel.cs`; `WorkflowContractTests.The_same_email_cannot_register_twice`, `WebAppTests.Registration_with_a_bad_field_is_shown_again_with_the_reason_and_creates_no_account` |
 | R3.2 | Step 2, KYC: demo UCC, PAN-like demo identifier, date of birth, client type (Individual, Joint, NRE/NRO, Minor). Synthetic identifiers only, never checked against real databases | ✎ | `Views/Onboarding/Kyc.cshtml`, `OnboardingService.SaveKycAsync`; `WorkflowContractTests.A_PAN_can_be_the_primary_holder_of_only_one_account` |
 | R3.3 | Step 3, personal information that depends on the client type | ☑ | `Views/Onboarding/Personal.cshtml`; `WorkflowContractTests.Every_client_type_can_complete_onboarding_and_submit` |
-| R3.4 | Step 4, nominees: add one or more, edit, remove, or record an allowed opt-out | ◐ | `OnboardingController.SaveNominee/RemoveNominee/OptOut`; `RequirementsMatrixTests.Nominee_shares_can_never_exceed_100_percent`. No test edits, removes or opts out |
+| R3.4 | Step 4, nominees: add one or more, edit, remove, or record an allowed opt-out | ☑ | `OnboardingController.SaveNominee/RemoveNominee/OptOut`; `RequirementsMatrixTests.Nominee_shares_can_never_exceed_100_percent`, `WorkflowContractTests.Nominees_can_be_edited_and_removed_but_never_past_three_or_100_percent`, `Opting_out_removes_the_nominees_and_records_the_decision_but_a_minor_cannot_opt_out`, `Another_clients_nominee_can_be_neither_edited_nor_removed` |
 | R3.5 | Step 5, synthetic bank details. No real credentials, PINs or OTPs | ☑ | `Views/Onboarding/Bank.cshtml` (warning, last 4 digits only); `WorkflowContractTests.An_assisted_edit_records_old_and_new_values_the_reason_and_the_admin` (masked) |
 | R3.6 | Step 6, demo document upload with file type and size checks. Labelled as a demo; never claims real KYC verification | ☑ | `Services/DocumentValidator.cs`, banner in `Views/Onboarding/Documents.cshtml`; `DocumentValidatorTests.*` |
 | R3.7 | Step 7, review of everything entered, with edit links, then submit. Status becomes `SubmittedForVerification` | ☑ | `Views/Onboarding/Review.cshtml`, `OnboardingService.SubmitAsync`; `WorkflowContractTests.Every_client_type_can_complete_onboarding_and_submit` |
@@ -63,11 +65,11 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | R5.1 | Summary cards: total clients, awaiting verification, incomplete onboarding, changes requested, verified, investment-ready | ☑ | `Views/Admin/Index.cshtml`, `SQL Scripts/04_StoredProcedures.sql` (usp_GetAdminDashboardCounts); `WorkflowContractTests.The_dashboard_counts_clients_in_each_state` |
-| R5.2 | Search by UCC, PAN/demo id, full name, email, mobile, client type or onboarding status | ☑ | `04_StoredProcedures.sql` (usp_SearchClients); `WorkflowContractTests.Admin_search_finds_clients_by_UCC_PAN_name_type_and_status_one_page_at_a_time` (mobile not tested) |
+| R5.2 | Search by UCC, PAN/demo id, full name, email, mobile, client type or onboarding status | ☑ | `04_StoredProcedures.sql` (usp_SearchClients); `WorkflowContractTests.Admin_search_finds_clients_by_UCC_PAN_name_type_and_status_one_page_at_a_time`; by mobile: `WebAppTests.Admin_search_matches_a_PAN_and_the_dashboard_counts_all_clients` |
 | R5.3 | Filtering, sorting, pagination, and a clear search/reset | ☑ | `Views/Admin/Clients.cshtml`; same search test (sort, page size), `WebAppTests.Every_admin_page_renders_for_every_demo_client` |
 | R5.4 | Search runs as parameterised SQL on the server (no loading every record to filter in the browser) | ☑ | usp_SearchClients with `OFFSET/FETCH`, `Data/AdminRepository.cs`; `SqlWorkflowTests.Admin_search_finds_clients_by_UCC_PAN_name_type_and_status_one_page_at_a_time` |
 | R5.5 | List columns: name, UCC, email, mobile, client type, registration date, onboarding status, verification status, investment-ready status, actions | ☑ | `Views/Admin/Clients.cshtml`; `WebAppTests.Every_admin_page_renders_for_every_demo_client` |
-| R5.6 | Actions: view details, review onboarding, assist client, request corrections, verify, mark investment-ready (only when all conditions are met), view reports | ◐ | List rows have View, Review, Assist, Reports. Request corrections, Verify and Mark ready are only on the client record (`Views/Admin/Client.cshtml`) |
+| R5.6 | Actions: view details, review onboarding, assist client, request corrections, verify, mark investment-ready (only when all conditions are met), view reports | ☑ | `Views/Admin/Clients.cshtml`: every row has View, Review, Assist and Reports, plus the next decision for its status: Request corrections and Verify while in review, Mark ready once Verified. They open the record's Actions panel (`Views/Admin/Client.cshtml`), where each button stays disabled until its checks pass and the server checks again. `WebAppTests.Admin_search_matches_a_PAN_and_the_dashboard_counts_all_clients` |
 
 ## 6. Admin client detail and verification (brief §8)
 
@@ -83,7 +85,7 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | R7.1 | Workflow: search, open the record, find the incomplete or wrong section, **Assist Client / Edit Onboarding**, save, audit log, progress recalculated, client sees the update and remarks, verification continues | ☑ | `Controllers/AssistController.cs`, `OnboardingService`; `WebAppTests.An_admin_fills_in_a_stuck_clients_bank_details_and_the_change_is_logged` |
-| R7.2 | Covers: registered but no personal details, no nominee, no bank details, wrong information, an invalid document, and a submission needing corrections | ◐ | Assist pages exist for every step. Tested: bank, KYC, personal, holder. No test for an assisted nominee, an assisted upload, or `ResumeReview` |
+| R7.2 | Covers: registered but no personal details, no nominee, no bank details, wrong information, an invalid document, and a submission needing corrections | ☑ | Assist pages exist for every step. Tested: bank, KYC, personal and holder (`WorkflowContractTests.An_assisted_edit_records_old_and_new_values_the_reason_and_the_admin`, `WebAppTests.An_admin_fills_in_a_stuck_clients_bank_details_and_the_change_is_logged`), and a nominee, a document upload and `ResumeReview` after corrections (`WorkflowContractTests.An_admin_can_add_a_nominee_and_upload_a_document_for_a_client_then_resume_the_review`) |
 | R7.3 | Never silently overwrites: previous and new values recorded for important changes | ☑ | Table `AdminAssistanceLog` (OldValue, NewValue); `WorkflowContractTests.An_assisted_edit_records_old_and_new_values_the_reason_and_the_admin` |
 | R7.4 | Log records admin id, time, client id, section and reason | ☑ | `AdminAssistanceLog` columns; same test, plus `WorkflowContractTests.An_assisted_edit_needs_a_reason_and_must_change_something` |
 | R7.5 | Client-entered and admin-assisted information are told apart | ☑ | `EnteredByRole`, `LastEditedByRole`, "Assisted" tag in `_ProfileSections.cshtml`; `WorkflowContractTests.An_assisted_edit_records_old_and_new_values_the_reason_and_the_admin` |
@@ -92,7 +94,7 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 | R7.8 | The admin can't mark unverified information as verified to skip onboarding | ☑ | `VerificationService.ReviewSectionAsync`; `WorkflowContractTests.An_admin_cannot_verify_a_section_that_is_incomplete` |
 | R7.9 | Investment-ready is impossible while mandatory requirements are incomplete | ☑ | `VerificationService.MarkInvestmentReadyAsync`; `WorkflowContractTests.Verify_and_Mark_Investment_Ready_are_separate_and_each_is_checked_on_the_server` |
 | R7.10 | Any allowed exception needs a reason, is recorded, and never skips essential checks | ✎ | No override path exists in `VerificationService` or `ReadinessService`; see "Decisions" |
-| R7.11 | The UI makes it obvious when an admin is editing on a client's behalf | ◐ | Banner in `Views/Shared/_OnboardingHeader.cshtml`. No test checks that it appears on the assist pages |
+| R7.11 | The UI makes it obvious when an admin is editing on a client's behalf | ☑ | Banner in `Views/Shared/_OnboardingHeader.cshtml`; `WebAppTests.An_assist_page_says_plainly_that_the_admin_is_editing_on_the_clients_behalf` |
 
 ## 8. Verification and investment readiness (brief §10)
 
@@ -124,7 +126,7 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 | R10.2 | Filters: date range and transaction type | ☑ | Filter form in `Views/Reports/Client.cshtml`; `WorkflowContractTests.Transactions_can_be_filtered_by_date_and_type` |
 | R10.3 | View on screen, plus CSV or PDF export where practical | ☑ | `ReportService.ExportCsvAsync`; Print / Save as PDF uses the browser (`@media print` in `site.css`); `WorkflowContractTests.Transactions_export_as_CSV` |
 | R10.4 | Clients see only their own reports; admins see everyone's | ☑ | `ReportsController` (client id from the cookie; `/Reports/Admin/*` is Admin-only); `WebAppTests.A_client_cannot_open_admin_pages` |
-| R10.5 | Changing an id in the URL never exposes another client | ☑ | Client routes take no client id; `WebAppTests.A_client_cannot_download_another_clients_document` |
+| R10.5 | Changing an id in the URL never exposes another client | ☑ | Client routes take no client id; `WebAppTests.A_client_cannot_download_another_clients_document`, `A_client_cannot_touch_another_clients_goal_or_SIP_by_changing_an_id` |
 
 ## 11. Investment simulator (brief §13)
 
@@ -134,7 +136,7 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 | R11.2 | Demo schemes, scheme details and NAV history | ☑ | `Views/Investment/Schemes.cshtml`, `Scheme.cshtml`; `NavGeneratorTests.*`, `WebAppTests.Every_client_page_renders_for_an_investment_ready_client` |
 | R11.3 | Buy and redeem simulation | ☑ | `InvestmentRepository.ExecuteTradeAsync`; `WorkflowContractTests.Buying_and_redeeming_use_average_cost_and_book_the_realised_gain`, `Redeeming_more_than_is_held_is_refused_and_changes_nothing` |
 | R11.4 | Transaction history, holdings, current value, invested amount, unrealised and realised profit/loss | ☑ | `Views/Investment/Holdings.cshtml`, `Transactions.cshtml`; `WorkflowContractTests.Buying_and_redeeming_use_average_cost_and_book_the_realised_gain` |
-| R11.5 | SIP simulation | ☑ | `PortfolioService.RunDueInstalmentsAsync`; `WorkflowContractTests.Due_SIP_instalments_are_paid_once_each_at_that_days_NAV` |
+| R11.5 | SIP simulation | ☑ | `PortfolioService.RunDueInstalmentsAsync`; `WorkflowContractTests.Due_SIP_instalments_are_paid_once_each_at_that_days_NAV`, `A_SIP_can_be_paused_resumed_and_cancelled_only_by_its_owner` |
 | R11.6 | NAV data is AMFI history where allowed, or synthetic and clearly labelled. Never presented as live prices | ☑ | Synthetic, labelled on `Schemes`, `Scheme` and `Trade` pages; `SqlSeedTests.Every_seeded_NAV_matches_the_CSharp_generator_exactly` |
 | R11.7 | No link to BSE StAR MF, payment systems or any real execution provider | ☑ | `Services/PortfolioService.cs`; the only HttpClient is the local AI (`Program.cs`) |
 
@@ -142,11 +144,11 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| R12.1 | AI never does the financial calculations and never approves onboarding | ☑ | `AdvisorToolbox` read-only tools; `AdvisorTests.project_goal_returns_exactly_what_the_simulator_computes`, `WebAppTests.The_admin_AI_summary_answers_in_mock_mode_without_changing_anything` |
-| R12.2 | Client assistant: explain portfolio, value changes, allocation, invested vs current value, transaction history, SIP maths, and terminology | ◐ | Local model does all of it through tools (`LocalAiTests.lookup_knowledge_returns_approved_explanations`). Mock mode ignores the question and repeats the same portfolio observations |
-| R12.3 | Portfolio explanation uses values the server calculated; the AI can't invent holdings, returns, NAVs, transactions or client data | ☑ | `Services/GroundingCheck.cs` flags (doesn't block) unsupported figures; `LocalAiTests.Figures_no_tool_produced_are_flagged` |
+| R12.1 | AI never does the financial calculations and never approves onboarding | ☑ | `AdvisorToolbox` read-only tools; `AdvisorToolboxTests.project_goal_returns_exactly_what_the_simulator_computes`, `WebAppTests.The_admin_AI_summary_answers_in_mock_mode_without_changing_anything` |
+| R12.2 | Client assistant: explain portfolio, value changes, allocation, invested vs current value, transaction history, SIP maths, and terminology | ☑ | The local model does all of it through tools (`NewAdvisorToolTests.lookup_knowledge_returns_approved_explanations`, `get_portfolio_adds_readable_amounts_and_each_schemes_share_of_the_gain`). Mock mode (`Services/RulesAssistant.cs`) now answers the question asked, from the same tools: value and gain, allocation by asset class, transactions, SIP maths, terms, past returns, risk, goals and a crash (`MockModeTests.*`, including `An_allocation_question_gives_the_split_by_asset_class`) |
+| R12.3 | Portfolio explanation uses values the server calculated; the AI can't invent holdings, returns, NAVs, transactions or client data | ☑ | `Services/GroundingCheck.cs` flags (doesn't block) unsupported figures. It compares sizes, so a loss written without its minus sign still matches; `LocalAIServiceTests.Figures_no_tool_produced_are_flagged`, `GroundingCheckTests.A_loss_written_without_its_minus_sign_matches_the_negative_tool_value` |
 | R12.4 | Scenario simulator: monthly SIP, duration, assumed annual return, worked out in deterministic C#, labelled as an illustration and not a guarantee or recommendation | ☑ | `Services/ScenarioCalculator.cs` (Disclaimer), `Views/Investment/Calculator.cshtml`; `ScenarioCalculatorTests.A_flat_SIP_matches_the_future_value_of_an_annuity_due` |
-| R12.5 | Admin AI summaries: onboarding progress, incomplete sections, verification remarks, client report summaries. Only an admin can verify or approve | ◐ | `AIService.SummariseClientAsync`; `WebAppTests.The_admin_AI_summary_answers_in_mock_mode_without_changing_anything`. The summary covers onboarding only: no report summary (portfolio, transactions, P&L) |
+| R12.5 | Admin AI summaries: onboarding progress, incomplete sections, verification remarks, client report summaries. Only an admin can verify or approve | ☑ | `AIService.SummariseClientAsync` with `RuleBasedInsights.SummariseOnboarding` (progress, incomplete sections, requested changes and their remarks, readiness) and `SummariseInvestments` (portfolio value, schemes, P&L, SIPs and the latest transaction, once the client is investment-ready or has transactions); `WebAppTests.The_admin_AI_summary_answers_in_mock_mode_without_changing_anything`, `MockModeTests.The_admin_summary_also_summarises_the_clients_investments`, `The_admin_summary_of_a_client_still_onboarding_has_no_investment_lines` |
 | R12.6 | Synthetic data only; nothing sent to an outside AI service; no leaks between clients; no keys in code; mock mode without a key; AI content labelled; AI output explanatory, not authoritative | ☑ | Client id from the cookie in `AIController`; "Local AI"/"Mock mode" labels in `_Copilot.cshtml`; `WorkflowContractTests.AI_requests_are_logged_with_their_mode` |
 
 ## 13. Database (brief §15–16)
@@ -187,7 +189,7 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| R16.1 | End to end: client registers, completes onboarding, admin searches and reviews, admin assists where needed, admin verifies, system checks readiness, admin activates investing, client uses the simulated fund portal and AI assistant. Proven by an automated test and a scripted demo | ◐ | `WebAppTests.Register_onboard_review_correct_verify_activate_and_invest` and the demo in `README.md`. The automated test leaves out the assist step and the client's AI assistant |
+| R16.1 | End to end: client registers, completes onboarding, admin searches and reviews, admin assists where needed, admin verifies, system checks readiness, admin activates investing, client uses the simulated fund portal and AI assistant. Proven by an automated test and a scripted demo | ☑ | `WebAppTests.Register_onboard_review_correct_verify_activate_and_invest` and the demo in `README.md`. The test registers, onboards, has the admin search and review, request a correction, make an assisted edit the client confirms, verify and mark ready, then buys a fund and asks the AI assistant, which answers from `get_portfolio` |
 
 ## Decisions
 
