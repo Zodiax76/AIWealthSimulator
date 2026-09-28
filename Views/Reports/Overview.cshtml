@@ -20,7 +20,7 @@
         <div class="panel h-100">
             <div class="panel-head"><h2>AUM by asset class</h2></div>
             <div class="chart-box small"><canvas role="img" aria-label="AUM by asset class"
-                data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = Model.AumByAssetClass.Select(a => a.AssetClass), series = new[] { new { label = "AUM", data = Model.AumByAssetClass.Select(a => a.Aum) } } })'></canvas></div>
+                data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = Model.AumByAssetClass.Select(a => a.AssetClass), series = new[] { new { label = "AUM", data = Model.AumByAssetClass.Select(a => a.Aum), colours = Model.AumByAssetClass.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div>
             <table class="table table-app mt-2">
                 <thead><tr><th>Asset class</th><th class="num">AUM</th><th class="num">Invested</th><th class="num">Investors</th></tr></thead>
                 <tbody>@foreach (var a in Model.AumByAssetClass) { <tr><td>@a.AssetClass</td><td class="num">@Inr.Format(a.Aum)</td><td class="num">@Inr.Format(a.Invested)</td><td class="num">@a.Investors</td></tr> }</tbody>

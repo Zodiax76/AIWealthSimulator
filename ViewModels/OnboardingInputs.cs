@@ -147,6 +147,7 @@ public class BankInput
     public string ConfirmAccountNumber { get; set; } = "";
 
     [Required, RegularExpression("^[A-Za-z]{4}0[A-Za-z0-9]{6}$", ErrorMessage = "An IFSC is 4 letters, a zero, then 6 letters or digits (for example DEMO0001234).")]
+    [Display(Name = "IFSC")]
     public string Ifsc { get; set; } = "";
 
     [Required, OneOf(typeof(BankAccountTypes), nameof(BankAccountTypes.All)), Display(Name = "Account type")]

@@ -44,6 +44,9 @@ public static class Ui
         _ => "var(--asset-other)",
     };
 
+    /// <summary>The asset-class colour as a hex code, for charts (the same colours as the CSS variables).</summary>
+    public static string AssetHex(string assetClass) => assetClass switch { "Equity" => "#2a78d6", "Hybrid" => "#eb6834", "Debt" => "#1baf7a", "Gold" => "#eda100", "Liquid" => "#e87ba4", _ => "#9aa5a0" };
+
     /// <summary>"Client" or "Operations (assisted)" for who entered or changed something.</summary>
     public static string EditorLabel(string? role) => role == EditorRoles.Admin ? "Operations (assisted)" : role == EditorRoles.Client ? "Client" : "";
 

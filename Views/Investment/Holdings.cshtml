@@ -59,7 +59,7 @@ else
             <div class="panel">
                 <h2 class="h6">Asset allocation</h2>
                 <div class="chart-box small"><canvas role="img" aria-label="Allocation by asset class"
-                    data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = Model.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = Model.Allocation.Select(a => a.Value) } } })'></canvas></div>
+                    data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = Model.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = Model.Allocation.Select(a => a.Value), colours = Model.Allocation.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div>
                 <ul class="small mt-2 mb-0">@foreach (var a in Model.Allocation) { <li>@a.AssetClass: @a.Percent.ToString("0.0")% (@Inr.Compact(a.Value))</li> }</ul>
             </div>
         </div>

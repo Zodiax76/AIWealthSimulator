@@ -70,7 +70,7 @@
             }
             else
             {
-                <div class="banner info"><span><strong>You're ready to invest.</strong> Simulated investing was switched on@(p.Onboarding.InvestmentReadyAt is { } at ? " on " + Ui.When(at) : "").</span>
+                <div class="banner info"><span><strong>You're ready to invest.</strong> Operations switched on simulated investing@(p.Onboarding.InvestmentReadyAt is { } at ? " on " + Ui.When(at) : "").</span>
                     <a class="btn btn-sm btn-primary" href="/Investment/Schemes">Browse schemes</a></div>
             }
             <h3 class="h6 mt-3">Verification by operations</h3>
@@ -121,7 +121,7 @@
                 {
                     <div class="row g-3 align-items-center">
                         <div class="col-md-5"><div class="chart-box small"><canvas aria-label="Allocation by asset class" role="img"
-                            data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = portfolio.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = portfolio.Allocation.Select(a => a.Value) } } })'></canvas></div></div>
+                            data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = portfolio.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = portfolio.Allocation.Select(a => a.Value), colours = portfolio.Allocation.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div></div>
                         <div class="col-md-7">
                             <table class="table table-app">
                                 <thead><tr><th>Scheme</th><th class="num">Value</th><th class="num">Gain</th></tr></thead>

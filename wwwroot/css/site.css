@@ -45,6 +45,10 @@ h1, h2, h3, h4 { letter-spacing: -.01em; text-wrap: balance; }
 /* buttons */
 .btn-primary { --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent); --bs-btn-hover-bg: #095a56; --bs-btn-hover-border-color: #095a56; --bs-btn-active-bg: #084d4a; --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent); }
 .btn-outline-primary { --bs-btn-color: var(--accent); --bs-btn-border-color: var(--accent); --bs-btn-hover-bg: var(--accent); --bs-btn-hover-border-color: var(--accent); --bs-btn-active-bg: var(--accent); }
+/* Bootstrap fills inputs with the page background; give them the card surface so they don't look disabled. */
+.form-control, .form-select { background-color: var(--surface); }
+.form-control:disabled, .form-select:disabled, fieldset:disabled .form-control, fieldset:disabled .form-select { background-color: var(--surface-2); }
+.btn-outline-warning { --bs-btn-color: #7a5200; --bs-btn-border-color: #d6a21e; --bs-btn-hover-bg: #f4d27a; --bs-btn-hover-border-color: #d6a21e; --bs-btn-hover-color: #4f3600; --bs-btn-active-bg: #eec45a; --bs-btn-active-color: #4f3600; }
 .form-control:focus, .form-select:focus, .form-check-input:focus { border-color: var(--accent); box-shadow: 0 0 0 .2rem rgba(11, 110, 105, .18); }
 .form-check-input:checked { background-color: var(--accent); border-color: var(--accent); }
 
