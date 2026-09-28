@@ -1,0 +1,105 @@
+@model ClientSearchViewModel
+@{
+    ViewData["Title"] = "Clients";
+    var r = Model.Results;
+    string SortUrl(string column) => "/Admin/Clients?" + string.Join("&", Model.Route(sort: column, page: 1).Where(kv => !string.IsNullOrEmpty(kv.Value)).Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value!)}"));
+    string PageUrl(int page) => "/Admin/Clients?" + string.Join("&", Model.Route(page: page).Where(kv => !string.IsNullOrEmpty(kv.Value)).Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value!)}"));
+    string Arrow(string column) => Model.Sort == column ? (Model.Dir == "asc" ? " ▲" : " ▼") : "";
+    string AriaSort(string column) => Model.Sort == column ? (Model.Dir == "asc" ? "ascending" : "descending") : "none";
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">Operations</p><h1 class="h3 mb-0">Clients</h1></div>
+    <span class="text-muted-2 small">@r.TotalCount match@(r.TotalCount == 1 ? "" : "es")</span>
+</div>
+<form action="/Admin/Clients" method="get" class="panel mb-3" role="search">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small" for="q">UCC, PAN, name, email or mobile</label>
+            <input class="form-control" id="q" name="q" value="@Model.Q" maxlength="100" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small" for="type">Client type</label>
+            <select class="form-select" id="type" name="type">
+                <option value="">Any</option>
+                @foreach (var t in ClientTypes.All) { <option value="@t" selected="@(Model.Type == t)">@ClientTypes.Label(t)</option> }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="status">Onboarding status</label>
+            <select class="form-select" id="status" name="status">
+                <option value="">Any</option>
+                @foreach (var s in OnboardingStatuses.All) { <option value="@s" selected="@(Model.Status == s)">@OnboardingStatuses.Label(s)</option> }
+            </select>
+        </div>
+        <input type="hidden" name="sort" value="@Model.Sort" /><input type="hidden" name="dir" value="@Model.Dir" />
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-primary flex-grow-1" type="submit" data-no-busy>Search</button>
+            <a class="btn btn-outline-secondary" href="/Admin/Clients">Reset</a>
+        </div>
+    </div>
+</form>
+
+<div class="panel">
+    @if (r.Rows.Count == 0)
+    {
+        <p class="empty mb-0">No clients match. Try fewer words, or <a href="/Admin/Clients">reset the search</a>.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-app">
+                <thead>
+                    <tr>
+                        <th aria-sort="@AriaSort("name")"><a class="sort-link" href="@SortUrl("name")">Client@(Arrow("name"))</a></th>
+                        <th aria-sort="@AriaSort("ucc")"><a class="sort-link" href="@SortUrl("ucc")">UCC@(Arrow("ucc"))</a></th>
+                        <th>Email and mobile</th>
+                        <th aria-sort="@AriaSort("type")"><a class="sort-link" href="@SortUrl("type")">Type@(Arrow("type"))</a></th>
+                        <th aria-sort="@AriaSort("registered")"><a class="sort-link" href="@SortUrl("registered")">Registered@(Arrow("registered"))</a></th>
+                        <th aria-sort="@AriaSort("status")"><a class="sort-link" href="@SortUrl("status")">Onboarding@(Arrow("status"))</a></th>
+                        <th>Verification</th>
+                        <th>Investing</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in r.Rows)
+                    {
+                        <tr>
+                            <td><a href="/Admin/Client/@row.ClientId"><strong>@row.FullName</strong></a>@if (row.PrimaryPan is { } pan) { <div class="small text-muted-2 num">PAN @pan</div> }</td>
+                            <td class="num">@row.DemoUcc</td>
+                            <td class="small">@row.Email<br />@row.Mobile</td>
+                            <td>@ClientTypes.Label(row.ClientType)</td>
+                            <td class="small">@Ui.Day(row.CreatedAt)</td>
+                            <td><span class="pill @Ui.StatusTone(row.Status)">@OnboardingStatuses.Label(row.Status)</span><div class="small text-muted-2">step @row.CurrentStep of 7</div></td>
+                            <td class="small">
+                                @row.SectionsVerified of @row.SectionsApplicable verified
+                                @if (row.SectionsNeedingChanges > 0) { <div class="text-danger">@row.SectionsNeedingChanges need changes</div> }
+                            </td>
+                            <td>@if (row.IsInvestmentReady) { <span class="pill good">Ready</span> } else { <span class="pill muted">Not yet</span> }</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-primary" href="/Admin/Client/@row.ClientId">View</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="/Admin/Client/@row.ClientId?tab=onboarding">Review</a>
+                                @if (row.Status != OnboardingStatuses.Rejected) { <a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@row.ClientId/Kyc">Assist</a> }
+                                <a class="btn btn-sm btn-outline-secondary" href="/Reports/Admin/@row.ClientId">Reports</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (r.PageCount > 1)
+        {
+            <nav aria-label="Pages" class="d-flex justify-content-between align-items-center mt-3">
+                <span class="small text-muted-2">Page @r.PageNumber of @r.PageCount</span>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(r.PageNumber <= 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(r.PageNumber - 1)">Previous</a></li>
+                    @for (var i = Math.Max(1, r.PageNumber - 2); i <= Math.Min(r.PageCount, r.PageNumber + 2); i++)
+                    {
+                        <li class="page-item @(i == r.PageNumber ? "active" : "")"><a class="page-link" href="@PageUrl(i)" aria-current="@(i == r.PageNumber ? "page" : null)">@i</a></li>
+                    }
+                    <li class="page-item @(r.PageNumber >= r.PageCount ? "disabled" : "")"><a class="page-link" href="@PageUrl(r.PageNumber + 1)">Next</a></li>
+                </ul>
+            </nav>
+        }
+    }
+</div>

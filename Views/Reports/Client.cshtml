@@ -1,0 +1,130 @@
+@model ClientReportViewModel
+@{
+    var p = Model.Profile;
+    var title = ClientReportViewModel.Reports.First(r => r.Key == Model.Report).Title;
+    ViewData["Title"] = title;
+    var basePath = Model.IsAdminView ? $"/Reports/Admin/{p.ClientId}" : "/Reports";
+    var exportPath = Model.IsAdminView ? $"/Reports/Admin/{p.ClientId}/Export" : "/Reports/Export";
+    var t = Model.Transactions;
+    var filter = $"from={t.From:yyyy-MM-dd}&to={t.To:yyyy-MM-dd}&type={t.Type}";
+    var csv = Model.Report switch { "profile" or "investments" => null, "holdings" => "holdings", _ => Model.Report };
+    var pf = Model.Portfolio;
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+        <p class="eyebrow mb-1">@(Model.IsAdminView ? "Client reports (admin view)" : "My reports") · @p.Client.FullName · <span class="num">@p.Client.DemoUcc</span></p>
+        <h1 class="h3 mb-0">@title</h1>
+    </div>
+    <div class="d-flex gap-2 no-print">
+        @if (Model.IsAdminView) { <a class="btn btn-sm btn-outline-secondary" href="/Admin/Client/@p.ClientId">Client record</a> }
+        @if (csv is not null) { <a class="btn btn-sm btn-outline-secondary" href="@exportPath?report=@csv&@filter">Export CSV</a> }
+        <button type="button" class="btn btn-sm btn-outline-primary" data-print>Print / Save as PDF</button>
+    </div>
+</div>
+<p class="print-only small">Printed @Ui.When(DateTime.UtcNow) from AI Wealth Simulator, an educational simulator with synthetic data.</p>
+<nav class="tabs no-print" aria-label="Reports">
+    @foreach (var (key, name) in ClientReportViewModel.Reports)
+    {
+        <a href="@basePath?report=@key" class="@(key == Model.Report ? "active" : "")" aria-current="@(key == Model.Report ? "page" : null)">@name</a>
+    }
+</nav>
+
+@switch (Model.Report)
+{
+    case "profile":
+        <partial name="_ProfileSections" model="new SectionsView(p, Model.Readiness, SectionsMode.Report)" />
+        break;
+
+    case "onboarding":
+        <div class="panel">
+            <div class="progress-thin mb-2"><span style="width:@Model.Readiness.Score%"></span></div>
+            <p>@Model.Readiness.Score% of applicable sections complete. Status: <span class="pill @Ui.StatusTone(p.Onboarding.Status)">@OnboardingStatuses.Label(p.Onboarding.Status)</span></p>
+            <table class="table table-app">
+                <thead><tr><th>Step</th><th>Done</th></tr></thead>
+                <tbody>@foreach (var s in Model.Steps) { <tr><td>@s.Number. @s.Title</td><td>@(s.IsComplete ? "Yes" : "No")</td></tr> }</tbody>
+            </table>
+            <table class="table table-app mt-3">
+                <thead><tr><th>Section</th><th>Complete</th><th>Missing</th><th>Review</th><th>Last edited by</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Readiness.Sections.Where(s => s.Applies))
+                    {
+                        <tr><td>@s.Label</td><td>@(s.IsComplete ? "Yes" : "No")</td><td class="small">@string.Join("; ", s.MissingItems)</td>
+                            <td><span class="pill @Ui.StatusTone(s.Review.ReviewStatus)">@ReviewStatuses.Label(s.Review.ReviewStatus)</span></td><td>@Ui.EditorLabel(s.Review.LastEditedByRole)</td></tr>
+                    }
+                </tbody>
+            </table>
+            <h2 class="h6 mt-3">Readiness checks</h2>
+            <ol class="checklist">@foreach (var c in Model.Readiness.Checks) { <li class="@(c.Met ? "met" : "unmet")"><span class="mark" aria-hidden="true">@(c.Met ? "✓" : "!")</span><span>@c.Label<span class="detail">@c.Detail</span></span></li> }</ol>
+        </div>
+        break;
+
+    case "verification":
+        <div class="panel">
+            @if (Model.History.Count == 0) { <p class="empty mb-0">No history yet.</p> }
+            <table class="table table-app">
+                <thead><tr><th>When</th><th>Event</th><th>Remarks</th><th>By</th></tr></thead>
+                <tbody>@foreach (var e in Model.History) { <tr><td class="small">@Ui.When(e.CreatedAt)</td><td>@Ui.HistoryLabel(e)</td><td class="small">@e.Remarks</td><td>@(Model.IsAdminView ? e.ActorName : e.ActorRole == EditorRoles.Admin ? "Operations" : "You")</td></tr> }</tbody>
+            </table>
+        </div>
+        break;
+
+    case "investments":
+        if (pf is null || pf.Holdings.Count == 0 && pf.RecentTransactions.Count == 0) { <div class="panel"><p class="empty mb-0">No simulated investments yet.</p></div> break; }
+        <div class="kpi-row mb-3">
+            <div class="kpi"><div class="label">Current value</div><div class="value">@Inr.Compact(pf.CurrentValue)</div></div>
+            <div class="kpi"><div class="label">Invested (cost of units held)</div><div class="value">@Inr.Compact(pf.TotalInvested)</div></div>
+            <div class="kpi"><div class="label">Unrealised profit/loss</div><div class="value @(pf.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(pf.Gain)</div><div class="note">@pf.GainPercent.ToString("0.00")%</div></div>
+            <div class="kpi"><div class="label">Realised profit/loss</div><div class="value">@Inr.Compact(pf.RealizedGain)</div></div>
+        </div>
+        <div class="panel">
+            <h2 class="h6">Allocation</h2>
+            <ul>@foreach (var a in pf.Allocation) { <li>@a.AssetClass: @a.Percent.ToString("0.0")% (@Inr.Compact(a.Value))</li> }</ul>
+            <h2 class="h6">SIPs</h2>
+            <p>@pf.SipPlans.Count(s => s.Status == SipStatuses.Active) active, @Inr.Format(pf.MonthlySipTotal) a month.</p>
+            <h2 class="h6">Goals</h2>
+            <ul class="mb-0">@foreach (var g in pf.Goals) { <li>@g.Name: @Inr.Compact(g.TargetAmountToday) in today's money by @g.TargetYear</li> }</ul>
+        </div>
+        break;
+
+    case "holdings":
+        if (pf is null || pf.Holdings.Count == 0) { <div class="panel"><p class="empty mb-0">No holdings.</p></div> break; }
+        <div class="panel">
+            <table class="table table-app">
+                <thead><tr><th>Scheme</th><th class="num">Units</th><th class="num">NAV</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Unrealised</th><th class="num">Realised</th></tr></thead>
+                <tbody>@foreach (var h in pf.Holdings) { <tr><td>@h.SchemeName</td><td class="num">@h.Units.ToString("N4")</td><td class="num">@h.Nav.ToString("N4")</td><td class="num">@Inr.Format(h.InvestedAmount)</td><td class="num">@Inr.Format(h.CurrentValue)</td><td class="num @(h.Gain >= 0 ? "gain" : "loss")">@Inr.Format(h.Gain)</td><td class="num">@Inr.Format(h.RealizedGain)</td></tr> }</tbody>
+                <tfoot><tr><th>Total</th><th></th><th></th><th class="num">@Inr.Format(pf.TotalInvested)</th><th class="num">@Inr.Format(pf.CurrentValue)</th><th class="num">@Inr.Format(pf.Gain)</th><th class="num">@Inr.Format(pf.RealizedGain)</th></tr></tfoot>
+            </table>
+            <p class="synthetic-note mb-0">Valued at synthetic NAVs of @(pf.NavDate is { } nd ? Ui.Day(nd) : "—").</p>
+        </div>
+        break;
+
+    case "transactions":
+        <form action="@basePath" method="get" class="panel mb-3 no-print">
+            <input type="hidden" name="report" value="transactions" />
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3"><label class="form-label small" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@t.From?.ToString("yyyy-MM-dd")" /></div>
+                <div class="col-md-3"><label class="form-label small" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@t.To?.ToString("yyyy-MM-dd")" /></div>
+                <div class="col-md-3"><label class="form-label small" for="type">Type</label>
+                    <select class="form-select" id="type" name="type"><option value="">All</option>@foreach (var x in TransactionTypes.All) { <option value="@x" selected="@(t.Type == x)">@x</option> }</select></div>
+                <div class="col-md-3"><button class="btn btn-primary w-100" type="submit" data-no-busy>Apply filters</button></div>
+            </div>
+        </form>
+        <div class="panel">
+            <p class="small">@t.Transactions.Count transactions · bought @Inr.Format(t.TotalBought) · redeemed @Inr.Format(t.TotalRedeemed) · realised @Inr.Format(t.RealizedGain)</p>
+            <table class="table table-app">
+                <thead><tr><th>Date</th><th>Scheme</th><th>Type</th><th class="num">Amount</th><th class="num">Units</th><th class="num">NAV</th><th class="num">Realised</th></tr></thead>
+                <tbody>@foreach (var x in t.Transactions) { <tr><td class="small">@Ui.Day(x.TransactionDate)</td><td>@x.SchemeName</td><td>@x.TransactionType</td><td class="num">@Inr.Format(x.Amount)</td><td class="num">@x.Units.ToString("N4")</td><td class="num">@x.Nav.ToString("N4")</td><td class="num">@(x.RealizedGain is { } g ? Inr.Format(g) : "")</td></tr> }</tbody>
+            </table>
+        </div>
+        break;
+
+    case "sip":
+        if (pf is null || pf.SipPlans.Count == 0) { <div class="panel"><p class="empty mb-0">No SIPs.</p></div> break; }
+        <div class="panel">
+            <table class="table table-app">
+                <thead><tr><th>Scheme</th><th class="num">Monthly</th><th>Day</th><th>Started</th><th>Next</th><th>Status</th><th class="num">Paid</th><th class="num">Invested</th></tr></thead>
+                <tbody>@foreach (var s in pf.SipPlans) { <tr><td>@s.SchemeName</td><td class="num">@Inr.Format(s.MonthlyAmount)</td><td>@s.DayOfMonth</td><td>@Ui.Day(s.StartDate)</td><td>@Ui.Day(s.NextInstalmentDate)</td><td>@s.Status</td><td class="num">@s.InstalmentsPaid</td><td class="num">@Inr.Format(s.TotalInvested)</td></tr> }</tbody>
+            </table>
+        </div>
+        break;
+}

@@ -1,0 +1,236 @@
+@model AdminClientDetailViewModel
+@{
+    var p = Model.Profile;
+    var o = p.Onboarding;
+    var status = o.Status;
+    var r = Model.Readiness;
+    ViewData["Title"] = p.Client.FullName;
+    var needsChanges = r.Sections.Count(s => s.Applies && s.Review.ReviewStatus == ReviewStatuses.ChangesRequired);
+    var tabs = new (string Key, string Title, int? Count)[]
+    {
+        ("overview", "Overview", null),
+        ("onboarding", "Sections and review", needsChanges > 0 ? needsChanges : null),
+        ("history", "Verification history", null),
+        ("assistance", "Assisted changes", Model.Assistance.Count(a => a.RequiresClientConfirmation && a.ClientResponse is null) is var n && n > 0 ? n : null),
+        ("activity", "Notes and activity", null),
+        ("portfolio", "Portfolio", null),
+        ("ai", "AI log", null),
+    };
+    var tab = tabs.Any(t => t.Key == Model.Tab) ? Model.Tab : "overview";
+}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+        <p class="eyebrow mb-1"><a href="/Admin/Clients">Clients</a> · <span class="num">@p.Client.DemoUcc</span> · @ClientTypes.Label(p.Client.ClientType)@(p.Client.ClientType == ClientTypes.Joint ? " · " + HoldingModes.Label(p.Client.HoldingMode) : "")</p>
+        <h1 class="h3 mb-1">@p.Client.FullName</h1>
+        <div class="small text-muted-2">@p.Client.Email · @p.Client.Mobile · registered @Ui.When(p.Client.CreatedAt)</div>
+    </div>
+    <div class="text-end">
+        <span class="pill @Ui.StatusTone(status)">@OnboardingStatuses.Label(status)</span>
+        <div class="small text-muted-2 mt-1">@r.Score% complete · step @o.CurrentStep of 7</div>
+        <div class="mt-2 d-flex gap-2 justify-content-end flex-wrap">
+            @if (Model.CanAssist) { <a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@p.ClientId/Kyc">Assist client</a> }
+            <a class="btn btn-sm btn-outline-secondary" href="/Reports/Admin/@p.ClientId">Reports</a>
+        </div>
+    </div>
+</div>
+
+<nav class="tabs" aria-label="Client record">
+    @foreach (var t in tabs)
+    {
+        <a href="/Admin/Client/@p.ClientId?tab=@t.Key" class="@(t.Key == tab ? "active" : "")" aria-current="@(t.Key == tab ? "page" : null)">@t.Title@if (t.Count is { } c) { <span class="count">@c</span> }</a>
+    }
+</nav>
+@Html.AntiForgeryToken()
+
+@if (tab == "overview")
+{
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="panel">
+                <div class="panel-head"><h2>Investment readiness</h2><span class="sub">Worked out on the server from the saved data</span></div>
+                <ol class="checklist">
+                    @foreach (var c in r.Checks)
+                    {
+                        <li class="@(c.Met ? "met" : "unmet")"><span class="mark" aria-hidden="true">@(c.Met ? "✓" : "!")</span>
+                            <span><strong>@c.Label</strong><span class="visually-hidden">@(c.Met ? " (met)" : " (not met)")</span><span class="detail">@c.Detail</span></span></li>
+                    }
+                </ol>
+            </div>
+            <div class="panel">
+                <div class="panel-head"><h2>AI summary</h2><span class="sub">Read-only: it can't verify or approve anything</span></div>
+                <div id="ai-summary" class="small text-muted-2 mb-2">Ask the local AI (or mock mode) to summarise this client's onboarding, missing items and remarks.</div>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-ai-summary="/AI/ClientSummary/@p.ClientId" data-target="ai-summary">Summarise with AI</button>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="panel">
+                <h2 class="h5">Actions</h2>
+                <p class="small text-muted-2">Allowed next: @string.Join(", ", Model.NextStatuses.Select(OnboardingStatuses.Label))@(Model.NextStatuses.Count == 0 ? "none (final)" : "").</p>
+                @if (Model.CanStartReview)
+                {
+                    <form action="/Admin/StartReview" method="post" class="mb-3">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.ClientId" />
+                        <button class="btn btn-primary w-100">Start review</button></form>
+                }
+                @if (status is OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress)
+                {
+                    <form action="/Admin/RequestChanges" method="post" class="mb-3">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.ClientId" />
+                        <label class="form-label small" for="rc">Send back for corrections (sections marked "changes required": @needsChanges)</label>
+                        <input class="form-control form-control-sm mb-2" id="rc" name="remarks" maxlength="500" placeholder="Summary for the client (optional)" />
+                        <button class="btn btn-outline-warning w-100" @(needsChanges > 0 ? "" : "disabled")>Request corrections</button></form>
+                }
+                @if (status == OnboardingStatuses.ChangesRequested)
+                {
+                    <form action="/Admin/ResumeReview" method="post" class="mb-3">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.ClientId" />
+                        <p class="small mb-1">If operations fixed the corrections itself with Assist Client, carry on reviewing without waiting for the client.</p>
+                        <button class="btn btn-outline-primary w-100" @(needsChanges == 0 ? "" : "disabled")>Resume review</button></form>
+                }
+                @if (status == OnboardingStatuses.VerificationInProgress)
+                {
+                    <form action="/Admin/Verify" method="post" class="mb-3">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.ClientId" />
+                        <label class="form-label small" for="vr">Verification remarks</label>
+                        <input class="form-control form-control-sm mb-2" id="vr" name="remarks" maxlength="500" placeholder="All sections checked" />
+                        <button class="btn btn-success w-100" @(r.CanVerify ? "" : "disabled") title="@(r.CanVerify ? "" : "Every section must be complete and verified first")">Verify client</button></form>
+                }
+                @if (status == OnboardingStatuses.Verified)
+                {
+                    <form action="/Admin/MarkReady" method="post" class="mb-3">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.ClientId" />
+                        <label class="form-label small" for="mr">Verification notes (required, kept with the approval)</label>
+                        <textarea class="form-control form-control-sm mb-2" id="mr" name="notes" rows="2" maxlength="500" required minlength="5"></textarea>
+                        <button class="btn btn-success w-100" @(r.CanMarkInvestmentReady ? "" : "disabled")>Mark investment ready</button></form>
+                }
+                @if (status == OnboardingStatuses.InvestmentReady)
+                {
+                    <p class="mb-2"><span class="pill good">Investment ready</span> since @(o.InvestmentReadyAt is { } at ? Ui.When(at) : "") by @o.InvestmentReadyBy.</p>
+                    @if (o.InvestmentReadyNotes is { } notes) { <p class="small">"@notes"</p> }
+                }
+                @if (status == OnboardingStatuses.Rejected)
+                {
+                    <p class="mb-0"><span class="pill bad">Rejected</span> @o.RejectionReason</p>
+                }
+                @if (Model.CanReject)
+                {
+                    <details class="mt-2">
+                        <summary class="small text-danger">Reject application</summary>
+                        <form action="/Admin/Reject" method="post" class="mt-2">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.ClientId" />
+                            <textarea class="form-control form-control-sm mb-2" name="reason" rows="2" maxlength="500" required minlength="10" placeholder="Reason, shown to the client" aria-label="Reason for rejecting"></textarea>
+                            <button class="btn btn-sm btn-danger" data-confirm="Reject this application? This is final.">Reject</button></form>
+                    </details>
+                }
+            </div>
+            <div class="panel">
+                <h2 class="h6">Onboarding steps</h2>
+                <ul class="checklist">
+                    @foreach (var s in Model.Steps) { <li class="@(s.IsComplete ? "met" : "unmet")"><span class="mark" aria-hidden="true">@(s.IsComplete ? "✓" : "")</span><span>@s.Number. @s.Title</span></li> }
+                </ul>
+            </div>
+        </div>
+    </div>
+}
+else if (tab == "onboarding")
+{
+    @if (!Model.CanReviewSections)
+    {
+        <div class="banner info mb-3"><span>Sections can be reviewed while the application is submitted, in review or waiting for changes. It is now '@OnboardingStatuses.Label(status)'.</span></div>
+    }
+    <partial name="_ProfileSections" model="new SectionsView(p, r, SectionsMode.Admin, CanReview: Model.CanReviewSections, CanAssist: Model.CanAssist)" />
+}
+else if (tab == "history")
+{
+    <div class="panel">
+        <div class="panel-head"><h2>Verification history</h2><span class="sub">What the client also sees on their timeline</span></div>
+        <ul class="timeline">
+            @foreach (var e in Model.History)
+            {
+                <li><div>@Ui.HistoryLabel(e)</div>@if (e.Remarks is { } rm) { <div class="remark">@rm</div> }<div class="when">@Ui.When(e.CreatedAt) · @e.ActorName (@e.ActorRole)</div></li>
+            }
+        </ul>
+    </div>
+}
+else if (tab == "assistance")
+{
+    <div class="panel">
+        <div class="panel-head"><h2>Changes made on the client's behalf</h2><span class="sub">Old and new value of every field, with the reason</span></div>
+        @if (Model.Assistance.Count == 0) { <p class="empty mb-0">Operations hasn't changed anything for this client.</p> }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-app">
+                    <thead><tr><th>When</th><th>Admin</th><th>Section</th><th>Field</th><th>Before</th><th>After</th><th>Reason</th><th>Client</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in Model.Assistance)
+                        {
+                            <tr><td class="small">@Ui.When(a.CreatedAt)</td><td>@a.AdminName</td><td>@Sections.Label(a.SectionCode)</td><td>@a.FieldName</td>
+                                <td>@(a.OldValue ?? "—")</td><td><strong>@(a.NewValue ?? "—")</strong></td><td class="small">@a.Reason</td>
+                                <td>@if (!a.RequiresClientConfirmation) { <span class="small text-muted-2">not asked</span> }
+                                    else if (a.ClientResponse is null) { <span class="pill info">Waiting</span> }
+                                    else { <span class="pill @Ui.StatusTone(a.ClientResponse)">@a.ClientResponse</span>@if (a.ClientComment is { } cc) { <div class="small">"@cc"</div> } }</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+else if (tab == "activity")
+{
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <form action="/Admin/AddNote" method="post" class="panel">
+                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.ClientId" />
+                <h2 class="h6">Add an internal note</h2>
+                <p class="small text-muted-2">Only operations sees these.</p>
+                <textarea class="form-control mb-2" name="note" rows="3" maxlength="1000" required minlength="3" aria-label="Note"></textarea>
+                <button class="btn btn-primary btn-sm">Add note</button>
+            </form>
+        </div>
+        <div class="col-lg-7">
+            <div class="panel">
+                <h2 class="h6">Notes and admin activity</h2>
+                <ul class="timeline mt-2">
+                    @foreach (var a in Model.Activity)
+                    {
+                        <li><div>@(a.Action == AdminActions.Note ? "Note" : a.Action switch { AdminActions.ViewedClient => "Viewed the record", AdminActions.ViewedDocument => "Opened a document", AdminActions.ExportedReport => "Exported a report", AdminActions.AiSummary => "AI summary", _ => a.Action })</div>
+                            @if (a.Details is { } det) { <div class="remark">@det</div> }<div class="when">@Ui.When(a.CreatedAt) · @a.AdminName</div></li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+}
+else if (tab == "portfolio")
+{
+    @if (Model.Portfolio is not { } pf)
+    {
+        <div class="panel"><p class="empty mb-0">Investing isn't switched on for this client yet.</p></div>
+    }
+    else
+    {
+        <div class="kpi-row mb-3">
+            <div class="kpi"><div class="label">Current value</div><div class="value">@Inr.Compact(pf.CurrentValue)</div></div>
+            <div class="kpi"><div class="label">Invested</div><div class="value">@Inr.Compact(pf.TotalInvested)</div></div>
+            <div class="kpi"><div class="label">Unrealised gain</div><div class="value @(pf.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(pf.Gain)</div></div>
+            <div class="kpi"><div class="label">Realised gain</div><div class="value">@Inr.Compact(pf.RealizedGain)</div></div>
+        </div>
+        <div class="panel">
+            <table class="table table-app">
+                <thead><tr><th>Scheme</th><th class="num">Units</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Gain</th></tr></thead>
+                <tbody>@foreach (var h in pf.Holdings) { <tr><td>@h.SchemeName</td><td class="num">@h.Units.ToString("N4")</td><td class="num">@Inr.Format(h.InvestedAmount)</td><td class="num">@Inr.Format(h.CurrentValue)</td><td class="num @(h.Gain >= 0 ? "gain" : "loss")">@Inr.Format(h.Gain)</td></tr> }</tbody>
+            </table>
+            <a class="btn btn-sm btn-outline-secondary" href="/Reports/Admin/@p.ClientId?report=holdings">Full reports</a>
+        </div>
+    }
+}
+else if (tab == "ai")
+{
+    <div class="panel">
+        <div class="panel-head"><h2>AI requests</h2><span class="sub">Every AI answer about this client is logged</span></div>
+        @if (Model.AiLog.Count == 0) { <p class="empty mb-0">No AI requests yet.</p> }
+        else
+        {
+            <table class="table table-app">
+                <thead><tr><th>When</th><th>Feature</th><th>Mode</th><th>Question</th><th>Tools</th><th class="num">Flagged figures</th><th class="num">Time</th></tr></thead>
+                <tbody>@foreach (var l in Model.AiLog) { <tr><td class="small">@Ui.When(l.CreatedAt)</td><td>@l.Feature</td><td>@(l.Mode == AiModes.LocalModel ? l.ModelName : "Mock")</td><td class="small">@l.Question</td><td class="small">@l.ToolsUsed</td><td class="num">@l.UnverifiedFigures</td><td class="num">@((l.DurationMs / 1000.0).ToString("0.0")) s</td></tr> }</tbody>
+            </table>
+        }
+    </div>
+}

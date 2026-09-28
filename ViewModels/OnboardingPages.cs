@@ -99,6 +99,14 @@ public sealed class ClientDashboardViewModel
     public IEnumerable<ClientDocument> RejectedDocuments => Profile.Documents.Where(d => d.ReviewStatus == DocumentReviewStatuses.Rejected);
 }
 
+/// <summary>
+/// How the shared "_ProfileSections" partial shows an application: the client's review (with Edit links), the admin's
+/// record (with a review box and Assist link per section), or a read-only report.
+/// </summary>
+public sealed record SectionsView(ClientProfile Profile, ReadinessResult Readiness, SectionsMode Mode, bool CanEdit = false, bool CanReview = false, bool CanAssist = false);
+
+public enum SectionsMode { ClientReview, Admin, Report }
+
 /// <summary>Maps saved data back into the forms, so a page opens with what is already there.</summary>
 public static class OnboardingForms
 {

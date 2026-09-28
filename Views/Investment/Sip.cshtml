@@ -1,0 +1,81 @@
+@model SipPageViewModel
+@{
+    ViewData["Title"] = "SIPs";
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">Simulated investing</p><h1 class="h3 mb-0">Systematic investment plans (SIPs)</h1></div>
+    <a class="btn btn-outline-secondary btn-sm" href="/Investment/Calculator">SIP calculator</a>
+</div>
+<partial name="_Blocked" model="Model.BlockedReason" />
+@if (Model.DueInstalments > 0 && Model.CanInvest)
+{
+    <form action="/Investment/RunSip" method="post" class="banner info mb-3">
+        @Html.AntiForgeryToken()
+        <span><strong>@Model.DueInstalments SIP instalment@(Model.DueInstalments == 1 ? " is" : "s are") due.</strong> The simulator pays each at its own day's NAV when you run them.</span>
+        <button class="btn btn-sm btn-primary" type="submit">Pay due instalments</button>
+    </form>
+}
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="panel">
+            <div class="panel-head"><h2>Your SIPs</h2><span class="sub">@Inr.Format(Model.Plans.Where(p => p.Status == SipStatuses.Active).Sum(p => p.MonthlyAmount)) a month active</span></div>
+            @if (Model.Plans.Count == 0) { <p class="empty mb-0">No SIPs yet.</p> }
+            else
+            {
+                <table class="table table-app">
+                    <thead><tr><th>Scheme</th><th class="num">Monthly</th><th>Next</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Model.Plans)
+                        {
+                            <tr>
+                                <td>@p.SchemeName<div class="small text-muted-2">day @p.DayOfMonth, since @Ui.Day(p.StartDate)</div></td>
+                                <td class="num">@Inr.Format(p.MonthlyAmount)</td>
+                                <td class="small">@(p.Status == SipStatuses.Cancelled ? "—" : Ui.Day(p.NextInstalmentDate))</td>
+                                <td class="num">@p.InstalmentsPaid<div class="small text-muted-2">@Inr.Compact(p.TotalInvested)</div></td>
+                                <td><span class="pill @Ui.StatusTone(p.Status)">@p.Status</span></td>
+                                <td class="text-end text-nowrap">
+                                    @if (p.Status != SipStatuses.Cancelled)
+                                    {
+                                        <form action="/Investment/SipStatus" method="post" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.SipPlanId" />
+                                            @if (p.Status == SipStatuses.Active) { <button class="btn btn-sm btn-outline-secondary" name="status" value="@SipStatuses.Paused">Pause</button> }
+                                            else { <button class="btn btn-sm btn-outline-primary" name="status" value="@SipStatuses.Active">Resume</button> }
+                                            <button class="btn btn-sm btn-outline-danger" name="status" value="@SipStatuses.Cancelled" data-confirm="Cancel this SIP? Past instalments stay invested.">Cancel</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    <div class="col-lg-5">
+        @if (Model.CanInvest)
+        {
+            <form action="/Investment/CreateSip" method="post" class="panel" novalidate>
+                @Html.AntiForgeryToken()
+                <h2 class="h5 mb-3">Start a SIP</h2>
+                <div class="mb-3">
+                    <label class="form-label" for="sipScheme">Scheme</label>
+                    <select class="form-select" id="sipScheme" name="Input.SchemeId" required>
+                        <option value="">Choose…</option>
+                        @foreach (var s in Model.Schemes) { <option value="@s.SchemeId">@s.SchemeName (@s.RiskLevel, min @Inr.Format(s.MinSipAmount))</option> }
+                    </select>
+                </div>
+                <div class="row g-3">
+                    <div class="col-6"><label asp-for="Input.MonthlyAmount" class="form-label"></label><input asp-for="Input.MonthlyAmount" class="form-control" type="number" min="100" step="100" /></div>
+                    <div class="col-6"><label asp-for="Input.DayOfMonth" class="form-label"></label><input asp-for="Input.DayOfMonth" class="form-control" type="number" min="1" max="28" /></div>
+                    <div class="col-12"><label asp-for="Input.StartDate" class="form-label"></label><input asp-for="Input.StartDate" class="form-control" type="date" /></div>
+                </div>
+                <div class="form-check mt-3">
+                    <input asp-for="Input.AcknowledgeRisk" class="form-check-input" />
+                    <label asp-for="Input.AcknowledgeRisk" class="form-check-label small"></label>
+                    <div class="form-text">Needed only if the scheme is riskier than your @(Model.RiskProfile ?? "") profile.</div>
+                </div>
+                <button class="btn btn-primary w-100 mt-3" type="submit">Set up SIP</button>
+                <p class="synthetic-note mt-2 mb-0">Simulated: no bank mandate is created and no money moves.</p>
+            </form>
+        }
+    </div>
+</div>

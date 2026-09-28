@@ -1,0 +1,67 @@
+@model PortfolioViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Holdings and P&L";
+    ViewData["Charts"] = Model.Holdings.Count > 0;
+    ViewBag.AiConfigured = ViewBag.AiConfigured ?? false;
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">Simulated portfolio</p><h1 class="h3 mb-0">Holdings and profit/loss</h1></div>
+    <a class="btn btn-outline-secondary btn-sm" href="/Reports?report=holdings">Report and CSV</a>
+</div>
+<partial name="_Blocked" model="Model.Readiness.IsReadyToInvest ? null : Model.Readiness.NextAction" />
+<div class="kpi-row mb-3">
+    <div class="kpi"><div class="label">Current value</div><div class="value">@Inr.Compact(Model.CurrentValue)</div><div class="note">@(Model.NavDate is { } d ? "at the NAV of " + Ui.Day(d) : "no holdings")</div></div>
+    <div class="kpi"><div class="label">Invested</div><div class="value">@Inr.Compact(Model.TotalInvested)</div><div class="note">cost of the units you hold</div></div>
+    <div class="kpi"><div class="label">Unrealised profit/loss</div><div class="value @(Model.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(Model.Gain)</div><div class="note">@Model.GainPercent.ToString("0.00")% on cost, on paper until you redeem</div></div>
+    <div class="kpi"><div class="label">Realised profit/loss</div><div class="value @(Model.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Compact(Model.RealizedGain)</div><div class="note">booked by redemptions</div></div>
+</div>
+@if (Model.Holdings.Count == 0)
+{
+    <div class="panel"><p class="empty mb-0">No holdings yet. <a href="/Investment/Schemes">Browse schemes</a>.</p></div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="panel">
+                <div class="table-responsive">
+                    <table class="table table-app">
+                        <thead><tr><th>Scheme</th><th class="num">Units</th><th class="num">NAV</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Unrealised</th><th class="num">Realised</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var h in Model.Holdings)
+                            {
+                                <tr>
+                                    <td><a href="/Investment/Scheme/@h.SchemeId">@h.SchemeName</a><div class="small text-muted-2"><span class="swatch" style="background:@Ui.AssetColor(h.AssetClass)"></span>@h.AssetClass · @h.RiskLevel</div></td>
+                                    <td class="num">@h.Units.ToString("N4")</td>
+                                    <td class="num">@h.Nav.ToString("N4")</td>
+                                    <td class="num">@Inr.Format(h.InvestedAmount)</td>
+                                    <td class="num">@Inr.Format(h.CurrentValue)</td>
+                                    <td class="num @(h.Gain >= 0 ? "gain" : "loss")">@Inr.Format(h.Gain)<div class="small">@h.GainPercent.ToString("0.0")%</div></td>
+                                    <td class="num">@(h.RealizedGain != 0 ? Inr.Format(h.RealizedGain) : "—")</td>
+                                    <td class="text-end text-nowrap">
+                                        @if (Model.Readiness.IsReadyToInvest)
+                                        {
+                                            <a class="btn btn-sm btn-outline-primary" href="/Investment/Trade?schemeId=@h.SchemeId">Buy</a>
+                                            <a class="btn btn-sm btn-outline-secondary" href="/Investment/Trade?schemeId=@h.SchemeId&type=Redemption">Redeem</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot><tr><th>Total</th><th></th><th></th><th class="num">@Inr.Format(Model.TotalInvested)</th><th class="num">@Inr.Format(Model.CurrentValue)</th><th class="num @(Model.Gain >= 0 ? "gain" : "loss")">@Inr.Format(Model.Gain)</th><th class="num">@Inr.Format(Model.RealizedGain)</th><th></th></tr></tfoot>
+                    </table>
+                </div>
+                <p class="small text-muted-2 mb-0"><strong>How the profit is worked out:</strong> invested is what the units you still hold cost (average cost). When you redeem, the units sold take their share of that cost, and the difference from what you received is your realised profit.</p>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="panel">
+                <h2 class="h6">Asset allocation</h2>
+                <div class="chart-box small"><canvas role="img" aria-label="Allocation by asset class"
+                    data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = Model.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = Model.Allocation.Select(a => a.Value) } } })'></canvas></div>
+                <ul class="small mt-2 mb-0">@foreach (var a in Model.Allocation) { <li>@a.AssetClass: @a.Percent.ToString("0.0")% (@Inr.Compact(a.Value))</li> }</ul>
+            </div>
+        </div>
+    </div>
+}

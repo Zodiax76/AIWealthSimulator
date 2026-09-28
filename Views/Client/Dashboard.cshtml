@@ -1,0 +1,145 @@
+@model ClientDashboardViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["Charts"] = Model.Portfolio is { Holdings.Count: > 0 };
+    ViewBag.AiConfigured = Model.AiAvailable;
+    var p = Model.Profile;
+    var portfolio = Model.Portfolio;
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+        <p class="eyebrow mb-1">@p.Client.DemoUcc · @ClientTypes.Label(p.Client.ClientType)@(p.Client.RiskProfile is { } rp ? " · " + rp + " risk profile" : "")</p>
+        <h1 class="h3 mb-0">Hello, @p.Client.FullName.Split(' ')[0]</h1>
+    </div>
+    <span class="pill @Ui.StatusTone(Model.Status)">@OnboardingStatuses.Label(Model.Status)</span>
+</div>
+
+@* What the client needs to do, most urgent first *@
+@foreach (var batch in Model.PendingConfirmations)
+{
+    var first = batch.First();
+    <div class="panel mb-3" style="border-color: var(--info)">
+        <h2 class="h6 mb-1">Operations updated your @Sections.Label(first.SectionCode).ToLowerInvariant(). Please confirm.</h2>
+        <p class="small mb-2">@first.AdminName on @Ui.When(first.CreatedAt): "@first.Reason"</p>
+        <table class="table table-app mb-2">
+            <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+            <tbody>@foreach (var e in batch) { <tr><td>@e.FieldName</td><td>@(e.OldValue ?? "—")</td><td><strong>@(e.NewValue ?? "—")</strong></td></tr> }</tbody>
+        </table>
+        <form action="/Onboarding/Respond" method="post" class="d-flex gap-2 flex-wrap align-items-center">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="batchId" value="@batch.Key" />
+            <button class="btn btn-sm btn-success" name="confirmed" value="true">Yes, this is correct</button>
+            <input class="form-control form-control-sm" style="max-width: 22rem" name="comment" maxlength="500" placeholder="If it's wrong, tell us what should change" aria-label="What is wrong" />
+            <button class="btn btn-sm btn-outline-danger" name="confirmed" value="false">It's wrong</button>
+        </form>
+    </div>
+}
+@if (Model.Corrections.Any() || Model.RejectedDocuments.Any())
+{
+    <div class="panel mb-3" style="border-color: var(--warn)">
+        <h2 class="h6">Operations asked for these corrections</h2>
+        <ul class="mb-2">
+            @foreach (var s in Model.Corrections) { <li><strong>@s.Label:</strong> @s.Review.ReviewRemarks</li> }
+            @foreach (var d in Model.RejectedDocuments.Where(d => Model.Corrections.All(c => c.Code != Sections.Documents))) { <li><strong>@DocumentTypes.Label(d.DocumentType):</strong> @d.ReviewRemarks</li> }
+        </ul>
+        <a class="btn btn-sm btn-primary" href="/Onboarding">Make the corrections</a>
+    </div>
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-8">
+        <div class="panel h-100">
+            <div class="panel-head">
+                <h2>Your onboarding</h2>
+                <span class="sub">@Model.Readiness.Score% of details complete</span>
+            </div>
+            <div class="progress-thin mb-3" role="progressbar" aria-valuenow="@Model.Readiness.Score" aria-valuemin="0" aria-valuemax="100" aria-label="Onboarding complete"><span style="width:@Model.Readiness.Score%"></span></div>
+            <ol class="stepper mb-3" aria-label="Onboarding steps">
+                @foreach (var s in Model.Steps)
+                {
+                    var action = OnboardingPage.StepPages.First(x => x.Step == s.Number).Action;
+                    <li class="@(s.IsComplete ? "done" : "")"><a href="@(s.Number == 1 ? "#" : "/Onboarding/" + action)">@s.Title</a>@if (s.IsComplete) { <span class="visually-hidden">(done)</span> }</li>
+                }
+            </ol>
+            @if (Model.Readiness.NextAction is { } next)
+            {
+                <div class="banner info"><span><strong>Next:</strong> @next</span>
+                    @if (OnboardingStatuses.ClientCanEdit(Model.Status)) { <a class="btn btn-sm btn-primary" href="/Onboarding">Continue</a> }
+                </div>
+            }
+            else
+            {
+                <div class="banner info"><span><strong>You're ready to invest.</strong> Simulated investing was switched on@(p.Onboarding.InvestmentReadyAt is { } at ? " on " + Ui.When(at) : "").</span>
+                    <a class="btn btn-sm btn-primary" href="/Investment/Schemes">Browse schemes</a></div>
+            }
+            <h3 class="h6 mt-3">Verification by operations</h3>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var s in Model.Readiness.Sections.Where(s => s.Applies))
+                {
+                    <span class="pill @Ui.StatusTone(s.Review.ReviewStatus)">@s.Label: @ReviewStatuses.Label(s.Review.ReviewStatus)</span>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel h-100">
+            <h2 class="h6">Recent activity</h2>
+            @if (Model.History.Count == 0) { <p class="small text-muted-2">Nothing yet.</p> }
+            <ul class="timeline mt-2">
+                @foreach (var e in Model.History)
+                {
+                    <li><div>@Ui.HistoryLabel(e)</div>@if (e.Remarks is { } rm) { <div class="remark">@rm</div> }<div class="when">@Ui.When(e.CreatedAt) · @(e.ActorRole == EditorRoles.Admin ? "Operations" : "You")</div></li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@if (portfolio is not null)
+{
+    var noRisk = p.Client.RiskProfile is null;
+    <div class="kpi-row mb-3">
+        <div class="kpi"><div class="label">Current value</div><div class="value">@Inr.Compact(portfolio.CurrentValue)</div><div class="note">at NAV of @(portfolio.NavDate is { } nd ? Ui.Day(nd) : "—")</div></div>
+        <div class="kpi"><div class="label">Invested (cost of units held)</div><div class="value">@Inr.Compact(portfolio.TotalInvested)</div><div class="note">@portfolio.Holdings.Count schemes</div></div>
+        <div class="kpi"><div class="label">Unrealised gain</div><div class="value @(portfolio.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(portfolio.Gain)</div><div class="note">@portfolio.GainPercent.ToString("0.0")% on cost</div></div>
+        <div class="kpi"><div class="label">Realised gain</div><div class="value @(portfolio.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Compact(portfolio.RealizedGain)</div><div class="note">SIPs: @Inr.Format(portfolio.MonthlySipTotal) a month</div></div>
+    </div>
+    @if (noRisk)
+    {
+        <div class="banner warn mb-3"><span>Complete the short <a href="/Investment/RiskProfile">risk questionnaire</a> before your first investment.</span></div>
+    }
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="panel">
+                <div class="panel-head"><h2>Holdings</h2><a class="sub" href="/Investment/Holdings">Details and P&amp;L</a></div>
+                @if (portfolio.Holdings.Count == 0)
+                {
+                    <p class="empty mb-0">No investments yet. <a href="/Investment/Schemes">Pick a scheme</a> to make your first simulated purchase.</p>
+                }
+                else
+                {
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-5"><div class="chart-box small"><canvas aria-label="Allocation by asset class" role="img"
+                            data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = portfolio.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = portfolio.Allocation.Select(a => a.Value) } } })'></canvas></div></div>
+                        <div class="col-md-7">
+                            <table class="table table-app">
+                                <thead><tr><th>Scheme</th><th class="num">Value</th><th class="num">Gain</th></tr></thead>
+                                <tbody>
+                                    @foreach (var h in portfolio.Holdings)
+                                    {
+                                        <tr><td>@h.SchemeName.Replace(" - Direct Growth", "")</td><td class="num">@Inr.Compact(h.CurrentValue)</td><td class="num @(h.Gain >= 0 ? "gain" : "loss")">@h.GainPercent.ToString("0.0")%</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <p class="synthetic-note mb-0">Values use synthetic NAVs generated by the simulator, not real market prices.</p>
+                }
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <partial name="_Copilot" model="portfolio" />
+        </div>
+    </div>
+}

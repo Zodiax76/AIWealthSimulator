@@ -1,0 +1,25 @@
+@model RiskProfileInput
+@{
+    ViewData["Title"] = "Risk questionnaire";
+}
+<form action="/Investment/RiskProfile" method="post" class="panel p-4" style="max-width: 760px; margin: 0 auto" novalidate>
+    @Html.AntiForgeryToken()
+    <p class="eyebrow mb-1">Five questions · about a minute</p>
+    <h1 class="h4">Your risk profile</h1>
+    <p class="small text-muted-2">The answer decides which schemes suit you (the SEBI riskometer ceiling for your profile). Schemes above it ask you to confirm before investing.</p>
+    <div asp-validation-summary="All" class="alert alert-danger py-2" role="alert"></div>
+    @foreach (var (property, question, answers) in RiskProfileInput.Questions)
+    {
+        <fieldset class="mb-3">
+            <legend class="form-label fw-semibold fs-6">@question</legend>
+            @for (var i = 0; i < answers.Length; i++)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="@property" id="@property-@i" value="@(i + 1)" required />
+                    <label class="form-check-label" for="@property-@i">@answers[i]</label>
+                </div>
+            }
+        </fieldset>
+    }
+    <button class="btn btn-primary" type="submit">See my profile</button>
+</form>

@@ -1,0 +1,193 @@
+@model SectionsView
+@{
+    var p = Model.Profile;
+    var admin = Model.Mode == SectionsMode.Admin;
+    string EditUrl(string section)
+    {
+        var action = section switch
+        {
+            Sections.Registration => "Registration",
+            Sections.Kyc => "Kyc",
+            Sections.Personal or Sections.JointHolders or Sections.Nri or Sections.Guardian => "Personal",
+            Sections.Nominees => "Nominees",
+            Sections.Bank => "Bank",
+            _ => "Documents",
+        };
+        return admin ? $"/Admin/Assist/{p.ClientId}/{action}" : section == Sections.Registration ? "" : $"/Onboarding/{action}";
+    }
+    string D(DateTime? d) => d is null ? "—" : Ui.Day(d.Value);
+    string V(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
+}
+@foreach (var s in Model.Readiness.Sections)
+{
+    if (!s.Applies && s.Code is Sections.JointHolders or Sections.Nri or Sections.Guardian) { continue; }
+    var r = s.Review;
+    <section class="section-card @(s.Applies ? "" : "na")" id="@s.Code" aria-labelledby="h-@s.Code">
+        <header>
+            <h3 id="h-@s.Code">@s.Label</h3>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                @if (!s.Applies)
+                {
+                    <span class="pill muted">Not applicable</span>
+                }
+                else
+                {
+                    <span class="pill @(s.IsComplete ? "good" : "bad")">@(s.IsComplete ? "Complete" : "Incomplete")</span>
+                    <span class="pill @Ui.StatusTone(r.ReviewStatus)">@ReviewStatuses.Label(r.ReviewStatus)</span>
+                    @if (r.LastEditedByRole == EditorRoles.Admin) { <span class="assisted-tag">Assisted</span> }
+                    @if (r.AwaitingClientConfirmation) { <span class="pill info">Awaiting client confirmation</span> }
+                }
+                @if (s.Applies && Model.CanEdit && EditUrl(s.Code) is { Length: > 0 } url)
+                {
+                    <a class="btn btn-sm btn-outline-secondary" href="@url">Edit</a>
+                }
+                @if (s.Applies && admin && Model.CanAssist)
+                {
+                    <a class="btn btn-sm btn-outline-warning" href="@EditUrl(s.Code)">Assist client</a>
+                }
+            </div>
+        </header>
+        <div class="body">
+            @if (s.MissingItems.Count > 0)
+            {
+                <p class="missing mb-2">Missing: @string.Join("; ", s.MissingItems)</p>
+            }
+            @switch (s.Code)
+            {
+                case Sections.Registration:
+                    <dl class="facts">
+                        <div><dt>Name</dt><dd>@p.Client.FullName</dd></div>
+                        <div><dt>Email</dt><dd>@p.Client.Email</dd></div>
+                        <div><dt>Mobile</dt><dd>@V(p.Client.Mobile)</dd></div>
+                        <div><dt>Registered</dt><dd>@Ui.When(p.Client.CreatedAt)</dd></div>
+                    </dl>
+                    break;
+                case Sections.Kyc:
+                    <dl class="facts">
+                        <div><dt>Demo UCC</dt><dd class="num">@p.Client.DemoUcc</dd></div>
+                        <div><dt>Client type</dt><dd>@ClientTypes.Label(p.Client.ClientType)</dd></div>
+                        <div><dt>Name as on PAN</dt><dd>@V(p.Primary?.FullName)</dd></div>
+                        <div><dt>Date of birth</dt><dd>@D(p.Primary?.DateOfBirth)@(p.Primary is { } pr ? $" (age {OnboardingRequirements.Age(pr.DateOfBirth, DateTime.Today)})" : "")</dd></div>
+                        <div><dt>Gender</dt><dd>@V(p.Primary?.Gender)</dd></div>
+                        <div><dt>Demo PAN</dt><dd class="num">@V(p.Primary?.PanDemo)</dd></div>
+                        @if (p.Client.ClientType == ClientTypes.Joint) { <div><dt>Mode of holding</dt><dd>@HoldingModes.Label(p.Client.HoldingMode)</dd></div> }
+                    </dl>
+                    break;
+                case Sections.Personal:
+                    var d = p.Personal;
+                    <dl class="facts">
+                        <div><dt>Father's or spouse's name</dt><dd>@V(d?.FatherOrSpouseName)</dd></div>
+                        <div><dt>Occupation</dt><dd>@(d is null ? "—" : Occupations.Label(d.Occupation))</dd></div>
+                        <div><dt>Income</dt><dd>@V(d?.AnnualIncomeBand)</dd></div>
+                        <div><dt>Address in India</dt><dd>@(d?.AddressLine1 is null ? "—" : $"{d.AddressLine1}{(d.AddressLine2 is null ? "" : ", " + d.AddressLine2)}, {d.City}, {d.State} {d.Pincode}")</dd></div>
+                        <div><dt>Tax resident in</dt><dd>@V(d?.TaxResidency)</dd></div>
+                    </dl>
+                    break;
+                case Sections.JointHolders:
+                    if (!p.JointHolders.Any()) { <p class="mb-0 text-muted-2">No joint holders yet.</p> }
+                    foreach (var h in p.JointHolders)
+                    {
+                        <dl class="facts mb-2">
+                            <div><dt>@OnboardingService.HolderLabel(h.HolderRole)</dt><dd>@h.FullName @if (h.EnteredByRole == EditorRoles.Admin) { <span class="assisted-tag">Assisted</span> }</dd></div>
+                            <div><dt>Date of birth</dt><dd>@D(h.DateOfBirth)</dd></div>
+                            <div><dt>Demo PAN</dt><dd class="num">@V(h.PanDemo)</dd></div>
+                            <div><dt>Relationship</dt><dd>@V(h.RelationshipToPrimary)</dd></div>
+                        </dl>
+                    }
+                    break;
+                case Sections.Guardian:
+                    var g = p.Guardian;
+                    <dl class="facts">
+                        <div><dt>Guardian</dt><dd>@V(g?.FullName)</dd></div>
+                        <div><dt>Relationship</dt><dd>@V(g?.RelationshipToPrimary)</dd></div>
+                        <div><dt>Date of birth</dt><dd>@D(g?.DateOfBirth)</dd></div>
+                        <div><dt>Demo PAN</dt><dd class="num">@V(g?.PanDemo)</dd></div>
+                    </dl>
+                    break;
+                case Sections.Nri:
+                    var n = p.Nri;
+                    <dl class="facts">
+                        <div><dt>Account type</dt><dd>@V(n?.NriAccountType)</dd></div>
+                        <div><dt>Country of residence</dt><dd>@V(n?.CountryOfResidence)</dd></div>
+                        <div><dt>Overseas address</dt><dd>@(n is null ? "—" : $"{n.OverseasAddress}, {n.OverseasCity}")</dd></div>
+                        <div><dt>Demo passport</dt><dd class="num">@V(n?.PassportNumberDemo)</dd></div>
+                    </dl>
+                    break;
+                case Sections.Nominees:
+                    if (p.Onboarding.NomineeDecision == NomineeDecisions.OptOut) { <p class="mb-0">Opted out of nomination.</p> }
+                    else if (p.Nominees.Count == 0) { <p class="mb-0 text-muted-2">No nominees yet.</p> }
+                    else
+                    {
+                        <ul class="mb-0">
+                            @foreach (var x in p.Nominees)
+                            {
+                                <li>@x.FullName (@x.Relationship, born @Ui.Day(x.DateOfBirth)): @x.SharePercent.ToString("0.##")%@(x.GuardianName is null ? "" : $", guardian {x.GuardianName}")</li>
+                            }
+                        </ul>
+                    }
+                    break;
+                case Sections.Bank:
+                    var b = p.Bank;
+                    <dl class="facts">
+                        <div><dt>Bank</dt><dd>@V(b?.BankName)</dd></div>
+                        <div><dt>Account</dt><dd class="num">@(b?.MaskedAccountNumber ?? "—")</dd></div>
+                        <div><dt>IFSC</dt><dd class="num">@V(b?.Ifsc)</dd></div>
+                        <div><dt>Type</dt><dd>@V(b?.AccountType)</dd></div>
+                        <div><dt>Holder</dt><dd>@V(b?.AccountHolderName)</dd></div>
+                    </dl>
+                    break;
+                case Sections.Documents:
+                    foreach (var type in OnboardingRequirements.AllowedDocuments(p.Client.ClientType))
+                    {
+                        var doc = p.Document(type);
+                        <div class="doc-row">
+                            <div>
+                                <span class="name">@DocumentTypes.Label(type)</span>
+                                @if (doc is null) { <span class="meta">not uploaded</span> }
+                                else
+                                {
+                                    <span class="meta">
+                                        · <a href="@(Model.Mode == SectionsMode.ClientReview ? $"/Onboarding/Document/{doc.DocumentId}" : $"/Admin/Document?clientId={p.ClientId}&id={doc.DocumentId}")">@doc.OriginalFileName</a>
+                                        @if (doc.UploadedByRole == EditorRoles.Admin) { <span class="assisted-tag">Assisted</span> }
+                                    </span>
+                                    <span class="pill @Ui.StatusTone(doc.ReviewStatus)">@doc.ReviewStatus</span>
+                                    @if (doc.ReviewRemarks is { } dr) { <div class="small text-danger">@dr</div> }
+                                }
+                            </div>
+                            @if (admin && Model.CanReview && doc is not null)
+                            {
+                                <form action="/Admin/ReviewDocument" method="post" class="d-flex gap-1 align-items-center flex-wrap justify-content-end">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@p.ClientId" /><input type="hidden" name="documentId" value="@doc.DocumentId" />
+                                    <input class="form-control form-control-sm" style="width:12rem" name="remarks" maxlength="500" placeholder="Remark (needed to reject)" aria-label="Remark for @DocumentTypes.Label(type)" />
+                                    <button class="btn btn-sm btn-outline-success" name="decision" value="accept">Accept</button>
+                                    <button class="btn btn-sm btn-outline-danger" name="decision" value="reject">Reject</button>
+                                </form>
+                            }
+                        </div>
+                    }
+                    break;
+            }
+            @if (r.ReviewRemarks is { } remarks && s.Applies)
+            {
+                <p class="small mt-2 mb-0"><strong>Operations:</strong> @remarks</p>
+            }
+            @if (r.ReviewedBy is { } by && s.Applies && r.ReviewStatus != ReviewStatuses.PendingReview)
+            {
+                <p class="small text-muted-2 mt-1 mb-0">Reviewed by @by@(r.ReviewedAt is { } at ? " on " + Ui.When(at) : "")</p>
+            }
+        </div>
+        @if (admin && Model.CanReview && s.Applies)
+        {
+            <form action="/Admin/ReviewSection" method="post" class="review-box d-flex gap-2 align-items-center flex-wrap">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@p.ClientId" /><input type="hidden" name="section" value="@s.Code" />
+                <label class="visually-hidden" for="remarks-@s.Code">Remark for @s.Label</label>
+                <input class="form-control form-control-sm flex-grow-1" style="min-width:14rem" id="remarks-@s.Code" name="remarks" maxlength="500" placeholder="Remark for the client (required when asking for changes)" />
+                <button class="btn btn-sm btn-success" name="decision" value="verify" @(s.IsComplete && !r.AwaitingClientConfirmation ? "" : "disabled")
+                        title="@(s.IsComplete ? r.AwaitingClientConfirmation ? "Waiting for the client to confirm" : "Mark this section verified" : "Incomplete sections can't be verified")">Verify</button>
+                <button class="btn btn-sm btn-outline-danger" name="decision" value="changes">Request changes</button>
+            </form>
+        }
+    </section>
+}

@@ -60,13 +60,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
+var loginsPerMinute = builder.Configuration.GetValue("Security:LoginAttemptsPerMinute", 10);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     // Slows password guessing: 10 attempts a minute per client IP (on top of the per-account lockout).
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = loginsPerMinute, Window = TimeSpan.FromMinutes(1) }));
     // Each AI answer keeps the PC's CPU busy for a while: 12 a minute per signed-in user (keyed on the user id,
     // which is only available because UseRateLimiter runs after UseAuthentication).
     o.AddPolicy("ai", ctx => RateLimitPartition.GetFixedWindowLimiter(

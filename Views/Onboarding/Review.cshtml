@@ -1,0 +1,53 @@
+@model ReviewPage
+@{
+    ViewData["Title"] = "Review and submit";
+    var status = Model.Profile.Onboarding.Status;
+    var canSubmit = Model.CanEdit && status is OnboardingStatuses.InProgress or OnboardingStatuses.ChangesRequested;
+    var ready = Model.Readiness.AllSectionsComplete;
+}
+<partial name="_OnboardingHeader" model="Model" />
+<div class="row g-3">
+    <div class="col-lg-8">
+        <partial name="_ProfileSections" model="new SectionsView(Model.Profile, Model.Readiness, SectionsMode.ClientReview, CanEdit: Model.CanEdit)" />
+    </div>
+    <div class="col-lg-4">
+        <div class="panel">
+            <h2 class="h5">@(canSubmit ? "Ready to submit?" : "Where your application is")</h2>
+            <div class="progress-thin my-2" role="progressbar" aria-valuenow="@Model.Readiness.Score" aria-valuemin="0" aria-valuemax="100" aria-label="Details complete"><span style="width:@Model.Readiness.Score%"></span></div>
+            <p class="small text-muted-2">@Model.Readiness.Score% of details complete.</p>
+            @if (Model.Readiness.NextAction is { } next)
+            {
+                <p class="mb-3"><strong>Next:</strong> @next</p>
+            }
+            @if (canSubmit)
+            {
+                <form action="/Onboarding/Submit" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="declare" required />
+                        <label class="form-check-label small" for="declare">I confirm these are synthetic demo details for an educational simulator.</label>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit" @(ready ? "" : "disabled")>@(status == OnboardingStatuses.ChangesRequested ? "Resubmit for verification" : "Submit for verification")</button>
+                    @if (!ready) { <p class="small text-danger mt-2 mb-0">Complete the sections marked incomplete first.</p> }
+                </form>
+            }
+        </div>
+        @if (Model.PendingConfirmations.Count > 0)
+        {
+            <div class="panel">
+                <h2 class="h6">Changes waiting for your confirmation</h2>
+                <p class="small">Confirm them on your <a href="/Client/Dashboard">dashboard</a>.</p>
+            </div>
+        }
+        <div class="panel">
+            <h2 class="h6">History</h2>
+            @if (Model.History.Count == 0) { <p class="small text-muted-2 mb-0">Nothing yet.</p> }
+            <ul class="timeline mt-2">
+                @foreach (var e in Model.History.Take(10))
+                {
+                    <li><div>@Ui.HistoryLabel(e)</div>@if (e.Remarks is { } rm) { <div class="remark">@rm</div> }<div class="when">@Ui.When(e.CreatedAt) · @(e.ActorRole == EditorRoles.Admin ? "Operations" : "You")</div></li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>

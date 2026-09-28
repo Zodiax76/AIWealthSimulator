@@ -1,0 +1,9 @@
+@model string?
+@if (Model is { } reason)
+{
+    <div class="banner warn mb-3" role="note">
+        <span><strong>Investing isn't open yet.</strong> @reason</span>
+        @if (reason.Contains("questionnaire")) { <a class="btn btn-sm btn-primary" href="/Investment/RiskProfile">Take the questionnaire</a> }
+        else { <a class="btn btn-sm btn-primary" href="/Client/Dashboard">See what's pending</a> }
+    </div>
+}

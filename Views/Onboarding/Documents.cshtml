@@ -1,0 +1,64 @@
+@model DocumentsPage
+@{
+    ViewData["Title"] = "Documents";
+    string DownloadUrl(ClientDocument d) => Model.IsAssist ? $"/Admin/Document?clientId={Model.Profile.ClientId}&id={d.DocumentId}" : $"/Onboarding/Document/{d.DocumentId}";
+}
+<partial name="_OnboardingHeader" model="Model" />
+<div class="panel">
+    <div class="panel-head">
+        <h2>Demo documents</h2>
+        <span class="sub">PDF, JPG or PNG, up to 2 MB each. Upload made-up sample files only.</span>
+    </div>
+    <div class="banner info mb-3"><span>This is a demo. Documents are checked by operations in the simulator only: they are <strong>not</strong> verified against any real KYC authority.</span></div>
+    @if (Model.ClientType is null)
+    {
+        <p class="mb-0">Choose your client type at <a href="@Model.Url("Kyc")">step 2</a> first: it decides which documents are needed.</p>
+    }
+    else
+    {
+        foreach (var type in Model.Allowed)
+        {
+            var doc = Model.Profile.Document(type);
+            var required = Model.Required.Contains(type);
+            <div class="doc-row">
+                <div>
+                    <div class="name">@DocumentTypes.Label(type) @if (!required) { <span class="small text-muted-2">(optional)</span> }</div>
+                    @if (doc is null)
+                    {
+                        <div class="meta">@(required ? "Not uploaded yet." : "Not uploaded.")</div>
+                    }
+                    else
+                    {
+                        <div class="meta">
+                            <a href="@DownloadUrl(doc)">@doc.OriginalFileName</a> · @((doc.SizeBytes / 1024.0).ToString("0.#")) KB · uploaded @Ui.When(doc.UploadedAt)
+                            @if (doc.UploadedByRole == EditorRoles.Admin) { <span class="assisted-tag">Assisted</span> }
+                        </div>
+                        <span class="pill @Ui.StatusTone(doc.ReviewStatus)">@(doc.ReviewStatus == DocumentReviewStatuses.Pending ? "Awaiting review" : doc.ReviewStatus)</span>
+                        @if (doc.ReviewRemarks is { } remark) { <div class="small text-danger mt-1">@remark</div> }
+                    }
+                </div>
+                @if (Model.CanEdit)
+                {
+                    <form action="@Model.Url("Upload")" method="post" enctype="multipart/form-data" class="d-grid gap-1" style="min-width: 16rem">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="documentType" value="@type" />
+                        <label class="visually-hidden" for="file-@type">File for @DocumentTypes.Label(type)</label>
+                        <input class="form-control form-control-sm" type="file" id="file-@type" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required />
+                        @if (Model.IsAssist)
+                        {
+                            <input class="form-control form-control-sm" name="Assist.Reason" required minlength="5" maxlength="500" placeholder="Reason (audit log)" />
+                        }
+                        <button class="btn btn-sm @(doc is null ? "btn-primary" : "btn-outline-primary")" type="submit">@(doc is null ? "Upload" : "Replace")</button>
+                    </form>
+                }
+            </div>
+        }
+    }
+</div>
+@if (!Model.IsAssist && Model.CanEdit)
+{
+    <div class="d-flex justify-content-between mt-3">
+        <a class="btn btn-outline-secondary" href="@Model.Url("Bank")">Back</a>
+        <a class="btn btn-primary" href="@Model.Url("Review")">Continue to review</a>
+    </div>
+}

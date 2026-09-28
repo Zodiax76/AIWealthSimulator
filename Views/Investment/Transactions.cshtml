@@ -1,0 +1,54 @@
+@model TransactionListViewModel
+@{
+    ViewData["Title"] = "Transactions";
+    var query = $"from={Model.From:yyyy-MM-dd}&to={Model.To:yyyy-MM-dd}&type={Model.Type}";
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">Simulated ledger</p><h1 class="h3 mb-0">Transactions</h1></div>
+    <a class="btn btn-outline-secondary btn-sm" href="/Reports/Export?report=transactions&@query">Export CSV</a>
+</div>
+<form action="/Investment/Transactions" method="get" class="panel mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label small" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-md-3"><label class="form-label small" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-md-3">
+            <label class="form-label small" for="type">Type</label>
+            <select class="form-select" id="type" name="type">
+                <option value="">All</option>
+                @foreach (var t in TransactionTypes.All) { <option value="@t" selected="@(Model.Type == t)">@(t == TransactionTypes.Sip ? "SIP instalment" : t)</option> }
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2"><button class="btn btn-primary flex-grow-1" type="submit" data-no-busy>Filter</button><a class="btn btn-outline-secondary" href="/Investment/Transactions">Reset</a></div>
+    </div>
+</form>
+<div class="kpi-row mb-3">
+    <div class="kpi"><div class="label">Transactions</div><div class="value">@Model.Transactions.Count</div></div>
+    <div class="kpi"><div class="label">Bought (incl. SIPs)</div><div class="value">@Inr.Compact(Model.TotalBought)</div></div>
+    <div class="kpi"><div class="label">Redeemed</div><div class="value">@Inr.Compact(Model.TotalRedeemed)</div></div>
+    <div class="kpi"><div class="label">Realised gain</div><div class="value @(Model.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Compact(Model.RealizedGain)</div></div>
+</div>
+<div class="panel">
+    @if (Model.Transactions.Count == 0) { <p class="empty mb-0">No transactions match.</p> }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-app">
+                <thead><tr><th>Date</th><th>Scheme</th><th>Type</th><th class="num">Amount</th><th class="num">Units</th><th class="num">NAV (date)</th><th class="num">Realised gain</th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.Transactions)
+                    {
+                        <tr>
+                            <td class="small">@Ui.Day(t.TransactionDate)</td>
+                            <td>@t.SchemeName</td>
+                            <td><span class="pill @(t.TransactionType == TransactionTypes.Redemption ? "warn" : t.TransactionType == TransactionTypes.Sip ? "info" : "good")">@(t.TransactionType == TransactionTypes.Sip ? "SIP" : t.TransactionType)</span></td>
+                            <td class="num">@Inr.Format(t.Amount)</td>
+                            <td class="num">@t.Units.ToString("N4")</td>
+                            <td class="num">@t.Nav.ToString("N4")<div class="small text-muted-2">@Ui.Day(t.NavDate)</div></td>
+                            <td class="num @(t.RealizedGain >= 0 ? "gain" : "loss")">@(t.RealizedGain is { } g ? Inr.Format(g) : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -44,10 +44,14 @@
                                     @if (Model.CanEdit)
                                     {
                                         <a class="btn btn-sm btn-outline-secondary" href="@Model.Url("Nominees")?edit=@n.NomineeId">Edit</a>
-                                        <form action="@Model.Url("RemoveNominee")" method="post" class="d-inline">
+                                        <form action="@Model.Url("RemoveNominee")" method="post" class="d-inline-flex gap-1 align-items-center">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@n.NomineeId" />
-                                            @if (Model.IsAssist) { <input type="hidden" name="Assist.Reason" value="@($"Removed {n.FullName} at the client's request.")" data-assist-default /> }
+                                            @if (Model.IsAssist)
+                                            {
+                                                <label class="visually-hidden" for="remove-reason-@n.NomineeId">Reason for removing @n.FullName</label>
+                                                <input class="form-control form-control-sm" style="width:12rem" id="remove-reason-@n.NomineeId" name="Assist.Reason" required minlength="5" maxlength="500" placeholder="Reason (audit log)" />
+                                            }
                                             <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Remove @n.FullName as a nominee?">Remove</button>
                                         </form>
                                     }

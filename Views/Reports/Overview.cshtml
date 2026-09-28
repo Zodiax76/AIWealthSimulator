@@ -1,0 +1,56 @@
+@model AdminReportsViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Reports";
+    ViewData["Charts"] = true;
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">Operations</p><h1 class="h3 mb-0">Reports</h1></div>
+    <button type="button" class="btn btn-sm btn-outline-primary no-print" data-print>Print / Save as PDF</button>
+</div>
+<p class="small text-muted-2">For one client's reports, open the client from <a href="/Admin/Clients">Clients</a> and choose Reports.</p>
+<div class="kpi-row mb-3">
+    <div class="kpi"><div class="label">Assets under management</div><div class="value">@Inr.Compact(Model.TotalAum)</div><div class="note">at synthetic NAVs</div></div>
+    <div class="kpi"><div class="label">Invested</div><div class="value">@Inr.Compact(Model.AumByAssetClass.Sum(a => a.Invested))</div></div>
+    <div class="kpi"><div class="label">Clients</div><div class="value">@Model.Counts.TotalClients</div><div class="note">@Model.Counts.InvestmentReady investment-ready</div></div>
+    <div class="kpi"><div class="label">Rejected</div><div class="value">@Model.Counts.Rejected</div></div>
+</div>
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2>AUM by asset class</h2></div>
+            <div class="chart-box small"><canvas role="img" aria-label="AUM by asset class"
+                data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = Model.AumByAssetClass.Select(a => a.AssetClass), series = new[] { new { label = "AUM", data = Model.AumByAssetClass.Select(a => a.Aum) } } })'></canvas></div>
+            <table class="table table-app mt-2">
+                <thead><tr><th>Asset class</th><th class="num">AUM</th><th class="num">Invested</th><th class="num">Investors</th></tr></thead>
+                <tbody>@foreach (var a in Model.AumByAssetClass) { <tr><td>@a.AssetClass</td><td class="num">@Inr.Format(a.Aum)</td><td class="num">@Inr.Format(a.Invested)</td><td class="num">@a.Investors</td></tr> }</tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2>Onboarding funnel</h2></div>
+            <div class="chart-box small"><canvas role="img" aria-label="Onboarding funnel"
+                data-chart='@JsonSerializer.Serialize(new { type = "bar", fromZero = true, labels = Model.Funnel.Select(f => f.Stage), series = new[] { new { label = "Clients", data = Model.Funnel.Select(f => f.Clients) } } })'></canvas></div>
+            <table class="table table-app mt-2"><tbody>@foreach (var f in Model.Funnel) { <tr><td>@f.Stage</td><td class="num">@f.Clients</td></tr> }</tbody></table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel">
+            <div class="panel-head"><h2>Clients by type and status</h2></div>
+            <table class="table table-app">
+                <thead><tr><th>Type</th><th>Status</th><th class="num">Clients</th></tr></thead>
+                <tbody>@foreach (var r in Model.ByType) { <tr><td>@ClientTypes.Label(r.ClientType == "NotChosen" ? null : r.ClientType)</td><td>@OnboardingStatuses.Label(r.Status)</td><td class="num">@r.Clients</td></tr> }</tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel">
+            <div class="panel-head"><h2>Top schemes by AUM</h2></div>
+            <table class="table table-app">
+                <thead><tr><th>Scheme</th><th class="num">AUM</th><th class="num">Investors</th></tr></thead>
+                <tbody>@foreach (var s in Model.TopSchemes) { <tr><td>@s.SchemeName<div class="small text-muted-2">@s.Category</div></td><td class="num">@Inr.Format(s.Aum)</td><td class="num">@s.Investors</td></tr> }</tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,48 @@
+@model AIWealthSimulator.Controllers.CalculatorViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "SIP calculator";
+    ViewData["Charts"] = Model.Result is not null;
+    var i = Model.Input;
+    var r = Model.Result;
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">Scenario simulator</p><h1 class="h3 mb-0">SIP calculator</h1></div>
+    <a class="btn btn-outline-secondary btn-sm" href="/Investment/Goals">Goal planner (Monte Carlo)</a>
+</div>
+<div class="row g-3">
+    <div class="col-lg-4">
+        <form action="/Investment/Calculator" method="get" class="panel" novalidate>
+            <div asp-validation-summary="All" class="alert alert-danger py-2" role="alert"></div>
+            <div class="mb-3"><label asp-for="Input.MonthlySip" class="form-label"></label><input class="form-control" id="Input_MonthlySip" name="MonthlySip" type="number" min="100" step="500" value="@i.MonthlySip" /></div>
+            <div class="mb-3"><label asp-for="Input.Years" class="form-label"></label><input class="form-control" id="Input_Years" name="Years" type="number" min="1" max="40" value="@i.Years" /></div>
+            <div class="mb-3"><label asp-for="Input.AnnualReturnPercent" class="form-label"></label><input class="form-control" id="Input_AnnualReturnPercent" name="AnnualReturnPercent" type="number" min="-10" max="30" step="0.5" value="@i.AnnualReturnPercent" /></div>
+            <div class="mb-3"><label asp-for="Input.StepUpPercent" class="form-label"></label><input class="form-control" id="Input_StepUpPercent" name="StepUpPercent" type="number" min="0" max="25" step="1" value="@i.StepUpPercent" /></div>
+            <div class="mb-3"><label asp-for="Input.LumpSum" class="form-label"></label><input class="form-control" id="Input_LumpSum" name="LumpSum" type="number" min="0" step="1000" value="@i.LumpSum" /></div>
+            <button class="btn btn-primary w-100" type="submit" data-no-busy>Calculate</button>
+        </form>
+    </div>
+    <div class="col-lg-8">
+        @if (r is not null)
+        {
+            <div class="kpi-row mb-3" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+                <div class="kpi"><div class="label">You invest</div><div class="value">@Inr.Compact(r.TotalInvested)</div></div>
+                <div class="kpi"><div class="label">Estimated value</div><div class="value">@Inr.Compact(r.FinalValue)</div><div class="note">after @i.Years years</div></div>
+                <div class="kpi"><div class="label">Estimated gain</div><div class="value @(r.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(r.Gain)</div></div>
+            </div>
+            <div class="banner warn mb-3" role="note"><span><strong>Assumption-based illustration.</strong> @ScenarioResult.Disclaimer</span></div>
+            <div class="panel">
+                <div class="chart-box"><canvas role="img" aria-label="Invested and estimated value by year"
+                    data-chart='@JsonSerializer.Serialize(new { type = "line", money = true, fromZero = true, labels = r.Years.Select(y => "Year " + y.Year), series = new object[] { new { label = "Estimated value", data = r.Years.Select(y => y.Value), fill = true }, new { label = "Invested", data = r.Years.Select(y => y.InvestedToDate), dashed = true, colour = "#6f7c77" } } })'></canvas></div>
+                <details class="mt-2">
+                    <summary class="small">Year-by-year table and the formula</summary>
+                    <p class="small mt-2">Each month the SIP is added, then the whole amount grows by the monthly rate that compounds to @i.AnnualReturnPercent% a year: (1 + @(i.AnnualReturnPercent / 100m))<sup>1/12</sup> − 1 = @r.MonthlyRatePercent% a month. Worked out in C# on the server, with no AI and no randomness.</p>
+                    <table class="table table-app">
+                        <thead><tr><th>Year</th><th class="num">Monthly SIP</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Gain</th></tr></thead>
+                        <tbody>@foreach (var y in r.Years) { <tr><td>@y.Year</td><td class="num">@Inr.Format(y.MonthlySip)</td><td class="num">@Inr.Format(y.InvestedToDate)</td><td class="num">@Inr.Format(y.Value)</td><td class="num">@Inr.Format(y.Gain)</td></tr> }</tbody>
+                    </table>
+                </details>
+            </div>
+        }
+    </div>
+</div>

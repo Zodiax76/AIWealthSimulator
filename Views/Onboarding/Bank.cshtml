@@ -1,0 +1,60 @@
+@model BankPage
+@{
+    ViewData["Title"] = "Bank account";
+    var allowed = OnboardingRequirements.AllowedBankAccountTypes(Model.ClientType);
+    var saved = Model.Profile.Bank;
+}
+<partial name="_OnboardingHeader" model="Model" />
+<form action="@Model.Url("Bank")" method="post" class="panel p-4" novalidate autocomplete="off">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+    <div class="banner info mb-3"><span><strong>Synthetic details only.</strong> Never enter a real account number, PIN, password or OTP. The simulator keeps only the last 4 digits.</span></div>
+    @if (saved is not null)
+    {
+        <p class="small">Saved account: <strong>@saved.BankName</strong>, @saved.MaskedAccountNumber, @saved.AccountType
+            @if (saved.EnteredByRole == EditorRoles.Admin) { <span class="assisted-tag">Assisted</span> }. To change it, enter the details again.</p>
+    }
+    <fieldset class="row g-3" @(Model.CanEdit ? "" : "disabled")>
+        <div class="col-md-6">
+            <label asp-for="Input.AccountHolderName" class="form-label"></label>
+            <input asp-for="Input.AccountHolderName" class="form-control" />
+            <span asp-validation-for="Input.AccountHolderName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.BankName" class="form-label"></label>
+            <input asp-for="Input.BankName" class="form-control" placeholder="Demo Bank of India" />
+            <span asp-validation-for="Input.BankName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.AccountNumber" class="form-label"></label>
+            <input asp-for="Input.AccountNumber" class="form-control" inputmode="numeric" maxlength="18" />
+            <span asp-validation-for="Input.AccountNumber" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.ConfirmAccountNumber" class="form-label"></label>
+            <input asp-for="Input.ConfirmAccountNumber" class="form-control" inputmode="numeric" maxlength="18" />
+            <span asp-validation-for="Input.ConfirmAccountNumber" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.Ifsc" class="form-label"></label>
+            <input asp-for="Input.Ifsc" class="form-control text-uppercase" maxlength="11" placeholder="DEMO0001234" />
+            <span asp-validation-for="Input.Ifsc" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Input.AccountType" class="form-label"></label>
+            <select asp-for="Input.AccountType" class="form-select" asp-items="@(new SelectList(allowed))"></select>
+            <div class="form-text">@ClientTypes.Label(Model.ClientType) clients can use: @string.Join(", ", allowed).</div>
+            <span asp-validation-for="Input.AccountType" class="text-danger small"></span>
+        </div>
+    </fieldset>
+    @{ ViewData["FormId"] = "bank"; }
+    <partial name="_AssistFields" model="Model" />
+    @if (Model.CanEdit)
+    {
+        <div class="d-flex justify-content-between mt-4">
+            @if (!Model.IsAssist) { <a class="btn btn-outline-secondary" href="@Model.Url(Model.ClientType == ClientTypes.Minor ? "Personal" : "Nominees")">Back</a> } else { <span></span> }
+            <button class="btn btn-primary" type="submit">@(Model.IsAssist ? "Save on the client's behalf" : "Save and continue")</button>
+        </div>
+    }
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

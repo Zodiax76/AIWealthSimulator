@@ -1,0 +1,26 @@
+@model RegistrationPage
+@{
+    ViewData["Title"] = "Registration details";
+}
+<partial name="_OnboardingHeader" model="Model" />
+<form action="@Model.Url("Registration")" method="post" class="panel p-4" novalidate>
+    @Html.AntiForgeryToken()
+    <p class="small text-muted-2">The email address is the client's login, so it isn't changed here. Passwords are never shown to or set by operations.</p>
+    <div class="row g-3">
+        <div class="col-md-5"><label class="form-label">Email (login)</label><input class="form-control" value="@Model.Profile.Client.Email" disabled /></div>
+        <div class="col-md-4">
+            <label class="form-label" for="fullName">Full name</label>
+            <input class="form-control" id="fullName" name="fullName" value="@Model.FullName" required minlength="3" maxlength="150" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="mobile">Mobile</label>
+            <input class="form-control" id="mobile" name="mobile" value="@Model.Mobile" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" />
+        </div>
+    </div>
+    @{ ViewData["FormId"] = "registration"; }
+    <partial name="_AssistFields" model="Model" />
+    @if (Model.CanEdit)
+    {
+        <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary" type="submit">Save on the client's behalf</button></div>
+    }
+</form>
