@@ -79,6 +79,17 @@
                             <td class="text-end text-nowrap">
                                 <a class="btn btn-sm btn-outline-primary" href="/Admin/Client/@row.ClientId">View</a>
                                 <a class="btn btn-sm btn-outline-secondary" href="/Admin/Client/@row.ClientId?tab=onboarding">Review</a>
+                                @* The next decision for this status. It opens the record, where the server's checks decide whether it can go ahead. *@
+                                @switch (row.Status)
+                                {
+                                    case OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress:
+                                        <a class="btn btn-sm btn-outline-warning" href="/Admin/Client/@row.ClientId?tab=onboarding" title="Mark the sections that need changes, then send them back">Request corrections</a>
+                                        <a class="btn btn-sm btn-outline-success" href="/Admin/Client/@row.ClientId#actions">Verify</a>
+                                        break;
+                                    case OnboardingStatuses.Verified:
+                                        <a class="btn btn-sm btn-outline-success" href="/Admin/Client/@row.ClientId#actions">Mark ready</a>
+                                        break;
+                                }
                                 @if (row.Status != OnboardingStatuses.Rejected) { <a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@row.ClientId/Kyc">Assist</a> }
                                 <a class="btn btn-sm btn-outline-secondary" href="/Reports/Admin/@row.ClientId">Reports</a>
                             </td>

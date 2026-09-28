@@ -13,7 +13,7 @@ public class LocalAiOptions
     public bool Enabled { get; set; } = true;
     /// <summary>AIWealth Advisor's own Ollama instance: port 11535, never another project's.</summary>
     public string BaseUrl { get; set; } = "http://127.0.0.1:11535";
-    public string Model { get; set; } = "aiwealth-advisor:3b";
+    public string Model { get; set; } = "aiwealth-advisor:7b";
     public int MaxToolRounds { get; set; } = 5;
     public int TimeoutSeconds { get; set; } = 300;
     public double Temperature { get; set; } = 0.2;

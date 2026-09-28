@@ -572,6 +572,26 @@ public static class RuleBasedInsights
         if (history.Count > 0) lines.Add($"Last activity: {Ui.HistoryLabel(history[0])} on {Ui.When(history[0].CreatedAt)} by {history[0].ActorName}.");
         return string.Join("\n", lines.Select(l => "- " + l));
     }
+
+    /// <summary>The client report in a few lines (brief §14: "client report summaries"), from the server's own figures.</summary>
+    public static string SummariseInvestments(PortfolioViewModel p, IReadOnlyList<Transaction> transactions)
+    {
+        var lines = new List<string>();
+        if (p.Holdings.Count == 0) lines.Add("Portfolio: no investments yet.");
+        else
+        {
+            lines.Add($"Portfolio: {Inr.Compact(p.CurrentValue)} across {p.Holdings.Count} schemes, against {Inr.Compact(p.TotalInvested)} invested " +
+                      $"(unrealised {(p.Gain < 0 ? "loss" : "gain")} {Inr.Compact(Math.Abs(p.Gain))}, {Math.Abs(p.GainPercent):0.##}%).");
+            if (p.RealizedGain != 0) lines.Add($"Realised {(p.RealizedGain < 0 ? "loss" : "gain")} from redemptions: {Inr.Compact(Math.Abs(p.RealizedGain))}.");
+            var biggest = p.Holdings.MaxBy(h => h.CurrentValue)!;
+            lines.Add($"Largest holding: {biggest.SchemeName}, {Inr.Compact(biggest.CurrentValue)}.");
+        }
+        var active = p.SipPlans.Where(s => s.Status == SipStatuses.Active).ToList();
+        lines.Add(active.Count == 0 ? "No active SIPs." : $"{active.Count} active SIP{(active.Count == 1 ? "" : "s")} totalling {Inr.Format(active.Sum(s => s.MonthlyAmount))} a month.");
+        if (transactions.Count > 0)
+            lines.Add($"{transactions.Count} transactions, the latest on {Ui.Day(transactions[0].TransactionDate)} ({transactions[0].TransactionType}, {Inr.Format(transactions[0].Amount)}).");
+        return string.Join("\n", lines.Select(l => "- " + l));
+    }
 }
 
 /// <summary>
@@ -631,6 +651,13 @@ public sealed class AIService(
         var readiness = ReadinessService.Evaluate(profile, IndiaTime.Today(clock));
         var history = await onboarding.GetHistoryAsync(clientId);
         var summary = RuleBasedInsights.SummariseOnboarding(profile, readiness, history);
+        // Once a client can invest (or still holds units after being sent back to review), the summary covers the report too.
+        if (profile.Onboarding.Status == OnboardingStatuses.InvestmentReady || await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 1), ct) is { Count: > 0 })
+        {
+            var portfolio = await LoadAsync(clientId);
+            var transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 500), ct);
+            summary += "\n" + RuleBasedInsights.SummariseInvestments(portfolio, transactions);
+        }
 
         AdvisorReply reply;
         if (!IsConfigured) reply = new AdvisorReply(summary, "rules", []);
@@ -645,7 +672,7 @@ public sealed class AIService(
                     Rules: use only the facts given; don't add numbers; never say the client is approved or verified unless the facts say so;
                     you can't approve anything, so end with the next action the admin should take. At most 120 words, as lines starting with "- ".
                     """),
-                new("user", "Summarise this client's onboarding for me. Facts from the system:\n" + summary),
+                new("user", "Summarise this client's onboarding and investments for me. Facts from the system:\n" + summary),
             ];
             try
             {

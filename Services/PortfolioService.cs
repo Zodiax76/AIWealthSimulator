@@ -19,7 +19,7 @@ public interface IPortfolioService
     Task<TransactionListViewModel> GetTransactionsAsync(int clientId, DateTime? from, DateTime? to, string? type);
     Task<ServiceResult> SaveRiskProfileAsync(int clientId, RiskProfileInput input);
     Task<ServiceResult> SaveGoalAsync(int clientId, GoalInput input);
-    Task DeleteGoalAsync(int clientId, int goalId);
+    Task<ServiceResult> DeleteGoalAsync(int clientId, int goalId);
     Task<GoalPlanViewModel?> PlanGoalAsync(int clientId, int goalId, WhatIf whatIf);
     Task<StressResult> StressTestAsync(int clientId, string scenario);
     Task<List<Transaction>> GetRecentTransactionsAsync(int clientId, int take = 100);
@@ -297,7 +297,12 @@ public sealed class PortfolioService(
         return ServiceResult.Ok;
     }
 
-    public Task DeleteGoalAsync(int clientId, int goalId) => investments.DeleteGoalAsync(clientId, goalId);
+    public async Task<ServiceResult> DeleteGoalAsync(int clientId, int goalId)
+    {
+        if (await investments.GetGoalAsync(clientId, goalId) is null) return ServiceResult.Fail("Goal not found.");
+        await investments.DeleteGoalAsync(clientId, goalId);
+        return ServiceResult.Ok;
+    }
 
     public async Task<GoalPlanViewModel?> PlanGoalAsync(int clientId, int goalId, WhatIf whatIf)
     {

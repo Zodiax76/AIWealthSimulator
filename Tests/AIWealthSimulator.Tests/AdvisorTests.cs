@@ -275,6 +275,32 @@ public class MockModeTests
     }
 
     [Fact]
+    public async Task The_admin_summary_also_summarises_the_clients_investments()
+    {
+        var (world, _, clientId) = await PriyaAsync();
+        var portfolio = (await world.Portfolio.GetPortfolioAsync(clientId))!;
+
+        var reply = await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).SummariseClientAsync(clientId, world.AdminId);
+
+        Assert.Contains("Investment ready", reply.Text);
+        Assert.Contains(Inr.Compact(portfolio.CurrentValue), reply.Text);
+        Assert.Contains($"{portfolio.Holdings.Count} schemes", reply.Text);
+        Assert.Contains("active SIP", reply.Text);
+        Assert.Empty(GroundingCheck.FindUnsupportedFigures(reply.Text, [JsonSerializer.Serialize(portfolio)]));
+    }
+
+    [Fact]
+    public async Task The_admin_summary_of_a_client_still_onboarding_has_no_investment_lines()
+    {
+        var world = new TestWorld();
+        var (_, clientId) = await world.SubmittedAsync();
+
+        var reply = await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).SummariseClientAsync(clientId, world.AdminId);
+
+        Assert.DoesNotContain("Portfolio:", reply.Text);
+    }
+
+    [Fact]
     public async Task A_question_it_cannot_place_gets_the_portfolio_notes_and_what_it_can_answer()
     {
         var reply = await AskAsync("Tell me a joke");

@@ -31,7 +31,7 @@ public sealed partial class Browser(HttpClient http)
 {
     public HttpClient Http { get; } = http;
 
-    public static Browser Open(AppFactory app) =>
+    public static Browser Open(WebApplicationFactory<Program> app) =>
         new(app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true, BaseAddress = new Uri("http://localhost") }));
 
     public async Task<string> GetAsync(string url, HttpStatusCode expect = HttpStatusCode.OK)
@@ -188,6 +188,66 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         await admin.GetAsync($"/Admin/Document?clientId={arjun}&id={docId}");   // the admin can
     }
 
+    [Fact]
+    public async Task A_client_cannot_touch_another_clients_goal_or_SIP_by_changing_an_id()
+    {
+        var priya = await ClientAsync();
+        var goalId = PlannerLink().Match(await priya.GetAsync("/Investment/Goals")).Groups[1].Value;
+        var sipId = SipForm().Match(await priya.GetAsync("/Investment/Sip")).Groups[1].Value;
+
+        var rohan = await ClientAsync("rohan@aiwealth.local");
+        Assert.Contains("Goal not found", await rohan.PostAndFollowAsync("/Investment/Goals", $"/Investment/DeleteGoal/{goalId}", []));
+        Assert.Contains("not found", await rohan.PostAndFollowAsync("/Investment/Sip", "/Investment/SipStatus", new() { ["id"] = sipId, ["status"] = SipStatuses.Cancelled }));
+        await rohan.GetAsync($"/Investment/Planner/{goalId}", HttpStatusCode.NotFound);
+
+        Assert.Contains($"/Investment/Planner/{goalId}", await priya.GetAsync("/Investment/Goals"));
+        Assert.Contains($"name=\"id\" value=\"{sipId}\"", await priya.GetAsync("/Investment/Sip"));   // still there, not cancelled
+    }
+
+    [Theory]
+    [InlineData("abcdefgh", "abcdefgh", "9876512345", "one letter and one number")]
+    [InlineData("Demo@1234", "Demo@9999", "9876512345", "Passwords do not match")]
+    [InlineData("Demo@1234", "Demo@1234", "1234567890", "10-digit Indian mobile")]
+    public async Task Registration_with_a_bad_field_is_shown_again_with_the_reason_and_creates_no_account(string password, string confirm, string mobile, string message)
+    {
+        var email = $"bad{Guid.NewGuid():N}"[..20] + "@test.local";
+        var visitor = Browser.Open(app);
+
+        var response = await visitor.PostAsync("/Account/Register", "/Account/Register", new()
+        {
+            ["FullName"] = "Kiran Rao", ["Email"] = email, ["Mobile"] = mobile, ["Password"] = password, ["ConfirmPassword"] = confirm,
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(message, await response.Content.ReadAsStringAsync());
+        var login = await visitor.PostAndFollowAsync("/Account/ClientLogin", "/Account/ClientLogin", new() { ["Email"] = email, ["Password"] = password });
+        Assert.Contains("Email or password is incorrect", login);
+    }
+
+    [Fact]
+    public async Task Signing_out_ends_the_session()
+    {
+        var client = await ClientAsync("rahul@aiwealth.local");
+
+        var response = await client.PostAsync("/Client/Dashboard", "/Account/Logout", []);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var after = await client.Http.GetAsync("/Client/Dashboard");
+        Assert.StartsWith("/Account/ClientLogin", after.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task A_client_calling_an_admin_AI_endpoint_gets_403_not_a_page()
+    {
+        var client = await ClientAsync();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/AI/ClientSummary/1");
+        request.Headers.Add("RequestVerificationToken", Browser.Token(await client.GetAsync("/Client/Dashboard")));
+
+        var response = await client.Http.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     // ---------------- every page renders ----------------
 
     [Fact]
@@ -268,7 +328,22 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         var admin = await AdminAsync();
 
         Assert.Contains("Arjun Nair", await admin.GetAsync("/Admin/Clients?q=dnkpn4410j"));
+        Assert.Contains("Priya Sharma", await admin.GetAsync("/Admin/Clients?q=9876543210"));   // by mobile
+        Assert.Contains("Mark ready", await admin.GetAsync("/Admin/Clients?status=Verified"));   // the next decision, per row
+        Assert.Contains("Request corrections", await admin.GetAsync("/Admin/Clients?status=SubmittedForVerification"));
         Assert.Contains("Registered clients", await admin.GetAsync("/Admin"));
+    }
+
+    [Fact]
+    public async Task An_assist_page_says_plainly_that_the_admin_is_editing_on_the_clients_behalf()
+    {
+        var admin = await AdminAsync();
+        var anita = await ClientIdAsync(admin, "AIW100003");
+
+        var page = await admin.GetAsync($"/Admin/Assist/{anita}/Bank");
+
+        Assert.Contains("You are editing on behalf of Anita Desai", page);
+        Assert.Contains("Reason for this change", page);
     }
 
     [Fact]
@@ -353,7 +428,21 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         }));
         Assert.Contains("Submitted for verification", await client.PostAndFollowAsync("/Onboarding/Review", "/Onboarding/Submit", []));
 
-        // Operations verifies the bank section, verifies the client, then separately marks them investment-ready.
+        // Operations also corrects the client's pincode on her behalf (brief §9) and asks her to confirm it.
+        Ok(await admin.PostAndFollowAsync($"/Admin/Assist/{id}/Personal", $"/Admin/Assist/{id}/Personal", new()
+        {
+            ["Input.FatherOrSpouseName"] = "Arun Joshi", ["Input.Occupation"] = "Professional", ["Input.AnnualIncomeBand"] = "25-50 Lakh", ["Input.AddressLine1"] = "5, Hill Road",
+            ["Input.City"] = "Nashik", ["Input.State"] = "Maharashtra", ["Input.Pincode"] = "422101", ["Input.TaxResidency"] = "India",
+            ["Assist.Reason"] = "The client called to correct her pincode.", ["Assist.RequireClientConfirmation"] = "true",
+        }));
+        var awaiting = await client.GetAsync("/Client/Dashboard");
+        Assert.Contains("Please confirm.", awaiting);
+        Assert.Contains("422101", awaiting);
+        Ok(await client.PostAndFollowAsync("/Client/Dashboard", "/Onboarding/Respond", new() { ["batchId"] = BatchId().Match(awaiting).Groups[1].Value, ["confirmed"] = "true" }));
+        Assert.DoesNotContain("Please confirm.", await client.GetAsync("/Client/Dashboard"));
+
+        // Operations verifies the corrected sections, verifies the client, then separately marks them investment-ready.
+        Ok(await admin.PostAndFollowAsync(record, "/Admin/ReviewSection", new() { ["id"] = $"{id}", ["section"] = Sections.Personal, ["decision"] = "verify" }));
         Ok(await admin.PostAndFollowAsync(record, "/Admin/ReviewSection", new() { ["id"] = $"{id}", ["section"] = Sections.Bank, ["decision"] = "verify" }));
         Assert.Contains("Client verified", await admin.PostAndFollowAsync($"/Admin/Client/{id}", "/Admin/Verify", new() { ["id"] = $"{id}", ["remarks"] = "Checked." }));
         Assert.Contains("Investment ready", await admin.PostAndFollowAsync($"/Admin/Client/{id}", "/Admin/MarkReady", new() { ["id"] = $"{id}", ["notes"] = "All documents and details match." }));
@@ -368,7 +457,16 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
             ["SchemeId"] = "8", ["TransactionType"] = TransactionTypes.Purchase, ["Amount"] = "25000", ["AcknowledgeRisk"] = "true",
         });
         Assert.Contains("Purchase of", bought);
-        Assert.Contains("Corporate Bond", await client.GetAsync("/Investment/Holdings"));
+        var holdings = await client.GetAsync("/Investment/Holdings");
+        Assert.Contains("Corporate Bond", holdings);
+
+        // Finally she asks the AI assistant (mock mode: the tests run without the local model), which quotes the server's figure.
+        var ask = new HttpRequestMessage(HttpMethod.Post, "/AI/Ask") { Content = System.Net.Http.Json.JsonContent.Create(new { question = "How much have I invested so far?" }) };
+        ask.Headers.Add("RequestVerificationToken", Browser.Token(holdings));
+        var answer = await (await client.Http.SendAsync(ask)).Content.ReadAsStringAsync();
+        Assert.Contains("\"source\":\"rules\"", answer);
+        Assert.Contains("get_portfolio", answer);
+        Assert.Contains("25,000", answer);
     }
 
     [Fact]
@@ -435,4 +533,38 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
 
     [GeneratedRegex("/Investment/Planner/(\\d+)")]
     private static partial Regex PlannerLink();
+
+    [GeneratedRegex("action=\"/Investment/SipStatus\"[^>]*>.*?name=\"id\" value=\"(\\d+)\"", RegexOptions.Singleline)]
+    private static partial Regex SipForm();
+
+    [GeneratedRegex("name=\"batchId\" value=\"([0-9a-f-]+)\"")]
+    private static partial Regex BatchId();
+}
+
+/// <summary>The real app with the login rate limit at its configured strength, turned down to 3 a minute.</summary>
+public sealed class StrictLoginAppFactory : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.UseSetting("Data:Mode", "Demo");
+        builder.UseSetting("Hosting:LocalOnly", "true");
+        builder.UseSetting("Security:LoginAttemptsPerMinute", "3");
+    }
+}
+
+public sealed class LoginRateLimitTests(StrictLoginAppFactory app) : IClassFixture<StrictLoginAppFactory>
+{
+    [Fact]
+    public async Task Sign_in_attempts_beyond_the_limit_are_refused_with_429()
+    {
+        var visitor = Browser.Open(app);
+        var form = new Dictionary<string, string> { ["Email"] = "nobody@test.local", ["Password"] = "Wrong@123" };
+
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.OK, (await visitor.PostAsync("/Account/ClientLogin", "/Account/ClientLogin", new(form))).StatusCode);
+        var fourth = await visitor.PostAsync("/Account/ClientLogin", "/Account/ClientLogin", new(form));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, fourth.StatusCode);
+    }
 }

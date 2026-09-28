@@ -43,6 +43,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             else ctx.Response.Redirect(target + "?ReturnUrl=" + Uri.EscapeDataString(ctx.Request.Path + ctx.Request.QueryString));
             return Task.CompletedTask;
         };
+        // The AI endpoints answer JSON to a script, so a wrong role gets a plain 403 rather than the HTML access-denied page.
+        o.Events.OnRedirectToAccessDenied = ctx =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/AI")) ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            else ctx.Response.Redirect(ctx.RedirectUri);
+            return Task.CompletedTask;
+        };
         // Re-check the account on every request so disabling a user takes effect at once,
         // not when their 8-hour cookie runs out. One indexed lookup per request.
         o.Events.OnValidatePrincipal = async ctx =>

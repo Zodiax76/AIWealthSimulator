@@ -259,3 +259,47 @@ public class DemoSeederTests
         Assert.Equal("Operations Admin", entry.AdminName);
     }
 }
+
+public class DataModeTests
+{
+    [Theory]
+    [InlineData("Sql", false, DataMode.Sql)]       // forced: used even if the server doesn't answer (the app then reports the error)
+    [InlineData("demo", true, DataMode.Demo)]      // forced, case doesn't matter
+    [InlineData("Auto", true, DataMode.Sql)]
+    [InlineData("Auto", false, DataMode.Demo)]
+    [InlineData(null, false, DataMode.Demo)]
+    [InlineData(" ", true, DataMode.Sql)]
+    public void Auto_uses_SQL_Server_only_when_it_answers(string? configured, bool canConnect, DataMode expected)
+    {
+        Assert.Equal(expected, DataModes.Resolve(configured, () => canConnect));
+    }
+
+    [Fact]
+    public void A_forced_mode_never_tries_the_connection_and_a_typo_is_an_error()
+    {
+        DataModes.Resolve("Demo", () => throw new InvalidOperationException("must not be called"));
+
+        Assert.Contains("Auto, Sql or Demo", Assert.Throws<InvalidOperationException>(() => DataModes.Resolve("Sqll", () => true)).Message);
+    }
+}
+
+public class NavTopUpTests
+{
+    [Fact]
+    public async Task Start_up_adds_the_missing_business_days_with_the_seed_formula_once()
+    {
+        var store = new DemoDataStore();
+        var scheme = new MutualFundScheme { SchemeCode = "AIW-EQ-T01", SchemeName = "Top-up Test Fund", AssetClass = "Equity", Category = "Equity", RiskLevel = "Very High", StartNav = 50, SimulatedReturnPercent = 12, SimulatedVolatilityPercent = 15 };
+        var id = store.AddScheme(scheme, TestWorld.Today);            // Friday 25 September 2026
+        var nextFriday = TestWorld.Today.AddDays(7);
+
+        var added = await NavTopUpService.TopUpAsync(store, nextFriday);
+        var again = await NavTopUpService.TopUpAsync(store, nextFriday);
+
+        Assert.Equal(5, added);                                          // Monday 28 September to Friday 2 October
+        Assert.Equal(0, again);
+        var expected = NavGenerator.Series(scheme, nextFriday).Last();
+        var latest = (await store.GetNavHistoryAsync(id, nextFriday, nextFriday)).Single();
+        Assert.Equal(expected.Nav, latest.Nav);                          // the series simply continues
+    }
+}

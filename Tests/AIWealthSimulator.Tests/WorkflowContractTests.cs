@@ -506,6 +506,152 @@ public abstract class WorkflowContract
         Assert.Equal(AiModes.Mock, entry.Mode);
         Assert.Equal("How am I doing?", entry.Question);
     }
+
+    // ---------------- nominees ----------------
+
+    [SkippableFact]
+    public async Task Nominees_can_be_edited_and_removed_but_never_past_three_or_100_percent()
+    {
+        var w = World();
+        var (userId, clientId) = await w.RegisterAsync();
+        var me = Editor.Client(userId);
+        Ok(await w.Onboarding.SaveKycAsync(clientId, Kyc(), me));
+
+        Ok(await w.Onboarding.SaveNomineeAsync(clientId, Nominee(50, "Meera Sharma"), me));
+        Ok(await w.Onboarding.SaveNomineeAsync(clientId, Nominee(30, "Rakesh Sharma"), me));
+        Fails(await w.Onboarding.SaveNomineeAsync(clientId, Nominee(30, "Asha Sharma"), me), "at most 20%");
+        Ok(await w.Onboarding.SaveNomineeAsync(clientId, Nominee(20, "Asha Sharma"), me));
+        Fails(await w.Onboarding.SaveNomineeAsync(clientId, Nominee(1, "Dev Sharma"), me), "up to 3");
+
+        var meera = (await w.ProfileAsync(clientId)).Nominees.Single(n => n.FullName == "Meera Sharma");
+        var edit = Nominee(40, "Meera Sharma");
+        edit.NomineeId = meera.NomineeId;
+        Ok(await w.Onboarding.SaveNomineeAsync(clientId, edit, me));
+        var asha = (await w.ProfileAsync(clientId)).Nominees.Single(n => n.FullName == "Asha Sharma");
+        Ok(await w.Onboarding.RemoveNomineeAsync(clientId, asha.NomineeId, me));
+
+        var nominees = (await w.ProfileAsync(clientId)).Nominees;
+        Assert.Equal(2, nominees.Count);
+        Assert.Equal(40, nominees.Single(n => n.NomineeId == meera.NomineeId).SharePercent);
+    }
+
+    [SkippableFact]
+    public async Task Opting_out_removes_the_nominees_and_records_the_decision_but_a_minor_cannot_opt_out()
+    {
+        var w = World();
+        var (userId, clientId) = await w.RegisterAsync();
+        var me = Editor.Client(userId);
+        Ok(await w.Onboarding.SaveKycAsync(clientId, Kyc(), me));
+        Ok(await w.Onboarding.SaveNomineeAsync(clientId, Nominee(), me));
+
+        Ok(await w.Onboarding.OptOutOfNominationAsync(clientId, me));
+
+        var p = await w.ProfileAsync(clientId);
+        Assert.Empty(p.Nominees);
+        Assert.Equal(NomineeDecisions.OptOut, p.Onboarding.NomineeDecision);
+        Assert.True(OnboardingRequirements.IsComplete(p, Sections.Nominees, Today));
+
+        var (minorUser, minor) = await w.RegisterAsync("Aarav Iyer");
+        Ok(await w.Onboarding.SaveKycAsync(minor, Kyc(ClientTypes.Minor, name: "Aarav Iyer"), Editor.Client(minorUser)));
+        Fails(await w.Onboarding.OptOutOfNominationAsync(minor, Editor.Client(minorUser)), "doesn't apply");
+    }
+
+    [SkippableFact]
+    public async Task Another_clients_nominee_can_be_neither_edited_nor_removed()
+    {
+        var w = World();
+        var (ownerUser, owner) = await w.RegisterAsync();
+        Ok(await w.Onboarding.SaveKycAsync(owner, Kyc(), Editor.Client(ownerUser)));
+        Ok(await w.Onboarding.SaveNomineeAsync(owner, Nominee(), Editor.Client(ownerUser)));
+        var theirs = (await w.ProfileAsync(owner)).Nominees.Single();
+        var (otherUser, other) = await w.RegisterAsync("Rohan Kapoor");
+        Ok(await w.Onboarding.SaveKycAsync(other, Kyc(name: "Rohan Kapoor"), Editor.Client(otherUser)));
+
+        var hijack = Nominee(100, "Someone Else");
+        hijack.NomineeId = theirs.NomineeId;
+        Fails(await w.Onboarding.SaveNomineeAsync(other, hijack, Editor.Client(otherUser)), "not found");
+        Fails(await w.Onboarding.RemoveNomineeAsync(other, theirs.NomineeId, Editor.Client(otherUser)), "not found");
+
+        Assert.Equal(theirs.FullName, (await w.ProfileAsync(owner)).Nominees.Single().FullName);
+    }
+
+    // ---------------- admin assistance beyond one form (brief §9) ----------------
+
+    [SkippableFact]
+    public async Task An_admin_can_add_a_nominee_and_upload_a_document_for_a_client_then_resume_the_review()
+    {
+        var w = World();
+        var (_, clientId) = await w.SubmittedAsync();
+        Ok(await w.Verification.ReviewSectionAsync(clientId, Sections.Nominees, false, "Please add your spouse as a second nominee.", w.AdminId));
+        Ok(await w.Verification.RequestChangesAsync(clientId, null, w.AdminId));
+        Fails(await w.Verification.ResumeReviewAsync(clientId, w.AdminId), "Nominees");
+
+        var first = (await w.ProfileAsync(clientId)).Nominees.Single();
+        var half = Nominee(50, first.FullName);
+        half.NomineeId = first.NomineeId;
+        Ok(await w.Onboarding.SaveNomineeAsync(clientId, half, w.Assist("The client asked by phone to split the nomination.")));
+        Ok(await w.Onboarding.SaveNomineeAsync(clientId, Nominee(50, "Rakesh Sharma"), w.Assist("The client asked by phone to split the nomination.")));
+        Ok(await w.Onboarding.UploadDocumentAsync(clientId, DocumentTypes.BankProof, "cheque.pdf", DemoSeeder.SamplePdf("cheque"), w.Assist("The client emailed a cancelled cheque.")));
+        Ok(await w.Verification.ResumeReviewAsync(clientId, w.AdminId));
+
+        var p = await w.ProfileAsync(clientId);
+        Assert.Equal(OnboardingStatuses.VerificationInProgress, p.Onboarding.Status);
+        Assert.Equal(2, p.Nominees.Count);
+        Assert.Equal(ReviewStatuses.PendingReview, p.Section(Sections.Nominees).ReviewStatus);
+        Assert.Contains(p.Documents, d => d.DocumentType == DocumentTypes.BankProof && d.UploadedByRole == EditorRoles.Admin);
+        var log = await w.S.Onboarding.GetAssistanceAsync(clientId);
+        Assert.Contains(log, e => e.SectionCode == Sections.Nominees && e.NewValue == "Rakesh Sharma");
+        Assert.Contains(log, e => e.SectionCode == Sections.Documents && e.Reason == "The client emailed a cancelled cheque.");
+    }
+
+    // ---------------- goals and SIP plans belong to one client ----------------
+
+    [SkippableFact]
+    public async Task Goals_are_added_edited_and_deleted_only_by_their_owner()
+    {
+        var w = World();
+        var (_, owner) = await w.InvestmentReadyAsync();
+        var (_, other) = await w.InvestmentReadyAsync(name: "Rohan Kapoor");
+        GoalInput Home(int id = 0, string name = "Home") => new() { GoalId = id, Name = name, TargetAmountToday = 3_000_000, TargetYear = 2031, MonthlySip = 20_000 };
+
+        Ok(await w.Portfolio.SaveGoalAsync(owner, Home()));
+        var goal = (await w.S.Investments.GetGoalsAsync(owner)).Single();
+        Ok(await w.Portfolio.SaveGoalAsync(owner, Home(goal.GoalId, "Home down payment")));
+        Fails(await w.Portfolio.SaveGoalAsync(owner, new GoalInput { Name = "Last year", TargetAmountToday = 1000, TargetYear = 2026 }), "after 2026");
+
+        Fails(await w.Portfolio.SaveGoalAsync(other, Home(goal.GoalId, "Hijacked")), "not found");
+        Fails(await w.Portfolio.DeleteGoalAsync(other, goal.GoalId), "not found");
+        Assert.Equal("Home down payment", (await w.S.Investments.GetGoalsAsync(owner)).Single().Name);
+        Assert.Empty(await w.S.Investments.GetGoalsAsync(other));
+
+        Ok(await w.Portfolio.DeleteGoalAsync(owner, goal.GoalId));
+        Assert.Empty(await w.S.Investments.GetGoalsAsync(owner));
+    }
+
+    [SkippableFact]
+    public async Task A_SIP_can_be_paused_resumed_and_cancelled_only_by_its_owner()
+    {
+        var w = World();
+        var (_, owner) = await w.InvestmentReadyAsync(riskProfile: RiskProfiles.Aggressive);
+        var (_, other) = await w.InvestmentReadyAsync(riskProfile: RiskProfiles.Aggressive, name: "Rohan Kapoor");
+        var scheme = w.AddScheme(nav: 100, min: 500);
+        SipInput Sip(DateTime start, decimal amount = 2000) => new() { SchemeId = scheme, MonthlyAmount = amount, DayOfMonth = 25, StartDate = start };
+
+        Fails(await w.Portfolio.CreateSipAsync(owner, Sip(Today.AddDays(-1))), "past");
+        Fails(await w.Portfolio.CreateSipAsync(owner, Sip(Today, 100)), "minimum SIP");
+        Ok(await w.Portfolio.CreateSipAsync(owner, Sip(Today)));
+        var plan = (await w.S.Investments.GetSipPlansAsync(owner)).Single();
+        Assert.Equal(Today, plan.NextInstalmentDate);   // the 25th, on or after the start date
+
+        Ok(await w.Portfolio.SetSipStatusAsync(owner, plan.SipPlanId, SipStatuses.Paused));
+        Assert.Equal(0, (await w.Portfolio.RunDueInstalmentsAsync(owner)).Paid);   // a paused plan pays nothing
+        Fails(await w.Portfolio.SetSipStatusAsync(other, plan.SipPlanId, SipStatuses.Cancelled), "not found");
+
+        Ok(await w.Portfolio.SetSipStatusAsync(owner, plan.SipPlanId, SipStatuses.Active));
+        Assert.Equal(1, (await w.Portfolio.RunDueInstalmentsAsync(owner)).Paid);
+        Ok(await w.Portfolio.SetSipStatusAsync(owner, plan.SipPlanId, SipStatuses.Cancelled));
+        Fails(await w.Portfolio.SetSipStatusAsync(owner, plan.SipPlanId, SipStatuses.Active), "already cancelled");
+    }
 }
 
 public sealed class InMemoryWorkflowTests : WorkflowContract

@@ -146,8 +146,8 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
     [HttpPost]
     public async Task<IActionResult> DeleteGoal(int id)
     {
-        await portfolios.DeleteGoalAsync(ClientId, id);
-        TempData["Success"] = "Goal deleted.";
+        var result = await portfolios.DeleteGoalAsync(ClientId, id);
+        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "Goal deleted." : result.Error;
         return RedirectToAction(nameof(Goals));
     }
 
