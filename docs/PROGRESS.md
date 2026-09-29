@@ -1,7 +1,7 @@
 # Build progress (college brief v1.0)
 
 Working log for the build that started on 26 Sep 2026. Requirements are in [requirements/REQUIREMENTS.md](requirements/REQUIREMENTS.md) and the design is in [DESIGN.md](DESIGN.md).
-If the session was interrupted, carry on from **Next step**. The work is on git branch `college-brief`; `main` holds the 0.3.0 baseline.
+If the session was interrupted, carry on from **Next step**. The work is on git branches `main` and `college-brief`, which are the same; the 0.3.0 baseline is commit 02db25d.
 
 ## Phases
 
