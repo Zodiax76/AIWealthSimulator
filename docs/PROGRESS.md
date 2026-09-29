@@ -19,10 +19,9 @@ If the session was interrupted, carry on from **Next step**. The work is on git 
 | 9 | Tests for every requirement, college documents, screenshots, GitHub | done: 354 tests; requirements 91 done, 6 deliberate differences, none open |
 
 ## State (28 Sep 2026)
-Everything is committed and pushed to `origin/college-brief` (2b263b4), including `dist\` and the database backup. `main` still holds the 0.3.0 baseline.
+Everything is committed and pushed to `origin/college-brief` (2b263b4), including `dist\` and the database backup. `main` was fast-forwarded to it on 29 Sep 2026, so GitHub's front page shows the finished project.
 
 Still open, for the owner to decide or do:
-- Merge `college-brief` into `main` when the owner is happy with it.
 - Run the four manual test cases in `docs/college/TEST-CASES.md` (TC-37, TC-59, TC-83, TC-90) and record the results.
 - Optional: re-run the 80-question AI evaluation (`LocalAI\run-eval.ps1`) on the new data; the last scores (7B 72.5%, 3B 61.2%) were measured on the 0.3.0 data.
 - `Database/AIWealthSimulatorDB.bak` was taken before the latest code changes; the schema is unchanged, so it still restores correctly.
