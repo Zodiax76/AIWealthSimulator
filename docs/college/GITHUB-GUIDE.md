@@ -99,7 +99,7 @@ This project was built on a branch called `college-brief`, with `main` holding t
 git clone https://github.com/<your-user>/AIWealthSimulator.git
 cd AIWealthSimulator
 dotnet build AIWealthSimulator.slnx      # restores NuGet packages and builds
-dotnet test  AIWealthSimulator.slnx      # optional: 360 tests
+dotnet test  AIWealthSimulator.slnx      # optional: 361 tests
 dotnet run                               # starts the site; open the URL it prints
 ```
 

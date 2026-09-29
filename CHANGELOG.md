@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1] - 2026-09-29
+
+### Fixed
+- An empty pink error box showed on forms that had no errors, most visibly the SIP calculator. ASP.NET always renders a
+  form's error summary; the stylesheet now hides it until there is an error (`.validation-summary-valid`).
+- `build-exe.ps1` also closes a running launcher window, which otherwise kept `dist\AIWealthSimulator.exe` locked.
+
 ## [1.1.0] - 2026-09-28
 
 ### Added
