@@ -278,3 +278,6 @@ a.kpi:hover { border-color: var(--accent); }
   .print-only { display: block !important; }
 }
 .print-only { display: none; }
+
+/* ASP.NET always renders a form's error summary; it carries validation-summary-valid until there is an error to show. */
+.validation-summary-valid { display: none; }

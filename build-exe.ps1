@@ -46,6 +46,9 @@ $launcher = Join-Path $dist 'AIWealthSimulator.exe'
 if (Test-Path $launcher) {
     Step 'Stopping a running copy from dist\'
     & $launcher --stop | Out-Null
+    # --stop ends the server and AI it started; the launcher window itself must close too, or its exe stays locked.
+    Get-Process AIWealthSimulator -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $launcher } | Stop-Process -Force
+    Start-Sleep -Milliseconds 500
 }
 
 if (-not $SkipTests) {

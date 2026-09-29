@@ -294,6 +294,21 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task An_error_summary_with_no_errors_is_hidden_and_one_with_errors_shows()
+    {
+        var client = await ClientAsync();
+        var css = await client.GetAsync("/css/site.css");
+
+        var empty = await client.GetAsync("/Investment/Calculator");
+        var invalid = await client.GetAsync("/Investment/Calculator?MonthlySip=5&Years=10&AnnualReturnPercent=12");
+
+        Assert.Matches(@"\.validation-summary-valid\s*\{[^}]*display:\s*none", css);
+        Assert.Contains("validation-summary-valid", empty);          // rendered, but hidden by the rule above
+        Assert.Contains("validation-summary-errors", invalid);       // shown, with the message
+        Assert.Contains("Enter a monthly SIP between", invalid);
+    }
+
+    [Fact]
     public async Task A_locked_joint_application_shows_its_holders_but_no_empty_new_holder_form()
     {
         var page = await (await ClientAsync("vikram@aiwealth.local")).GetAsync("/Onboarding/Personal");
