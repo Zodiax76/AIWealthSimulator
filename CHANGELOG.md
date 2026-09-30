@@ -16,6 +16,9 @@ Two features beyond the college brief. Both are recorded in section 17 of
     refused. SIPs are for funds only, and the fund list shows funds only.
   - New page `/Investment/Stocks`. A stock's detail page is `/Investment/Scheme/{id}`, with the share price and
     volatility and no SIP button. `/Investment/Trade` asks for a number of shares for a stock, and holdings show shares.
+- **Stop files:** `dist\Stop AIWealthSimulator.cmd` on Windows and `Stop AIWealthSimulator.command` in the macOS
+  packages. They run `--stop`, which now also closes this folder's launcher window before stopping its server and
+  local AI, so the window no longer reports the server as crashed.
 - **AI suggestions** (`Services/SuggestionEngine.cs`), worked out by fixed, explainable rules. The language model only
   explains them.
   - A fund for each asset class of the risk profile's model mix: the best 3-year return (or 1-year) after the
@@ -33,7 +36,7 @@ Two features beyond the college brief. Both are recorded in section 17 of
   - New AI tool `get_suggestions`, so the assistant has 12 read-only tools. Mock mode answers "What should I invest
     in?", "Should I rebalance?", "Which stocks…?" and questions with "recommend" or "suggest" from the same tool, and
     the assistant's suggestion buttons include "What do you suggest I invest in?".
-- 378 tests, including `SuggestionEngineTests` and stock tests that run on both SQL Server and the demo data.
+- 379 tests, including `SuggestionEngineTests` and stock tests that run on both SQL Server and the demo data.
 - A stock that fell over the past year is never suggested, and fewer than three picks share the whole budget.
 - A database made by an older version (no stocks) no longer breaks SQL mode: Auto mode falls back to the demo data and
   says why, and set-up offers to rebuild it (`AIWealthSimulator --setup-database --rebuild`), asking first because it

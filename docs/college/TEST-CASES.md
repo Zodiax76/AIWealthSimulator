@@ -7,7 +7,7 @@ This is the formal list of test cases for the college submission. Each case says
 - **Automated test** names are real `class.method` names from `Tests/AIWealthSimulator.Tests`. You can find each one in the code or in the test results file.
 - **`WorkflowContract.X`** is written once and runs twice: as `InMemoryWorkflowTests.X` (the built-in demo store) and as `SqlWorkflowTests.X` (SQL Server through the ADO.NET repositories). Both must pass.
 - A value in square brackets, such as `[Joint]`, is one row of a data-driven test (an xUnit theory).
-- **Actual** is "Pass" when the named tests passed in the run on 30 Sep 2026: 378 passed, 0 failed, 0 skipped, with SQL Server Express available. For a Manual case, write the result and the date in the Actual column when you run it by hand. No manual result is recorded here yet.
+- **Actual** is "Pass" when the named tests passed in the run on 30 Sep 2026: 379 passed, 0 failed, 0 skipped, with SQL Server Express available. For a Manual case, write the result and the date in the Actual column when you run it by hand. No manual result is recorded here yet.
 - Demo logins for manual cases: client `demo@aiwealth.local` / `Demo@1234` (other demo clients use the same password), admin `admin@aiwealth.local` / `Admin@123`.
 
 ## 1. Registration
@@ -257,4 +257,4 @@ The allowed moves are the table in `OnboardingStatusMachine`. Any other move is 
 
 The manual cases are TC-37, TC-59, TC-83, TC-90, TC-127 and TC-142. A few automated cases also have a part that is checked only by hand, and say so in their test column: TC-03 (a password under 8 characters), TC-13 (the sign-out message and the Back button), TC-28 (the page message after a removal, and the section going incomplete again) and TC-33 (the upload page's own 2 MB cut-off). Two of TC-83's messages, a start date in the past and an amount below the minimum, are also checked at the service level by `WorkflowContract.A_SIP_can_be_paused_resumed_and_cancelled_only_by_its_owner`. Before submission, run each manual case and write the result and date in the Actual column.
 
-The 135 automated cases use 378 test runs in all. Many tests run several times (theories run once per data row, and every `WorkflowContract` test runs on both stores), and some tests, such as the unit tests for INR formatting or the launcher, sit below the level of a test case. [TESTING.md](../TESTING.md) lists every test layer.
+The 135 automated cases use 379 test runs in all. Many tests run several times (theories run once per data row, and every `WorkflowContract` test runs on both stores), and some tests, such as the unit tests for INR formatting or the launcher, sit below the level of a test case. [TESTING.md](../TESTING.md) lists every test layer.

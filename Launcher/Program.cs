@@ -355,27 +355,43 @@ public static partial class Program
         return 0;
     }
 
-    /// <summary>Stops only processes started from this folder's server and LocalAI engine.</summary>
+    /// <summary>
+    /// Stops only this folder's copy: its launcher windows first (so they don't report the server as crashed), then the
+    /// server and LocalAI engine they or anything else started from here. Other copies and other Ollamas are left alone.
+    /// </summary>
     private static int Stop(string dir)
     {
         Title();
+        var launchers = new[] { Environment.ProcessPath }.OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var targets = new[] { AppLayout.FindServer(dir), AppLayout.FindLocalAi(dir)?.Engine }.OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var windows = StopProcesses(["AIWealthSimulator"], launchers);
+        var stopped = StopProcesses(["AIWealthSimulator", "ollama"], targets);
+        // Closing a launcher window also ends what it started, so those don't show up in "stopped".
+        var parts = new List<string>();
+        if (windows > 0) parts.Add($"closed {windows} launcher window(s) and what they started");
+        if (stopped > 0) parts.Add($"stopped {stopped} other process(es) from this folder");
+        Console.WriteLine(parts.Count == 0 ? "  Nothing from this folder was running." : $"  AIWealthSimulator stopped: {string.Join("; ", parts)}.");
+        PauseIfDoubleClicked();
+        return 0;
+    }
+
+    private static int StopProcesses(string[] names, HashSet<string> paths)
+    {
         var stopped = 0;
-        foreach (var p in Process.GetProcessesByName("AIWealthSimulator").Concat(Process.GetProcessesByName("ollama")))
+        foreach (var p in names.SelectMany(Process.GetProcessesByName))
         {
             try
             {
-                if (p.MainModule?.FileName is { } path && targets.Contains(path))
+                if (p.Id != Environment.ProcessId && p.MainModule?.FileName is { } path && paths.Contains(path))
                 {
                     p.Kill(entireProcessTree: true);
+                    p.WaitForExit(5000);
                     stopped++;
                 }
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { /* not ours, or already gone */ }
         }
-        Console.WriteLine(stopped == 0 ? "  Nothing from this folder was running." : $"  Stopped {stopped} process(es).");
-        PauseIfDoubleClicked();
-        return 0;
+        return stopped;
     }
 
     // ---------------- helpers ----------------

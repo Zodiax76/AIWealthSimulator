@@ -1,4 +1,4 @@
-# Sourced by the two .command files. The first time only, it lets macOS run the programs in this folder:
+# Sourced by the .command files. The first time only, it lets macOS run the programs in this folder:
 #   - it removes the "downloaded from the internet" quarantine flag from this folder, and
 #   - it signs the launcher and the server for this Mac only (an "ad hoc" signature, which Apple Silicon
 #     needs before it runs any program; a build made on a Mac gets the same signature automatically).

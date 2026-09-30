@@ -87,6 +87,20 @@ public class LauncherTests : IDisposable
     }
 
     [Fact]
+    public void Every_macOS_double_click_file_is_packed_as_executable()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "Launcher", "macos"))) dir = dir.Parent;
+        var macos = Path.Combine(dir!.FullName, "Launcher", "macos");
+        var packer = File.ReadAllText(Path.Combine(macos, "package.py"));
+
+        var commands = Directory.GetFiles(macos, "*.command").Select(Path.GetFileName).ToList();
+
+        Assert.Contains("Stop AIWealthSimulator.command", commands);
+        Assert.All(commands, name => Assert.Contains($"\"{name}\"", packer));
+    }
+
+    [Fact]
     public void Port_and_browser_can_be_set()
     {
         var o = LauncherOptions.Parse(["--port", "6001", "--no-browser"]);

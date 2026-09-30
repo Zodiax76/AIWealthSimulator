@@ -43,12 +43,15 @@ The ready-built programs are in the repository. .NET is built into them, and SQL
    models, about 6.6 GB; say no to use mock mode instead. It's safe to run again.
 2. Double-click **`AIWealthSimulator.exe`**. It starts the local AI if it's set up, starts the site on
    `http://127.0.0.1:5080` (this PC only) and opens the browser. Close its window to stop everything.
+3. To stop it from anywhere else, double-click **`Stop AIWealthSimulator.cmd`**. It closes the launcher window and
+   stops the site and the local AI started from `dist\`. Any other Ollama on the PC is left alone.
 
 **macOS** (in `dist-macos\`; Apple silicon: `…-macos-arm64.tar.gz`, Intel: `…-macos-x64.tar.gz`):
 1. Double-click the `.tar.gz` to unpack it.
 2. Right-click **`Setup AIWealthSimulator.command`** and choose Open. That's needed the first time only, because the
    files aren't from the App Store. Set-up downloads the Ollama engine for macOS and the models, after asking.
 3. Double-click **`Start AIWealthSimulator.command`**. Keep its Terminal window open while you use the app.
+4. To stop it, close that window, or double-click **`Stop AIWealthSimulator.command`**.
 
 SQL Server doesn't run on macOS, so a Mac always uses the built-in demo data. The full steps are in
 `README-macOS.txt` inside the package ([Launcher/macos/README-macOS.txt](Launcher/macos/README-macOS.txt)).
@@ -62,7 +65,7 @@ See [ADR-007](docs/decisions/ADR-007-one-exe-launcher-and-demo-data.md) and [ADR
 | `AIWealthSimulator` | Start and open the browser |
 | `AIWealthSimulator --setup` | One-time set-up: database (if SQL Server is there) and the local AI. `--yes` skips the questions; `--skip-ai` sets up the database only |
 | `AIWealthSimulator --status` | Show what is running |
-| `AIWealthSimulator --stop` | Stop the server and the local AI started from this folder (no other Ollama is touched) |
+| `AIWealthSimulator --stop` | Stop this folder's launcher window, server and local AI (no other Ollama is touched). The `Stop AIWealthSimulator` file runs this |
 | `--port 5081` · `--no-browser` | Use another port · don't open the browser |
 
 To rebuild all of these from source, run `.\build-exe.ps1` (Windows and both macOS packages; `-SkipMacOS` for Windows only).
@@ -164,7 +167,7 @@ The same journey runs as an automated test (`WebAppTests`, the full-workflow tes
 | Command | What it does |
 |---|---|
 | `dotnet build AIWealthSimulator.slnx` | Builds the app, launcher and tests. Warnings fail the build. |
-| `dotnet test AIWealthSimulator.slnx` | Runs 378 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
+| `dotnet test AIWealthSimulator.slnx` | Runs 379 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
 | `dotnet run` | Starts the site. |
 | `.\build-exe.ps1` | Runs the tests, then builds `dist\AIWealthSimulator.exe` and `dist\server\`. `-SkipTests` skips the tests. |
 | `.\LocalAI\start-ai.ps1` / `stop-ai.ps1` | Starts or stops AIWealth Advisor. |

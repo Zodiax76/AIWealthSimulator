@@ -164,7 +164,7 @@ flowchart LR
 
 - The launcher (`Launcher/`) puts only the processes it starts into its job object (`ChildProcessJob`). When the
   launcher ends in any way (window closed, Ctrl+C or a crash), Windows closes the job and ends them.
-- `--stop` stops only the server and the local AI started from this folder. `--port` changes the port (default 5080).
+- `--stop` closes this folder's launcher windows first (so they don't report a crash), then stops the server and the local AI started from this folder; `Stop AIWealthSimulator.cmd` / `.command` run it. `--port` changes the port (default 5080).
   `--no-browser` skips opening the browser.
 - `Hosting:LocalOnly` turns off HTTPS redirection and HSTS, and lets the cookie follow the request scheme, because the
   site is served over plain http on `127.0.0.1` only.

@@ -24,6 +24,10 @@ Nothing else needs installing: .NET is built in.
    A Terminal window opens, starts everything and opens http://127.0.0.1:5080 in your browser.
    Keep the Terminal window open while you use the app. Close it, or press Ctrl+C, to stop.
 
+4. Stop
+   Double-click "Stop AIWealthSimulator.command" (right-click > Open the first time). It closes the Start
+   window and stops the web server and the local AI that this folder started. Another Ollama is left alone.
+
 Sign in with:
   Client:  demo@aiwealth.local   / Demo@1234   (Client Login)
   Admin:   admin@aiwealth.local  / Admin@123   (Admin Login)

@@ -11,7 +11,7 @@ public sealed record LauncherOptions(LauncherCommand Command, int Port, bool Ope
         AIWealthSimulator --setup      one-time set-up: create the SQL Server database (if SQL Server is there)
                                        and download the local AI models (asks first: about 6.6 GB)
         AIWealthSimulator --status     show what is running
-        AIWealthSimulator --stop       stop the server and the local AI started from this folder
+        AIWealthSimulator --stop       stop this folder's launcher window, server and local AI
         Options:  --port <1024-65535>  (default 5080)   --no-browser
                   --yes (set-up without asking)   --skip-ai (set up the database only)
         """;

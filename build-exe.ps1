@@ -3,12 +3,13 @@
 
     dist\AIWealthSimulator.exe            Windows launcher (single file, about 11 MB, no .NET install needed)
     dist\Setup AIWealthSimulator.cmd      Windows one-time set-up (database and local AI)
+    dist\Stop AIWealthSimulator.cmd       Windows: stop the app (launcher window, server and local AI)
     dist\server\                          Windows web server, self-contained
     dist-macos\AIWealthSimulator-macos-arm64.tar.gz   macOS package for Apple silicon Macs
     dist-macos\AIWealthSimulator-macos-x64.tar.gz     macOS package for Intel Macs
 
-  Each macOS package holds the launcher, the server, the LocalAI Modelfiles and two double-click files:
-  "Setup AIWealthSimulator.command" and "Start AIWealthSimulator.command" (see Launcher\macos\README-macOS.txt).
+  Each macOS package holds the launcher, the server, the LocalAI Modelfiles and three double-click files:
+  "Setup AIWealthSimulator.command", "Start AIWealthSimulator.command" and "Stop AIWealthSimulator.command" (see Launcher\macos\README-macOS.txt).
   The server is self-contained and not trimmed (MVC is not trim-safe), so it stays a folder.
 
   On Windows the launcher finds AIWealth Advisor in LocalAI\ next to dist\ (or up to three folders above).
@@ -67,6 +68,12 @@ Set-Content -Path (Join-Path $dist 'Setup AIWealthSimulator.cmd') -Encoding asci
     'rem One-time set-up for AI Wealth Simulator, safe to run again: creates the SQL Server database if SQL Server',
     'rem is installed and the database is not there yet, and downloads the local AI models (it asks first).',
     '"%~dp0AIWealthSimulator.exe" --setup %*',
+    'pause')
+Set-Content -Path (Join-Path $dist 'Stop AIWealthSimulator.cmd') -Encoding ascii -Value @(
+    '@echo off',
+    'rem Stops AI Wealth Simulator: the launcher window, the web server and the local AI started from this folder.',
+    'rem Other copies of the app and any other Ollama on this PC are left alone.',
+    '"%~dp0AIWealthSimulator.exe" --stop %*',
     'pause')
 
 $exe = Get-Item $launcher

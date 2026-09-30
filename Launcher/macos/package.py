@@ -12,7 +12,7 @@ import sys
 import tarfile
 
 EXECUTABLE = {"AIWealthSimulator", "server/AIWealthSimulator", "Start AIWealthSimulator.command",
-              "Setup AIWealthSimulator.command", "prepare-mac.sh"}
+              "Setup AIWealthSimulator.command", "Stop AIWealthSimulator.command", "prepare-mac.sh"}
 UNIX_TEXT = (".command", ".sh", ".txt")
 
 
