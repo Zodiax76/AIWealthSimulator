@@ -303,6 +303,8 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         var invalid = await client.GetAsync("/Investment/Calculator?MonthlySip=5&Years=10&AnnualReturnPercent=12");
 
         Assert.Matches(@"\.validation-summary-valid\s*\{[^}]*display:\s*none", css);
+        Assert.Matches(@"\.copilot-log\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)", css);   // long AI answers wrap inside the panel
+        Assert.Matches(@"\.tool-call pre\s*\{[^}]*overflow-wrap:\s*anywhere", css);
         Assert.Contains("validation-summary-valid", empty);          // rendered, but hidden by the rule above
         Assert.Contains("validation-summary-errors", invalid);       // shown, with the message
         Assert.Contains("Enter a monthly SIP between", invalid);
