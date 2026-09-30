@@ -94,7 +94,7 @@ SCENES = [
     {"id": "12-close", "title": "Under the hood", "as": ("admin@aiwealth.local", "Admin@123", ADMIN), "start": "/Reports/Admin", "beats": [
         ("Operations gets reports too: assets by class, the onboarding funnel, and clients by type and status.", "scroll", 400),
         ("Underneath, it's a single ASP.NET Core MVC app with plain ADO.NET and SQL Server, plus a built-in demo data mode when "
-         "SQL Server isn't there. Three hundred and seventy-six automated tests cover the rules, both data stores and every page.", "scroll", -400),
+         "SQL Server isn't there. Close to four hundred automated tests cover the rules, both data stores and every page.", "scroll", -400),
         ("On Windows or a Mac, one set-up file creates the database and downloads the local AI, and one start file runs everything. "
          "That's AI Wealth Simulator.", "move", (960, 300)),
     ]},

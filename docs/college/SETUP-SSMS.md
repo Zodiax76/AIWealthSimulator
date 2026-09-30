@@ -79,7 +79,7 @@ The scripts are in the project's `SQL Scripts` folder. Run them **one at a time,
 |---|---|---|---|---|
 | 1 | `01_CreateDatabase.sql` | **master** | Creates `AIWealthSimulatorDB` if it does not exist, and switches on read-committed snapshot | "Commands completed successfully." Right-click **Databases** in Object Explorer, choose **Refresh**, and `AIWealthSimulatorDB` appears |
 | 2 | `02_CreateTables.sql` | **AIWealthSimulatorDB** | **Deletes every table and all its data**, then creates the 21 tables, the view and the sequence again | "Commands completed successfully." After a refresh, **AIWealthSimulatorDB > Tables** lists 21 tables |
-| 3 | `03_SeedDemoData.sql` | **AIWealthSimulatorDB** | Loads the synthetic demo data, including about 11,700 NAV rows. It takes a few seconds | The **Results** tab shows one row: **Users 11, Clients 9, NavRows** (see below) and **Transactions 54** |
+| 3 | `03_SeedDemoData.sql` | **AIWealthSimulatorDB** | Loads the synthetic demo data: 12 fund schemes, 15 stocks and about 26,400 NAV rows. It takes a few seconds | The **Results** tab shows one row: **Users 11, Clients 9, NavRows** (see below) and **Transactions 54** |
 | 4 | `04_StoredProcedures.sql` | **AIWealthSimulatorDB** | Creates the seven stored procedures | "Commands completed successfully." **AIWealthSimulatorDB > Programmability > Stored Procedures** lists seven `dbo.usp_...` procedures after a refresh |
 | 5 | `05_SampleQueries.sql` | **AIWealthSimulatorDB** | Optional, read-only queries to explore the data | See "Check the data" below |
 
@@ -87,8 +87,17 @@ Notes:
 
 - Scripts 02 to 05 start with `USE AIWealthSimulatorDB;`, so they switch to the right database by themselves even if
   you forget step 2. Script 01 has no `USE`, so run it with **master** selected.
-- **NavRows** is 12 (the number of schemes) times the number of weekdays from 2 January 2023 to today. On
-  28 September 2026 it was 11,712. It grows by 12 each weekday.
+- **NavRows** is 27 (12 fund schemes and 15 stocks) times the number of weekdays from 2 January 2023 to today. On
+  30 September 2026 it was 26,406. It grows by 27 each weekday.
+- **From a terminal instead of SSMS**, `sqlcmd` needs `-I` (quoted identifiers on, which the filtered unique indexes
+  need) as well as `-C` (trust the server's certificate). SSMS turns quoted identifiers on by itself.
+
+  ```powershell
+  sqlcmd -S .\SQLEXPRESS -E -C -I -i "SQL Scripts\01_CreateDatabase.sql"
+  foreach ($f in "02_CreateTables", "03_SeedDemoData", "04_StoredProcedures") {
+      sqlcmd -S .\SQLEXPRESS -E -C -I -d AIWealthSimulatorDB -i "SQL Scripts\$f.sql"
+  }
+  ```
 - Script 03 runs as one transaction. If it stops with an error, nothing is saved, so you can fix the problem and run
   it again.
 - **To reset the demo data later**, run 02, then 03, then 04 again. Stop the app first. Script 03 on its own will fail
@@ -112,6 +121,10 @@ If these numbers match, the database is ready. Go to part F.
 Instead of part D, you can restore `Database\AIWealthSimulatorDB.bak`, which already contains the same demo database.
 **This only works on SQL Server 2025 or newer**, because the backup was made on SQL Server 2025. On 2019 or 2022, use
 part D.
+
+> **For now, use part D.** The backup was taken on 28 September 2026, before version 1.2 added the stocks. It has no
+> `InstrumentType` column and no stocks, so the current app can't read its catalogue. Part E works again once the
+> backup is remade.
 
 1. Stop the app if it is running.
 2. Copy `Database\AIWealthSimulatorDB.bak` to `C:\Temp` (create the folder if needed). SQL Server often cannot read

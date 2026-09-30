@@ -23,6 +23,8 @@ the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 - The client-type rules live only in `OnboardingRequirements`. Readiness lives only in `ReadinessService`; status moves only in `OnboardingStatusMachine`.
 - New behaviour is written test first. Keep `SimulationService` deterministic (seeded). NAVs must match `NavGenerator` exactly (SQL truncates, it doesn't round).
 - The AI must get numbers from `AdvisorToolbox` tools (ADR-002). Add a tool rather than putting figures in the prompt. Give money fields a `_text` twin and ambiguous numbers a `_meaning` field, because small models need them.
+- Stocks are an `InstrumentType` (`InstrumentTypes.Stock`) in the one catalogue, `dbo.MutualFundSchemes`, not a separate table. They reuse NAVHistory, holdings, the ledger, P&L and stress tests. Check `IsStock` where they differ: whole-share orders (`TradeInput.Quantity`), no SIPs, and fund-only lists.
+- Suggestions are fixed rules in `Services/SuggestionEngine.cs`, never the model. The model only explains the `get_suggestions` output. Keep every rule explainable, keep the "educational, not investment advice" disclaimer, and let a suggested order go through the same checks as any other order.
 - Talk to the model only through `IChatModel`. The app uses AIWealth Advisor on port 11535 only, never another Ollama instance on the PC (ADR-006).
 - After changing the system prompt, tool outputs or the model, rerun the evaluation and compare reports before keeping the change.
 - No inline `<script>` in app pages (the CSP blocks it). Charts are `<canvas data-chart='…'>` drawn by `site.js` (ADR-009); the goal fan chart is server-rendered SVG. Only `/demo/*` has a relaxed policy.
@@ -32,6 +34,7 @@ the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 - Onboarding forms bind with the `Input.` prefix, the assist reason with `Assist.` and admin review with `Review.`.
 - `AssistController` reuses `Views/Onboarding/*.cshtml`, so partials those pages use must live in `Views/Shared/`.
 - `02_CreateTables.sql` drops every table.
+- `sqlcmd` needs `-I` (quoted identifiers on, for the filtered unique indexes) as well as `-C`. SSMS and the app set it automatically.
 - go-sqlcmd can't resolve `.\SQLEXPRESS` without the SQL Browser service; use `-S "np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query"`.
 - `launchSettings.json` sets the dev port (5153) and overrides `ASPNETCORE_URLS`.
 - Stop a running server before building: it locks the binaries.

@@ -8,8 +8,9 @@ A client registers, completes a 7-step onboarding that adapts to their client ty
 and submits it. An admin searches for the client, reviews each section, fixes problems on the client's behalf where
 needed (every change is audited and the client can confirm or dispute it), verifies the client and, only when the
 server's readiness check passes, marks them investment-ready. The client can then buy, redeem and run SIPs in 12 synthetic
-schemes, see realised and unrealised profit and loss, export reports, and ask **AIWealth Advisor**, a private AI model
-that runs on this PC. Every figure the AI quotes comes from the server's own calculations.
+schemes, buy and sell whole shares of 15 synthetic companies, see realised and unrealised profit and loss, get
+rule-based suggestions, export reports, and ask **AIWealth Advisor**, a private AI model that runs on this PC. Every
+figure the AI quotes comes from the server's own calculations.
 
 > Educational simulator. It places no real orders, takes no payments, performs no real KYC and is not investment advice.
 > Every person, PAN, UCC, bank account and NAV in it is synthetic.
@@ -25,8 +26,10 @@ that runs on this PC. Every figure the AI quotes comes from the server's own cal
 | **Admin-assisted onboarding** | An admin can complete or correct any section for a client, with a required reason. Old and new values are logged per field, the UI marks it clearly, and the admin can ask the client to confirm. |
 | **Verification and readiness** | Separate **Verify Client** and **Mark Investment Ready** actions. A 10-point readiness check runs on the server and lists exactly what's missing. There is no override. |
 | **Investment simulator** | Unlocked only for investment-ready clients. Synthetic NAV history, buy and redeem in one database transaction, holdings, average-cost P&L, SIP plans, charts. |
+| **Stocks** | 15 fictional listed companies (every name ends in "(Demo)"), each with a Very High riskometer. They share the funds' synthetic price formula, holdings, ledger, P&L and stress tests, but are traded in whole shares at today's price. You can't sell more shares than you hold, and SIPs are for funds only. |
+| **AI suggestions** | A fund for each asset class of the risk profile's model mix, rebalancing buys and sells in rupees, the SIP each goal needs for an 80% chance, and (Growth and Aggressive profiles only) up to three stocks with share counts. Fixed, explainable rules work these out; the AI only explains them. Labelled educational, not investment advice. |
 | **Reports** | Client report (profile, onboarding, history, holdings, transactions with date and type filters, SIPs), admin reports (AUM, funnel, clients by type and status, top schemes). CSV export and print to PDF. |
-| **AI** | Client assistant with 11 read-only tools, a deterministic SIP scenario calculator, admin summaries of a client's onboarding and, once they invest, their portfolio, a grounding check that flags any figure no tool produced, a rules-based mock mode that still answers common questions from the same tools, and a log of every AI call. |
+| **AI** | Client assistant with 12 read-only tools (one of them returns the suggestions), a deterministic SIP scenario calculator, admin summaries of a client's onboarding and, once they invest, their portfolio, a grounding check that flags any figure no tool produced, a rules-based mock mode that still answers common questions from the same tools, and a log of every AI call. |
 
 ## Run it
 
@@ -72,12 +75,14 @@ To rebuild all of these from source, run `.\build-exe.ps1` (Windows and both mac
    From a terminal instead:
 
    ```powershell
-   sqlcmd -S .\SQLEXPRESS -E -C -i "SQL Scripts\01_CreateDatabase.sql"
+   sqlcmd -S .\SQLEXPRESS -E -C -I -i "SQL Scripts\01_CreateDatabase.sql"
    foreach ($f in "02_CreateTables", "03_SeedDemoData", "04_StoredProcedures") {
-       sqlcmd -S .\SQLEXPRESS -E -C -d AIWealthSimulatorDB -i "SQL Scripts\$f.sql"
+       sqlcmd -S .\SQLEXPRESS -E -C -I -d AIWealthSimulatorDB -i "SQL Scripts\$f.sql"
    }
    ```
 
+   `-C` trusts the server's certificate. `-I` turns quoted identifiers on, which the filtered unique indexes need;
+   without it the scripts fail. SSMS and the app turn it on for you.
    `02_CreateTables.sql` drops and recreates every table, so re-running it resets the data. If the newer Go-based
    `sqlcmd` can't find `.\SQLEXPRESS` (the SQL Browser service is off), use
    `-S "np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query"` instead.
@@ -102,7 +107,8 @@ to `Sql` or `Demo` to force one.
 
 AIWealth Advisor is a private Ollama instance on `127.0.0.1:11535`, separate from any other Ollama on the PC. Nothing
 leaves the PC and no API key is needed. Without it, the assistant runs in **Rules mode** (mock mode): it recognises the common kinds of
-question (portfolio value, transactions, onboarding, goals, returns, risk, a crash, SIP what-ifs and "What is ...?")
+question (portfolio value, transactions, onboarding, goals, returns, risk, a crash, "What should I invest in?", SIP
+what-ifs and "What is ...?")
 and answers them from the same read-only tools, so the figures are still the server's. The rest of the app is
 unaffected. See [LocalAI/README.md](LocalAI/README.md).
 
@@ -124,6 +130,18 @@ unaffected. See [LocalAI/README.md](LocalAI/README.md).
 
 These accounts exist only in the demo seed and the built-in demo data.
 
+## Walkthrough video
+
+[`docs/demo/aiwealth-demo.mp4`](docs/demo/aiwealth-demo.mp4) walks through the whole project in 13 short chapters:
+onboarding, the operations desk, funds, stocks, the AI suggestions, the AI assistant, planning and reports. Captions are
+burnt in with no box behind them, and are also in `aiwealth-demo.srt` and `.vtt`.
+
+The narration is **synthesised speech**: Microsoft's neural voice *en-IN-NeerjaExpressiveNeural* at 1.5 times its
+normal speed. It is not a recording of a person. To re-record the video after a change, run
+`..\AIWealthSimulator-env\venv\Scripts\python.exe tools\record_demo_video.py`, after `build-exe.ps1`. The script resets
+the database to the seed, speaks every line, records each scene in Microsoft Edge, and joins them. The scenes and their
+narration are in `tools/demo_script.py`.
+
 ## A 10-minute demo
 
 1. **Client:** on the landing page choose **Client Login → Register**, create an account and fill in the 7 steps.
@@ -134,7 +152,8 @@ These accounts exist only in the demo seed and the built-in demo data.
    client's dashboard now shows the change and asks them to confirm.
 4. **Verify:** confirm as the client, then as the admin verify each section and click **Verify Client**. Try **Mark
    Investment Ready**: the readiness panel shows anything still missing. Once everything passes, mark them ready.
-5. **Invest:** as the client, buy a scheme, start a SIP, open Holdings and the report, and export CSV.
+5. **Invest:** as the client, buy a scheme, start a SIP, open Holdings and the report, and export CSV. Open
+   **Invest → Stocks** and buy a few shares, then **Invest → AI suggestions** to see the rule-based picks.
 6. **AI:** ask the assistant "How much have I gained?" or "What if I invest ₹10,000 a month for 15 years at 12%?". Each
    answer shows the tools it used and which mode produced it.
 
@@ -145,7 +164,7 @@ The same journey runs as an automated test (`WebAppTests`, the full-workflow tes
 | Command | What it does |
 |---|---|
 | `dotnet build AIWealthSimulator.slnx` | Builds the app, launcher and tests. Warnings fail the build. |
-| `dotnet test AIWealthSimulator.slnx` | Runs 361 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
+| `dotnet test AIWealthSimulator.slnx` | Runs 378 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
 | `dotnet run` | Starts the site. |
 | `.\build-exe.ps1` | Runs the tests, then builds `dist\AIWealthSimulator.exe` and `dist\server\`. `-SkipTests` skips the tests. |
 | `.\LocalAI\start-ai.ps1` / `stop-ai.ps1` | Starts or stops AIWealth Advisor. |

@@ -1,5 +1,55 @@
 # Changelog
 
+## [1.2.0] - 2026-09-30
+
+Two features beyond the college brief. Both are recorded in section 17 of
+[docs/requirements/REQUIREMENTS.md](docs/requirements/REQUIREMENTS.md).
+
+### Added
+- **Synthetic stocks.** 15 fictional listed companies (every name ends in "(Demo)", codes `AIW-ST-*`), one per sector,
+  each with a Very High riskometer.
+  - They live in `dbo.MutualFundSchemes` with the funds, told apart by a new `InstrumentType` column
+    (`'MutualFund'` or `'Stock'`, with a CHECK constraint and a default of `'MutualFund'`). So they share the synthetic
+    price formula, the NAV top-up at start-up, holdings, the `Transactions` ledger, P&L, stress tests and the parity
+    between the SQL seed and the built-in demo data.
+  - They are traded in whole shares: the amount is shares × today's price. Selling more shares than you hold is
+    refused. SIPs are for funds only, and the fund list shows funds only.
+  - New page `/Investment/Stocks`. A stock's detail page is `/Investment/Scheme/{id}`, with the share price and
+    volatility and no SIP button. `/Investment/Trade` asks for a number of shares for a stock, and holdings show shares.
+- **AI suggestions** (`Services/SuggestionEngine.cs`), worked out by fixed, explainable rules. The language model only
+  explains them.
+  - A fund for each asset class of the risk profile's model mix: the best 3-year return (or 1-year) after the
+    expense ratio, among funds the riskometer allows. A lock-in (ELSS) fund is never picked. If no fund in a class fits
+    the profile, the least risky one is shown and flagged.
+  - Rebalancing: a buy or sell in rupees, rounded to ₹100, for each asset class 5 or more points away from the model
+    mix, with the net new money needed or cash freed.
+  - The monthly SIP each goal needs for an 80% chance, from the Monte Carlo engine, against the current SIP, with a
+    top-up fund.
+  - Stocks only for Growth (up to 10% of the portfolio) and Aggressive (20%) profiles: up to three companies from
+    sectors not already held, ranked by 1-year return per unit of volatility, with whole-share counts within the budget.
+  - Every suggestion is labelled "educational, not investment advice".
+  - New page `/Investment/Suggestions` (Invest → AI suggestions). Each line links to a pre-filled order
+    (`/Investment/Trade?amount=` or `?quantity=`), which is still checked in full when it is placed.
+  - New AI tool `get_suggestions`, so the assistant has 12 read-only tools. Mock mode answers "What should I invest
+    in?", "Should I rebalance?", "Which stocks…?" and questions with "recommend" or "suggest" from the same tool, and
+    the assistant's suggestion buttons include "What do you suggest I invest in?".
+- 378 tests, including `SuggestionEngineTests` and stock tests that run on both SQL Server and the demo data.
+- A stock that fell over the past year is never suggested, and fewer than three picks share the whole budget.
+- A database made by an older version (no stocks) no longer breaks SQL mode: Auto mode falls back to the demo data and
+  says why, and set-up offers to rebuild it (`AIWealthSimulator --setup-database --rebuild`), asking first because it
+  resets the data.
+- A narrated walkthrough video, `docs/demo/aiwealth-demo.mp4`, with captions. The voice is synthesised (Microsoft's
+  neural voice en-IN-NeerjaExpressiveNeural at 1.5x speed); `tools/record_demo_video.py` re-records it.
+- AI answers and tool calls wrap inside the assistant panel instead of running off its edge.
+
+### Changed
+- The Invest menu has AI suggestions, Mutual funds (was Schemes) and Stocks.
+- The synthetic NAV history covers 27 instruments: 26,406 rows on 30 Sep 2026, growing by 27 each weekday.
+- `PortfolioService.ReturnsAsync` works out each instrument's 1, 6, 12 and 36-month returns, for both the assistant
+  and the suggestions.
+- `sqlcmd` needs `-I` (quoted identifiers on, for the filtered unique indexes) as well as `-C`. The documented
+  commands now include it. SSMS and the app turn it on for you.
+
 ## [1.1.1] - 2026-09-29
 
 ### Fixed

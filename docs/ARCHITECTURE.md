@@ -24,7 +24,7 @@ flowchart LR
 | **Controllers** | `Controllers/` | HTTP: bind, check `ModelState`, call a service, pick a view or redirect, set `TempData["Success"]` or `TempData["Error"]` | No business rules. A client's id comes from the sign-in cookie, never from the request. |
 | **ViewModels** | `ViewModels/` | Form inputs with DataAnnotations (`KycInput`, `BankInput`, `TradeInput`, `AssistInput` …), page models (`OnboardingPage` and its subclasses), `Ui` display helpers | Formats that a form can check (PAN, IFSC, PIN code, mobile) are validated here, and again in the service. |
 | **Services** | `Services/` | Business rules and orchestration. Most return a `ServiceResult` whose message is written for the user. | No SQL and no `HttpContext`. Services depend on repository interfaces and `TimeProvider`. |
-| **Rules and engine** | `ReadinessService`, `OnboardingRequirements`, `OnboardingStatusMachine`, `ScenarioCalculator`, `RiskProfiler`, `GoalPlanner`, `SimulationService` | Readiness checks, requirements by client type, allowed status moves, SIP and Monte Carlo maths | Pure and deterministic, with no I/O. The same input always gives the same output. |
+| **Rules and engine** | `ReadinessService`, `OnboardingRequirements`, `OnboardingStatusMachine`, `ScenarioCalculator`, `RiskProfiler`, `GoalPlanner`, `SimulationService`, `SuggestionEngine` | Readiness checks, requirements by client type, allowed status moves, SIP and Monte Carlo maths, and the rule-based suggestions (fund picks, rebalancing, SIP per goal, stock picks) | Pure and deterministic, with no I/O. The same input always gives the same output. |
 | **Repository interfaces** | `Data/Repositories.cs` | Seven interfaces: `IUserRepository`, `IClientRepository`, `IOnboardingRepository`, `IAdminRepository`, `IInvestmentRepository`, `IReportRepository`, `IAiLogRepository` | Services see only these, so they can't tell which store is behind them. |
 | **SQL repositories** | `UserRepository`, `ClientRepository`, `OnboardingRepository`, `AdminRepository`, `InvestmentRepository`, `ReportRepository`, `AiLogRepository`, plus `WorkflowSql` | Plain ADO.NET ([ADR-008](decisions/ADR-008-plain-ado-net.md)) with typed parameters (`AddParam`, `AddDecimal`) and `SqlTransaction` for multi-step writes. Stored procedures for the client search, dashboard counts, the portfolio and the four admin reports. `SqlDataAdapter` fills a `DataTable` for the transaction export. | SQL errors become `DuplicateValueException`, `BusinessRuleException` or `ConcurrencyException`, so nothing above this layer sees a `SqlException`. |
 | **Demo store** | `DemoDataStore`, `DemoSeeder` | All seven interfaces in memory, seeded with the same data as `03_SeedDemoData.sql` | One lock (`_gate`) around every operation. Every read returns copies. It applies the same rules as the SQL constraints. |
@@ -101,7 +101,9 @@ sequenceDiagram
 3. `PortfolioService.TradeAsync(ClientId, input)` checks, in order:
    1. `BlockedReason`: the status is `InvestmentReady` and a risk profile exists;
    2. the scheme exists and is active;
-   3. for a purchase, the scheme minimum is met, and a scheme riskier than the profile needs `AcknowledgeRisk`.
+   3. for a stock, a whole number of shares (`Quantity`, at least 1) is given, and for a sale it is no more than the
+      shares held. The amount is then set to shares × today's price, so the units bought are exactly the shares;
+   4. for a purchase, the scheme minimum is met, and a scheme riskier than the profile needs `AcknowledgeRisk`.
 4. `InvestmentRepository.ExecuteTradeAsync(TradeRequest)` opens one `SqlTransaction` (`ReadCommitted`):
    1. reads the latest NAV on or before today for an active scheme;
    2. reads the holding `WITH (UPDLOCK, HOLDLOCK)`, so two trades for the same client and scheme wait for each other
@@ -129,7 +131,7 @@ As registered in `Program.cs`:
 | Options | `LocalAiOptions` from the `LocalAi` section | Model, address, timeout, tool rounds |
 
 The rule classes (`ReadinessService`, `OnboardingRequirements`, `OnboardingStatusMachine`, `ScenarioCalculator`,
-`GoalPlanner`, `RiskProfiler`, `GroundingCheck`, `KnowledgeBase`, `DocumentValidator`, `Csv`, `RuleBasedInsights`)
+`GoalPlanner`, `RiskProfiler`, `SuggestionEngine`, `GroundingCheck`, `KnowledgeBase`, `DocumentValidator`, `Csv`, `RuleBasedInsights`)
 are static, so they aren't registered.
 
 `TimeProvider` is injected wherever a date matters. `IndiaTime.Today(clock)` gives today's date in India (UTC+5:30),
@@ -235,7 +237,7 @@ sequenceDiagram
     participant M as AIWealth Advisor (local)
     U->>C: POST /AI/Ask {question, history}
     C->>S: AskAsync(clientId from cookie, userId, question, sanitised history)
-    S->>M: system prompt + history + question + 11 tool schemas
+    S->>M: system prompt + history + question + 12 tool schemas
     M-->>S: tool_calls: project_goal {goal_id: 1}
     S->>T: Execute("project_goal", json)
     T-->>S: {probability_percent, required_monthly_sip_for80_percent, ...}
@@ -247,7 +249,7 @@ sequenceDiagram
     C-->>U: JSON, each tool call shown as an expandable line
 ```
 
-**Tools.** `AdvisorToolbox.Definitions` offers eleven tools. All of them only read data.
+**Tools.** `AdvisorToolbox.Definitions` offers twelve tools. All of them only read data.
 
 | Tool | What it gives the model |
 |---|---|
@@ -262,6 +264,15 @@ sequenceDiagram
 | `risk_metrics` | Expected return, volatility, 1-year 95% value at risk, equity against the profile's ceiling, largest holding, exposure by category and riskometer, data limitations |
 | `compare_funds` | Two or three schemes side by side: category, riskometer, expense ratio, NAV, minimum, suitability, amount held, 1-year return |
 | `lookup_knowledge` | Approved explanations from `KnowledgeBase` (riskometer, SIP, NAV, ELSS, capital gains …) |
+| `get_suggestions` | The output of `SuggestionEngine.Build`: a fund for each asset class of the profile's model mix with the reason, rebalancing buys and sells in rupees with a note, the SIP each goal needs for an 80% chance, stock picks with share counts (Growth and Aggressive only) and the "not investment advice" disclaimer. It takes no input. |
+
+**Suggestions.** `SuggestionEngine` is a static rule class, like `ReadinessService`. `PortfolioService.GetSuggestionsAsync`
+gives it the portfolio, the whole catalogue (funds and stocks), each instrument's returns from
+`PortfolioService.ReturnsAsync` (1, 6, 12 and 36 months from the synthetic price history) and `ISimulationService`
+for the goal SIPs. `/Investment/Suggestions` renders the result; the `get_suggestions` tool serialises the same
+result for the model. The rules are in [DESIGN.md §10.1](DESIGN.md#101-ai-suggestions-version-12-beyond-the-brief-r172).
+The model is told to use the tool for "what should I buy or invest in", "which fund or stock suits me", "should I
+rebalance" and "how much SIP should I do", and only explains what it returns.
 
 - **Small-model friendly.** The system prompt has numbered rules and a tool guide. Tool output is snake_case JSON with
   `_text` fields (for example `"₹5.08 L"`) and `_meaning` fields. Small models misread these far less than raw numbers.
@@ -278,7 +289,8 @@ sequenceDiagram
   Either way `source` is `"rules"`.
   - A question goes to `RulesAssistant.Answer`. Keyword rules work out what was asked and call the same read-only
     tools the model would: `sip_calculator` for a SIP what-if with a return, `simulate_sip` for one without,
-    `lookup_knowledge` for "What is ...?", `stress_test` for a crash or shock, `project_goal` for goals (only the goal
+    `lookup_knowledge` for "What is ...?", `get_suggestions` for "suggest", "recommend", "should I rebalance", "what
+    should I invest in" or "which stocks", `stress_test` for a crash or shock, `project_goal` for goals (only the goal
     named, if one is), `get_transactions`, `get_onboarding_status`, `scheme_performance` for past returns,
     `risk_metrics` for risk, and `get_portfolio` for value and gains. The answer is written from the tool outputs, so
     every figure is still one the server computed, and the tool calls and the grounding check come back as usual.

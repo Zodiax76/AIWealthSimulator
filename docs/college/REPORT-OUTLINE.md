@@ -48,7 +48,7 @@ matter, fonts and referencing style where it differs.
 ## Chapter 3: Requirements analysis (6–8 pages)
 
 1. **Functional requirements.** Summarise R2–R12 and R16 from [REQUIREMENTS.md](../requirements/REQUIREMENTS.md) as a
-   table, grouped by module.
+   table, grouped by module. Add R17 (stocks and AI suggestions) as work beyond the brief.
 2. **Non-functional requirements.** Security (R2.3, R10.5, R13.7–R13.9), usability (R15.1–R15.2), maintainability (R1.8,
    R15.4), privacy (R12.6), performance (paged search R5.4).
 3. **Users and use cases.** Actors: Client, Admin, AI assistant (system). A use-case diagram with about 12 use cases:
@@ -77,13 +77,15 @@ image from mermaid.live for the report.
 
 Sections:
 1. Architecture and why MVC with repositories ([ADR-008](../decisions/ADR-008-plain-ado-net.md)).
-2. Module design: onboarding, admin, verification, investment, reports, AI.
+2. Module design: onboarding, admin, verification, investment (funds and stocks), suggestions, reports, AI.
 3. The requirements matrix per client type.
 4. The status machine and the readiness checks.
 5. Database design: the tables and their relationships, normalisation (why KYC lives on `ClientHolders`, why orders are
-   `Transactions`), constraints and indexes, stored procedures.
+   `Transactions`, why stocks are an `InstrumentType` in `MutualFundSchemes` rather than a new table), constraints and
+   indexes, stored procedures.
 6. Security design: authentication, authorisation, data isolation, audit, CSP, upload checks.
-7. AI design: tools, grounding check, modes, logging.
+7. AI design: tools, grounding check, modes, logging. The AI suggestions as fixed rules the model only explains
+   ([DESIGN.md §10.1](../DESIGN.md), and §9.1 for the stocks), and why that keeps R12.1.
 8. User interface design: page map and two or three annotated screenshots.
 
 ## Chapter 5: Implementation (12–15 pages)
@@ -99,10 +101,13 @@ Sections:
    - average-cost P&L (`TradeMath`);
    - synthetic NAV generation (`NavGenerator`);
    - SIP future value (`ScenarioCalculator`);
-   - grounding check (`GroundingCheck`).
+   - grounding check (`GroundingCheck`);
+   - whole-share stock orders (`PortfolioService.TradeAsync`: amount = shares × price, no selling more than is held);
+   - the suggestion rules (`SuggestionEngine`): a fund pick per asset class, rebalancing in rupees, the SIP per goal
+     and stock picks, with a worked example such as an Aggressive client holding ₹1 L in debt.
 4. Admin-assisted editing: the `Editor` record, field-level audit, client confirmation.
-5. The AI assistant: tool calling with a local model, and the rules fallback (`RulesAssistant`), which answers common
-   questions from the same tools.
+5. The AI assistant: tool calling with a local model (12 read-only tools, including `get_suggestions`), and the
+   rules fallback (`RulesAssistant`), which answers common questions from the same tools.
 6. The demo mode and the launcher ([ADR-007](../decisions/ADR-007-one-exe-launcher-and-demo-data.md)).
 
 Keep listings short (10–20 lines) and put full scripts in the appendix.
@@ -113,7 +118,7 @@ Keep listings short (10–20 lines) and put full scripts in the appendix.
    tests, and the AI evaluation ([TESTING.md](../TESTING.md)).
 2. The test-case table: a selection of about 30 of the most important cases, with the full list in the appendix
    ([TEST-CASES.md](TEST-CASES.md)).
-3. Results: 361 automated tests passing; the end-to-end workflow test (R16.1), which includes an assisted edit and
+3. Results: 378 automated tests passing; the end-to-end workflow test (R16.1), which includes an assisted edit and
    an AI question.
 4. AI evaluation: 80 questions with known answers, 7B at 72.5% against 3B at 61.2%, and what the failures were
    ([docs/ai-eval](../ai-eval/README.md)).
@@ -137,10 +142,13 @@ One screenshot per step of the central workflow, with a caption saying what it s
 11. The readiness panel.
 12. Scheme and NAV chart.
 13. A trade.
-14. Holdings with P&L.
-15. The report and its CSV.
-16. The AI assistant with its tool list, once in mock mode and once answered by the local 7B model.
-17. The scenario calculator.
+14. The Stocks page, and a stock order in whole shares.
+15. Holdings with P&L.
+16. The AI suggestions page: fund picks, rebalancing, SIP per goal and (for an Aggressive client) stock picks.
+17. The report and its CSV.
+18. The AI assistant with its tool list, once in mock mode and once answered by the local 7B model, including
+    "What do you suggest I invest in?".
+19. The scenario calculator.
 
 ## Chapter 8: Conclusion and future work (2–3 pages)
 

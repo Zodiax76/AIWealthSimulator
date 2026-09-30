@@ -9,8 +9,8 @@ big picture down to the details. The requirement IDs (R…) refer to [REQUIREMEN
 It's an educational mutual-fund platform. A client registers and completes a 7-step onboarding that depends on their
 client type. An admin reviews it section by section, can fix problems on the client's behalf with an audit trail,
 verifies the client, and then marks them investment-ready once the server's readiness check passes. Only then can the
-client buy, redeem and run SIPs in synthetic funds, see profit and loss, export reports, and ask an AI assistant that
-explains their figures.
+client buy, redeem and run SIPs in synthetic funds, trade whole shares of synthetic companies, see profit and loss,
+get rule-based suggestions, export reports, and ask an AI assistant that explains their figures.
 
 **Q2. Who are the users?**
 Two roles: **Client** and **Admin**. They have separate login pages, and every controller checks the role. There are two
@@ -246,8 +246,8 @@ transaction. It **never calculates and never decides**. It can't approve anyone,
 (R12.1, R12.5). Mock mode does the same job without the model: it answers from the same tools.
 
 **Q40. How do you stop it inventing numbers?**
-- The model gets 11 read-only **tools**, for example `get_portfolio`, `get_transactions`, `scheme_performance` and
-  `sip_calculator`. The server computes every figure in C#.
+- The model gets 12 read-only **tools**, for example `get_portfolio`, `get_transactions`, `scheme_performance`,
+  `sip_calculator` and `get_suggestions`. The server computes every figure in C#.
 - The model calls the tools and writes the answer. In mock mode, keyword rules (`Services/RulesAssistant.cs`) call the
   same tools and fill the answer in from their outputs, so those figures come from the server too.
 - A grounding check then compares every ₹ amount and % in the answer with the tool outputs, and flags any it can't
@@ -258,7 +258,7 @@ transaction. It **never calculates and never decides**. It can't approve anyone,
 AIWealth Advisor: a Qwen 2.5 model (7B by default) running in a private Ollama instance on `127.0.0.1:11535`, on this
 PC. No data leaves the PC and no key is needed. If it isn't running, a deterministic rules engine answers ("Rules
 mode"). It recognises the common kinds of question (portfolio value, transactions, onboarding, goals, past returns,
-risk, a crash, SIP what-ifs, "What is ...?") and answers from the same read-only tools the model would use. Anything
+risk, a crash, "What should I invest in?", SIP what-ifs, "What is ...?") and answers from the same read-only tools the model would use. Anything
 else gets the portfolio notes and a list of what it can answer. Every answer shows which mode produced it (R1.6, R12.6, [ADR-006](../decisions/ADR-006-private-local-model.md)).
 
 **Q42. Why 7B and not 3B?**
@@ -277,8 +277,8 @@ nothing else. Every AI call is logged in `AIAnalysisLogs` with the feature, the 
 ## 9. Testing
 
 **Q45. How did you test it?**
-361 automated xUnit tests, all passing. They fall into five layers:
-- Rule tests: status machine, requirements matrix, readiness, trade maths, CSV.
+378 automated xUnit tests, all passing. They fall into five layers:
+- Rule tests: status machine, requirements matrix, readiness, trade maths, CSV, the suggestion rules.
 - Workflow contract tests: each scenario runs on both the in-memory store and a real SQL Server test database.
 - A seed test that proves the SQL seed and the demo data are the same world.
 - Web tests that drive the real app over HTTP, including antiforgery and access checks.
@@ -301,7 +301,7 @@ no SQL Server answers, those tests are skipped instead of failing.
 ## 10. Limitations and next steps
 
 **Q48. What are the limitations?**
-- The NAVs are synthetic.
+- The NAVs and share prices are synthetic.
 - There is one admin workflow without maker-checker: the same admin may assist and verify, although it's recorded.
 - Documents are stored in the database, which is fine for a demo but not at scale.
 - The local AI needs a reasonably fast PC and still makes mistakes, which is why its answers are grounded and labelled.
@@ -315,3 +315,54 @@ no SQL Server answers, those tests are skipped instead of failing.
 **Q50. What did you learn?**
 To put each rule in one place and test it from both sides. Also that an AI feature is only trustworthy if the numbers
 come from code, and that concurrency and audit trails have to be designed in from the start, not added later.
+
+## 11. Stocks and AI suggestions (version 1.2)
+
+**Q51. Why do the stocks share the funds' table instead of having their own?**
+Because a stock needs everything a fund already has: a daily synthetic price, holdings, the transaction ledger,
+average-cost P&L, stress tests, the NAV top-up at start-up and the check that the SQL seed and the demo data match. So
+`MutualFundSchemes` has one new column, `InstrumentType` (`'MutualFund'` or `'Stock'`, with a CHECK and a default), and
+all of that works for stocks with no second copy of the code. Where they differ, the code checks `IsStock`: a stock is
+ordered in whole shares (amount = shares × today's price), you can't sell more shares than you hold, it can't have a
+SIP, and it has its own page. The ER diagram changes by one column (R17.1, `Models/Constants.cs`, `InstrumentTypes`).
+
+**Q52. How is a suggestion worked out?**
+By fixed rules in `Services/SuggestionEngine.cs`, starting from the client's risk profile and its model mix (for
+Balanced: 50% equity, 10% hybrid, 30% debt, 7% gold, 3% liquid):
+- **A fund per asset class:** among the funds whose riskometer the profile allows, the best 3-year return a year (or
+  1-year) minus the expense ratio. A lock-in (ELSS) fund is never picked. If none fits, the least risky one is shown
+  and flagged.
+- **Rebalancing:** any class 5 or more points away from the mix gets a buy or a sell, in rupees, rounded to ₹100.
+- **SIP per goal:** the Monte Carlo engine gives the monthly SIP needed for an 80% chance, against the current SIP.
+- **Stocks:** for Growth and Aggressive profiles only, up to three companies from sectors not already held, ranked by
+  1-year return per unit of volatility, with the whole number of shares that fits the budget.
+
+Each suggestion carries its reason, and the page says "educational, not investment advice" (R17.2).
+
+**Q53. Why doesn't the language model pick the investments?**
+Because the AI must never do the calculations or approve anything (R12.1). A model can be persuaded, can misread a
+number, and could give two clients different advice for the same facts. Rules give the same answer for the same data
+every time, each step can be explained and tested (`SuggestionEngineTests`), and a wrong pick can be traced to a rule.
+The model only calls the `get_suggestions` tool and explains what it returns, and the grounding check still flags any
+figure it didn't get from the tool. A suggested order goes through the same server checks as any other.
+
+**Q54. Why does a Balanced client get no stock picks?**
+Every stock's riskometer is **Very High**, because one company can fall much further than a diversified fund. A
+Balanced profile allows funds up to **High**, so no stock fits it. Only Growth and Aggressive allow Very High, and even
+then direct shares are capped at 10% and 20% of the portfolio. A Balanced client's equity share comes from the fund
+picks instead. They can still buy a stock themselves, but only after ticking the risk acknowledgement, as with any
+investment above their profile.
+
+**Q55. What does "rebalancing" mean here?**
+Bringing the portfolio back to the model mix for the client's risk profile. Prices move, so over time one asset class
+grows past its target and another falls behind. The engine compares today's share of each class with the target, and
+for any class 5 or more percentage points off it suggests a buy or a sell of the gap in rupees, rounded to ₹100. For
+example, an Aggressive client with all ₹1 L in debt is told to buy ₹80,000 of equity and sell ₹93,000 of debt. The
+note gives the net new money needed, or the cash freed, and warns that selling can mean tax and exit loads in real
+life. Nothing is sold automatically.
+
+**Q56. How many tools does the AI have now, and how is it tested?**
+Twelve read-only tools; the new one is `get_suggestions`. `AdvisorToolboxTests.Every_tool_has_a_valid_object_schema`
+checks the list, `SuggestionEngineTests` checks each rule, `MockModeTests` checks that "What should I invest in?",
+"Should I rebalance?" and "Which stocks…?" are answered from the suggestions, and a web test opens the Stocks and
+suggestions pages and buys shares by quantity.

@@ -75,14 +75,16 @@ enforces this on every POST.
 | Method | Route | Who | Purpose |
 |---|---|---|---|
 | GET | `/Client/Dashboard` | Client | Onboarding status, steps, history, changes to confirm, next action, the portfolio once investing is open, and the AI co-pilot |
-| GET | `/Investment/Schemes` | Client | Scheme catalogue with 1-year return, suitability and amount held |
-| GET | `/Investment/Scheme/{id}?range=` | Client | One scheme: NAV chart (`1M`, `6M`, `1Y`, `3Y`, `Max`), returns, holding |
-| GET | `/Investment/Trade?schemeId=&type=` | Client | Buy or redeem form (`Purchase` or `Redemption`) |
-| POST | `/Investment/Trade` | Client | Simulated buy or redemption at today's NAV |
-| GET | `/Investment/Holdings` | Client | Holdings, allocation and profit or loss |
+| GET | `/Investment/Suggestions` | Client | AI suggestions, worked out by `SuggestionEngine`'s fixed rules: a fund for each asset class of the model mix, rebalancing buys and sells in rupees, the SIP each goal needs for an 80% chance, and stock picks with share counts (Growth and Aggressive only). Each line links to a pre-filled order |
+| GET | `/Investment/Schemes` | Client | Mutual fund catalogue (funds only) with 1-year return, suitability and amount held |
+| GET | `/Investment/Stocks` | Client | The 15 synthetic companies with sector, share price, 1-year return, volatility and the value held, with Buy and Sell links |
+| GET | `/Investment/Scheme/{id}?range=` | Client | One scheme or stock: price chart (`1M`, `6M`, `1Y`, `3Y`, `Max`), returns, holding. A stock shows the share price and volatility, and has no SIP button |
+| GET | `/Investment/Trade?schemeId=&type=&amount=&quantity=` | Client | Buy or redeem form (`Purchase` or `Redemption`). For a stock it asks for a number of shares. `amount` (funds) and `quantity` (stocks) only prefill the form, capped at ₹1 crore and 10 lakh shares; the suggestions page uses them |
+| POST | `/Investment/Trade` | Client | Simulated buy or redemption at today's NAV. For a stock, `Quantity` whole shares at today's price; selling more than you hold is refused |
+| GET | `/Investment/Holdings` | Client | Holdings (shares for a stock), allocation and profit or loss |
 | GET | `/Investment/Transactions?from=&to=&type=` | Client | Transaction history with filters |
 | GET | `/Investment/Sip` | Client | SIP plans and the new-SIP form |
-| POST | `/Investment/CreateSip` | Client | Set up a SIP (fields use the `Input.` prefix) |
+| POST | `/Investment/CreateSip` | Client | Set up a SIP (fields use the `Input.` prefix). Funds only: a SIP for a stock is refused |
 | POST | `/Investment/SipStatus` | Client | Pause, restart or cancel a SIP (`id`, `status` = `Active`, `Paused` or `Cancelled`) |
 | POST | `/Investment/RunSip` | Client | Pay every instalment due up to today, each at its own day's NAV |
 | GET, POST | `/Investment/RiskProfile` | Client | Risk questionnaire |
@@ -203,7 +205,8 @@ The body limit is 64 KB (`RequestSizeLimit`). The browser sends at most the last
 In mock mode (`source` `"rules"`), `RulesAssistant` works out the kind of question from its words and calls the same
 read-only tools the model would: portfolio value and gains, transactions, onboarding, goals (only the goal named, if
 one is), past returns, risk, a market crash, a SIP what-if with a return (`sip_calculator`) or without one
-(`simulate_sip`), and "What is ...?" (`lookup_knowledge`). The answer is written from the tool outputs, and
+(`simulate_sip`), "What is ...?" (`lookup_knowledge`), and "What should I invest in?", "Should I rebalance?",
+"Which stocks…?" or anything with "suggest" or "recommend" (`get_suggestions`). The answer is written from the tool outputs, and
 `toolCalls` and `unverifiedFigures` are filled in as for the model. A question it can't place gets the
 `RuleBasedInsights` notes and a list of what mock mode can answer, with no tool calls.
 
@@ -261,7 +264,7 @@ public record ToolCallRecord(string Name, string Input, string Output, bool IsEr
 
 ### Tools offered to the model
 
-`AdvisorToolbox.Definitions`. Every tool only reads data. The limits in the "Input" column are checked by the toolbox;
+`AdvisorToolbox.Definitions` has 12 tools. Every tool only reads data. The limits in the "Input" column are checked by the toolbox;
 a value outside them comes back to the model as an error.
 
 | Tool | Input | Purpose |
@@ -277,6 +280,7 @@ a value outside them comes back to the model as an error.
 | `risk_metrics` | none | Expected return, volatility, 1-year 95% value at risk, equity share against the profile's ceiling, largest holding, exposure by category and riskometer, holdings above the profile, data limitations |
 | `compare_funds` | `funds` (required): 2 or 3 names or scheme codes | Category, riskometer, expense ratio, NAV, minimum, suitability, amount held and 1-year return, side by side |
 | `lookup_knowledge` | `topic` (required) | Approved explanations from `KnowledgeBase`, or the list of topics when nothing matches |
+| `get_suggestions` | none | The rule-based suggestions from `SuggestionEngine`, the same as `/Investment/Suggestions`: `risk_profile`, `model_mix`, `fund_picks` (fund, riskometer, expense ratio, 1-year and 3-year returns, `fits_profile`, reason), `rebalance` (`buy` or `sell`, `amount_text`, instrument, reason) and `rebalance_note`, `sip_per_goal` (current SIP, `required_sip_for80_percent`, chance now, top-up fund, advice), `stocks` (ceiling, budget, picks with shares and amount, note) and `disclaimer` |
 
 ## Local AI endpoint
 

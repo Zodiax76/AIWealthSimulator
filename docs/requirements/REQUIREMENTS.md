@@ -7,7 +7,7 @@ Status: ☐ not started · ◐ in progress · ☑ done and verified · ✎ chang
 
 Brief sections 19 and 20 set the way of working, not features. They are covered by the phase plan in [DESIGN.md](../DESIGN.md).
 
-Last audited 28 Sep 2026 against commit `8c48948`: `dotnet test AIWealthSimulator.slnx` passed 361 of 361, none skipped, with SQL Server Express running.
+Last audited 30 Sep 2026 against commit `5a32899`: `dotnet test AIWealthSimulator.slnx` passed 378 of 378, none skipped, with SQL Server Express running.
 Test names are `Class.Method`. `WorkflowContractTests.*` are written once and run twice, as `InMemoryWorkflowTests` and
 `SqlWorkflowTests` (ADO.NET on a throwaway SQL Server database). `StatusMachineTests`, `RequirementsMatrixTests`,
 `DocumentValidatorTests`, `ScenarioCalculatorTests`, `NavGeneratorTests` and `DemoSeederTests` are in `RulesTests.cs`.
@@ -137,7 +137,7 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 | R11.3 | Buy and redeem simulation | ☑ | `InvestmentRepository.ExecuteTradeAsync`; `WorkflowContractTests.Buying_and_redeeming_use_average_cost_and_book_the_realised_gain`, `Redeeming_more_than_is_held_is_refused_and_changes_nothing` |
 | R11.4 | Transaction history, holdings, current value, invested amount, unrealised and realised profit/loss | ☑ | `Views/Investment/Holdings.cshtml`, `Transactions.cshtml`; `WorkflowContractTests.Buying_and_redeeming_use_average_cost_and_book_the_realised_gain` |
 | R11.5 | SIP simulation | ☑ | `PortfolioService.RunDueInstalmentsAsync`; `WorkflowContractTests.Due_SIP_instalments_are_paid_once_each_at_that_days_NAV`, `A_SIP_can_be_paused_resumed_and_cancelled_only_by_its_owner` |
-| R11.6 | NAV data is AMFI history where allowed, or synthetic and clearly labelled. Never presented as live prices | ☑ | Synthetic, labelled on `Schemes`, `Scheme` and `Trade` pages; `SqlSeedTests.Every_seeded_NAV_matches_the_CSharp_generator_exactly` |
+| R11.6 | NAV data is AMFI history where allowed, or synthetic and clearly labelled. Never presented as live prices | ☑ | Synthetic, labelled on `Schemes`, `Stocks`, `Scheme` and `Trade` pages; `SqlSeedTests.Every_seeded_NAV_matches_the_CSharp_generator_exactly` |
 | R11.7 | No link to BSE StAR MF, payment systems or any real execution provider | ☑ | `Services/PortfolioService.cs`; the only HttpClient is the local AI (`Program.cs`) |
 
 ## 12. AI features (brief §14)
@@ -191,6 +191,17 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 |---|---|---|---|
 | R16.1 | End to end: client registers, completes onboarding, admin searches and reviews, admin assists where needed, admin verifies, system checks readiness, admin activates investing, client uses the simulated fund portal and AI assistant. Proven by an automated test and a scripted demo | ☑ | `WebAppTests.Register_onboard_review_correct_verify_activate_and_invest` and the demo in `README.md`. The test registers, onboards, has the admin search and review, request a correction, make an assisted edit the client confirms, verify and mark ready, then buys a fund and asks the AI assistant, which answers from `get_portfolio` |
 
+## 17. Beyond the brief
+
+Features added after the brief was complete (version 1.2, 30 Sep 2026). The brief didn't ask for them, so they are
+tracked here to keep every feature traceable. They follow the brief's rules: synthetic data only, investing only
+once investment-ready, and the AI explains but never decides (R12.1).
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R17.1 | **Synthetic stocks.** 15 fictional listed companies ("(Demo)" names, codes `AIW-ST-*`, riskometer Very High) in the same catalogue as the funds, told apart by `MutualFundSchemes.InstrumentType` (`'MutualFund'` or `'Stock'`, CHECK and default). They share the synthetic price formula, holdings, the ledger, P&L, stress tests, NAV top-up and SQL/demo seed parity. Traded in whole shares (amount = shares × today's price); selling more than is held is refused; no SIPs; the fund list shows funds only; own page `/Investment/Stocks` | ☑ | `SQL Scripts/02_CreateTables.sql`, `03_SeedDemoData.sql`, `Data/DemoSeeder.cs`, `Models/Constants.cs` (`InstrumentTypes`), `PortfolioService.TradeAsync`, `Views/Investment/Stocks.cshtml`; `SqlWorkflowTests.Stocks_are_bought_and_sold_in_whole_shares_at_the_days_price` and `SqlWorkflowTests.Stocks_are_listed_apart_from_funds_and_cannot_have_a_SIP` (both also run as `InMemoryWorkflowTests`), `WebAppTests.Stocks_have_their_own_page_are_bought_by_quantity_and_the_AI_suggestions_page_explains_itself`, `SqlSeedTests.Every_seeded_NAV_matches_the_CSharp_generator_exactly` (all 27 instruments) |
+| R17.2 | **AI suggestions.** Fixed, explainable rules (`Services/SuggestionEngine.cs`), never the model: a fund for each asset class of the risk profile's model mix (best 3-year, else 1-year, return after costs among funds the riskometer allows; no lock-in fund; flagged when nothing fits); rebalancing buys and sells in rupees for classes 5 or more points off the mix; the SIP each goal needs for an 80% chance; stocks only for Growth (10%) and Aggressive (20%) profiles. Page `/Investment/Suggestions`, AI tool `get_suggestions` (12 tools in all), mock-mode answers. Labelled "educational, not investment advice"; a suggested order is checked like any other | ☑ | `Services/SuggestionEngine.cs`, `PortfolioService.GetSuggestionsAsync`, `AdvisorToolbox.GetSuggestions`, `RulesAssistant.Suggest`, `Views/Investment/Suggestions.cshtml`; `SuggestionEngineTests.A_conservative_client_gets_no_direct_shares_and_only_funds_their_riskometer_allows`, `SuggestionEngineTests.When_no_fund_in_a_class_fits_the_profile_the_pick_says_so`, `SuggestionEngineTests.A_lock_in_fund_is_never_the_everyday_pick_and_the_note_gives_the_net_money`, `SuggestionEngineTests.A_portfolio_far_from_its_model_mix_gets_buy_and_sell_moves_in_rupees`, `SuggestionEngineTests.An_underfunded_goal_gets_the_SIP_it_needs_for_an_80_percent_chance`, `SuggestionEngineTests.An_aggressive_client_gets_up_to_three_stocks_from_new_sectors_within_the_budget`, `MockModeTests.A_what_should_I_do_question_is_answered_from_the_rule_based_suggestions`, `MockModeTests.Every_suggestion_button_is_answered_by_the_right_tool`, `AdvisorToolboxTests.Every_tool_has_a_valid_object_schema` (the 12 tools), `WebAppTests.Stocks_have_their_own_page_are_bought_by_quantity_and_the_AI_suggestions_page_explains_itself` |
+
 ## Decisions
 
 Changes to the brief, with reasons. The owner asked for these calls to be made without waiting.
@@ -206,3 +217,5 @@ Changes to the brief, with reasons. The owner asked for these calls to be made w
 | 2026-09-28 | R13.9: `appsettings.json` is committed with its connection string | It uses Windows authentication to `.\SQLEXPRESS`, so there is no user name or password in it. Anything secret goes in user secrets or `ConnectionStrings__WealthDb` |
 | 2026-09-28 | R14.2: the database backup `Database/AIWealthSimulatorDB.bak` is committed | The owner asked for it. The repo is private (the GitHub API returns 404 without sign-in), and the backup holds synthetic data only: every email in it ends `@aiwealth.local` |
 | 2026-09-28 | R7.10: there is no exception or override path at all. Verify and Mark Investment Ready always run the full readiness check | Nothing can skip a check, so there is nothing to record. The only allowances are rules every client gets: nominee opt-out, the optional bank proof, and an optional PAN for a minor |
+| 2026-09-30 | R17.1: stocks are a second `InstrumentType` in `MutualFundSchemes`, not a new table | A stock needs everything a fund already has (daily synthetic prices, holdings, the ledger, P&L, stress tests, NAV top-up, seed parity). One table reuses all of it, and the ER diagram gains only one column. The table keeps its name, so every foreign key to it stays as it was |
+| 2026-09-30 | R17.2: suggestions are fixed rules in `SuggestionEngine`, labelled "educational, not investment advice", and the model only explains them | So R12.1 still holds: the AI never does the calculations and never approves. The same inputs always give the same suggestions, each with its reason, and a suggested order goes through the same server checks (readiness, minimums, holdings, the risk tick) as any other |

@@ -11,7 +11,7 @@ To set the database up on a new PC, follow [college/SETUP-SSMS.md](college/SETUP
 The app uses one SQL Server database, `AIWealthSimulatorDB`. It has **21 tables** in five groups: **security** (who
 can sign in), **client profile** (the people, addresses, nominees, bank account and documents on each account),
 **onboarding workflow and audit** (status, section reviews, the client's timeline and the admin audit logs),
-**investments** (schemes, daily NAVs, holdings, the transaction ledger, SIPs and goals) and the **AI log**. There is
+**investments** (fund schemes and stocks, daily NAVs and prices, holdings, the transaction ledger, SIPs and goals) and the **AI log**. There is
 also one view, one sequence and seven stored procedures. Every person, PAN, UCC, bank account, document and NAV in
 the database is **synthetic demo data** made up for an educational simulator. None of it is real.
 
@@ -19,11 +19,21 @@ the database is **synthetic demo data** made up for an educational simulator. No
 |---|---|
 | `01_CreateDatabase.sql` | Creates the database if it is missing, and turns on `READ_COMMITTED_SNAPSHOT`, so a report reads the last committed version of a row instead of waiting for someone who is saving |
 | `02_CreateTables.sql` | **Drops** the view, all 21 tables and the sequence, then creates them again. All data is lost |
-| `03_SeedDemoData.sql` | Inserts the demo people, schemes, NAV history, SIPs, transactions and goals, in one transaction |
+| `03_SeedDemoData.sql` | Inserts the demo people, schemes, stocks, NAV history, SIPs, transactions and goals, in one transaction |
 | `04_StoredProcedures.sql` | Creates the seven stored procedures with `CREATE OR ALTER`, so it is safe to run again |
 | `05_SampleQueries.sql` | Optional, read-only queries for exploring the data (for example in the viva) |
 
 The scripts say they are written for SQL Server 2019 or later (Express, Developer or LocalDB).
+
+They need `QUOTED_IDENTIFIER` on, because two tables have filtered unique indexes (`UX_ClientHolders_PrimaryPan` and
+`UX_ClientDocuments_Current`). SSMS and the app turn it on for you. `sqlcmd` does not, so give it `-I` as well as `-C`:
+
+```powershell
+sqlcmd -S .\SQLEXPRESS -E -C -I -i "SQL Scripts\01_CreateDatabase.sql"
+foreach ($f in "02_CreateTables", "03_SeedDemoData", "04_StoredProcedures") {
+    sqlcmd -S .\SQLEXPRESS -E -C -I -d AIWealthSimulatorDB -i "SQL Scripts\$f.sql"
+}
+```
 
 ## 2. Entity-relationship diagram
 
@@ -174,6 +184,7 @@ erDiagram
     MutualFundSchemes {
         int SchemeId PK
         varchar SchemeCode UK
+        varchar InstrumentType "MutualFund or Stock"
         varchar AssetClass
     }
     NAVHistory {
@@ -412,18 +423,28 @@ The internal admin audit trail: notes, record views, exports and AI summaries. C
 
 #### MutualFundSchemes
 
-The 12 fictional schemes, and the settings used to generate their synthetic NAVs.
+The catalogue: the 12 fictional mutual fund schemes and the 15 fictional stocks, and the settings used to generate
+their synthetic NAVs and share prices.
 
 - **Key:** `SchemeId INT IDENTITY` PK. `SchemeCode` unique (`UQ_MutualFundSchemes_Code`).
-- **Columns:** `SchemeName`, `FundHouse`, `Category`, `AssetClass`, `RiskLevel`, `ExpenseRatio`, `MinInvestment`,
-  `MinSipAmount`, `ExitLoad`, `Description`, `StartNav`, `SimulatedReturnPercent`, `SimulatedVolatilityPercent`, `IsActive`.
-- **Constraints:** `AssetClass`: `'Equity'`, `'Debt'`, `'Hybrid'`, `'Gold'`, `'Liquid'`. `RiskLevel`: `'Low'`,
-  `'Low to Moderate'`, `'Moderate'`, `'Moderately High'`, `'High'`, `'Very High'`. Defaults: `MinInvestment = 500`,
-  `MinSipAmount = 500`, `IsActive = 1`.
+- **Columns:** `SchemeName`, `InstrumentType`, `FundHouse`, `Category`, `AssetClass`, `RiskLevel`, `ExpenseRatio`,
+  `MinInvestment`, `MinSipAmount`, `ExitLoad`, `Description`, `StartNav`, `SimulatedReturnPercent`,
+  `SimulatedVolatilityPercent`, `IsActive`.
+- **Constraints:** `InstrumentType`: `'MutualFund'` or `'Stock'` (`CK_MutualFundSchemes_Type`, default `'MutualFund'`
+  from `DF_MutualFundSchemes_Type`). `AssetClass`: `'Equity'`, `'Debt'`, `'Hybrid'`, `'Gold'`, `'Liquid'`.
+  `RiskLevel`: `'Low'`, `'Low to Moderate'`, `'Moderate'`, `'Moderately High'`, `'High'`, `'Very High'`. Defaults:
+  `MinInvestment = 500`, `MinSipAmount = 500`, `IsActive = 1`.
+- **Stocks** (`InstrumentType = 'Stock'`) use the same columns: `Category` is the sector, `AssetClass` is `'Equity'`,
+  `RiskLevel` is `'Very High'`, `ExpenseRatio` is 0, `MinInvestment` is 1, `MinSipAmount` is 0 and `ExitLoad` is
+  `'None'`. They are bought in whole shares, so a holding's `Units` for a stock is its number of shares. Keeping them
+  in this table means `NAVHistory`, `PortfolioHoldings`, `Transactions` and `vw_LatestNav` work for them unchanged;
+  `SIPPlans` refers to funds only (the service refuses a SIP for a stock). This column is the only change to the ER
+  diagram in version 1.2.
 
 #### NAVHistory
 
-The daily NAV of each scheme, business days only. Synthetic: made by a formula, never real market prices (section 5.2).
+The daily NAV of each scheme, or the daily price of each stock, business days only. Synthetic: made by a formula, never
+real market prices (section 5.2).
 
 - **Key:** composite PK `(SchemeId, NavDate)`. `SchemeId` FK to `MutualFundSchemes`.
 - **Constraints:** `Nav DECIMAL(18,4)` must be more than 0.
@@ -510,7 +531,7 @@ the code.
 |---|---|---|---|
 | `usp_SearchClients` | see below | one page of matching clients, plus `@TotalCount` | `AdminRepository.SearchClientsAsync` |
 | `usp_GetAdminDashboardCounts` | none | one row: `TotalClients`, `AwaitingVerification` (Submitted plus VerificationInProgress), `IncompleteOnboarding` (NotStarted plus InProgress), `ChangesRequested`, `Verified`, `InvestmentReady`, `Rejected` | `AdminRepository.GetDashboardCountsAsync` |
-| `usp_GetClientPortfolio` | `@ClientId INT` | one row per holding with `Units > 0`: `ClientId`, `SchemeId`, `Units`, `InvestedAmount`, `UpdatedAt`, `SchemeName`, `Category`, `AssetClass`, `RiskLevel`, latest `Nav` and `NavDate`, and `RealizedGain` (sum of that scheme's redemptions). Largest value first | `InvestmentRepository.GetHoldingsAsync` |
+| `usp_GetClientPortfolio` | `@ClientId INT` | one row per holding with `Units > 0`: `ClientId`, `SchemeId`, `Units`, `InvestedAmount`, `UpdatedAt`, `SchemeName`, `InstrumentType`, `Category`, `AssetClass`, `RiskLevel`, latest `Nav` and `NavDate`, and `RealizedGain` (sum of that scheme's redemptions). Largest value first | `InvestmentRepository.GetHoldingsAsync` |
 | `usp_Report_AumByAssetClass` | none | per asset class: `AssetClass`, `Aum` (units times latest NAV), `Invested`, `Investors`, largest first. It adds up every holding with `Units > 0` | `ReportRepository.GetAumByAssetClassAsync` |
 | `usp_Report_OnboardingFunnel` | none | five rows `StageOrder`, `Stage`, `Clients`: Registered, Started onboarding, Submitted, Verified, Investment ready. Each stage counts everyone who reached it (from the `StartedAt`, `SubmittedAt` and `VerifiedAt` stamps) | `ReportRepository.GetOnboardingFunnelAsync` |
 | `usp_Report_ClientsByTypeAndStatus` | none | `ClientType` (`'NotChosen'` when NULL), `Status`, `Clients` | `ReportRepository.GetClientsByTypeAndStatusAsync` |
@@ -576,6 +597,11 @@ Together they cover all four client types and all eight onboarding statuses. Oth
 - 27 documents. Each is a tiny generated PDF that says "SAMPLE DOCUMENT - SYNTHETIC DEMO DATA".
 - 81 section-review rows (9 per client), 32 timeline events, 1 assisted edit and 2 admin notes.
 - 12 schemes, all from the fictional "Demo Mutual Fund", 3 SIP plans and 3 goals.
+- 15 stocks (`InstrumentType = 'Stock'`, codes `AIW-ST-*`), fictional listed companies whose names all end in
+  "(Demo)", one per sector: Metals, Power, IT Services, Banking, FMCG, Pharma, Automobiles, Cement, Telecom,
+  Chemicals, Renewables, Retail, Infrastructure, Insurance and Logistics. Their fund house is "Synthetic exchange
+  (demo)". Start prices run from ₹58 (Sunfield Renewables) to ₹2,350 (Dailyfresh Consumer), with volatility from 16% to
+  38%. No demo client holds a stock at the start.
 - 54 transactions (6 purchases, 1 redemption and 47 monthly SIP instalments up to 25 September 2026), giving 8
   holdings. The script applies them in date order with a cursor, at the latest NAV on or before each date, so the
   holdings and the ledger agree. The redemption uses average cost to work out the realised gain.
@@ -588,7 +614,9 @@ At the end, `03` prints one row: `Users` 11, `Clients` 9, `NavRows`, and `Transa
 
 - **Dates:** business days (Monday to Friday) from **2 January 2023** to the day the script is run. The SQL finds
   weekdays with `DATEDIFF(DAY, '19000101', date) % 7 < 5`, because 1 January 1900 was a Monday. So the number of
-  rows is 12 times the number of weekdays so far (11,712 on 28 September 2026).
+  rows is 27 (12 funds and 15 stocks) times the number of weekdays so far: 26,406 on 30 September 2026, growing by 27
+  each weekday. Stocks are priced by exactly the same formula as the funds, each with its own start price, drift and
+  volatility.
 - **Random-looking numbers without randomness:** for each scheme and date, two numbers between 0 and 1 are made from
   **SHA-256** hashes of text like `AIW-EQ-FC01:20230102:a` and `AIW-EQ-FC01:20230102:b`:
   `(ABS(CAST(HASHBYTES('SHA2_256', text) AS BIGINT) % 1000000007) + 1) / 1000000008.0`.
@@ -793,6 +821,10 @@ the instance name is different.
 > **Version:** the backup was made on **SQL Server 2025** (version 17, Express edition). SQL Server can restore a
 > backup only on the same version or a newer one, so this file will not restore on SQL Server 2019 or 2022. Use the
 > scripts there instead.
+
+> **Older than version 1.2:** the backup was taken before the stocks were added, so it has no `InstrumentType` column
+> and no stocks, and the current app can't read its catalogue. Until the backup is remade, build the database from the
+> scripts (01 to 04) instead.
 
 The backup holds two files. You can check this yourself with a read-only command:
 
