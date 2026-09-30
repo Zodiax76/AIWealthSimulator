@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.Mvc;
 // SQL Server is there and the database isn't, print what happened, and exit without starting the site.
 if (args.Contains("--setup-database"))
 {
-    var setupConfig = WebApplication.CreateBuilder(args.Where(a => a != "--setup-database").ToArray()).Configuration;
+    var setupConfig = WebApplication.CreateBuilder(args.Where(a => a is not ("--setup-database" or "--rebuild")).ToArray()).Configuration;
     var scriptsFolder = SqlScriptRunner.FindScriptsFolder(AppContext.BaseDirectory);
     var connectionString = setupConfig.GetConnectionString("WealthDb");
     if (scriptsFolder is null || string.IsNullOrWhiteSpace(connectionString))
@@ -24,9 +24,9 @@ if (args.Contains("--setup-database"))
         Environment.ExitCode = 1;
         return;
     }
-    var setup = await DatabaseSetup.EnsureAsync(connectionString, scriptsFolder);
+    var setup = await DatabaseSetup.EnsureAsync(connectionString, scriptsFolder, rebuildIfOutdated: args.Contains("--rebuild"));
     Console.WriteLine(setup.Message);
-    Environment.ExitCode = setup.Outcome == DatabaseSetupOutcome.NoServer ? 3 : 0;
+    Environment.ExitCode = setup.Outcome switch { DatabaseSetupOutcome.NoServer => 3, DatabaseSetupOutcome.Outdated => 4, _ => 0 };
     return;
 }
 
@@ -107,8 +107,15 @@ builder.Services.AddHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
-var dataMode = new DataModeInfo(DataModes.Resolve(builder.Configuration["Data:Mode"],
-    () => SqlProbe.CanConnect(builder.Configuration.GetConnectionString("WealthDb"), TimeSpan.FromSeconds(3))));
+// An existing database from before stocks (1.2) would fail on every scheme query, so Auto mode treats it as unavailable.
+var outdatedDatabase = false;
+var dataMode = new DataModeInfo(DataModes.Resolve(builder.Configuration["Data:Mode"], () =>
+{
+    var connection = builder.Configuration.GetConnectionString("WealthDb");
+    if (!SqlProbe.CanConnect(connection, TimeSpan.FromSeconds(3))) return false;
+    outdatedDatabase = !SqlProbe.SchemaIsCurrent(connection);
+    return !outdatedDatabase;
+}));
 builder.Services.AddSingleton(dataMode);
 if (dataMode.IsDemo)
 {
@@ -156,6 +163,9 @@ builder.Services.AddHttpClient<IChatModel, OllamaChatModel>((sp, http) =>
 
 var app = builder.Build();
 app.Logger.LogInformation("Data: {Mode}", dataMode.IsDemo ? "built-in demo data (changes last until the server stops)" : "SQL Server");
+if (outdatedDatabase)
+    app.Logger.LogWarning("AIWealthSimulatorDB was made by an older version of the app (no stocks), so the built-in demo data is used. " +
+                          "Run set-up (AIWealthSimulator --setup) to rebuild it, or run SQL Scripts 02 to 04.");
 
 // ---------- Pipeline ----------
 if (!app.Environment.IsDevelopment())

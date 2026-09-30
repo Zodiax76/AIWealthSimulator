@@ -89,8 +89,8 @@ public class SuggestionEngineTests
     {
         var (w, clientId) = await ClientAsync(RiskProfiles.Aggressive);
         var fund = w.AddScheme(assetClass: "Equity", nav: 100);
-        var bank = w.AddScheme(nav: 500, stock: true, category: "Banking", min: 1);
-        foreach (var sector in new[] { "IT", "Pharma", "Power", "Retail" }) w.AddScheme(nav: 200, stock: true, category: sector, min: 1);
+        var bank = w.AddScheme(nav: 500, stock: true, category: "Banking", min: 1, simulatedReturn: 10);
+        foreach (var sector in new[] { "IT", "Pharma", "Power", "Retail" }) w.AddScheme(nav: 200, stock: true, category: sector, min: 1, simulatedReturn: 10);
         await w.S.Investments.ExecuteTradeAsync(new TradeRequest(clientId, fund, TransactionTypes.Purchase, 190_000, Today));
         await w.S.Investments.ExecuteTradeAsync(new TradeRequest(clientId, bank, TransactionTypes.Purchase, 10_000, Today));
 
@@ -102,12 +102,27 @@ public class SuggestionEngineTests
         Assert.Equal(3, s.StockPicks.Select(p => p.Stock.Category).Distinct().Count());
         Assert.DoesNotContain(s.StockPicks, p => p.Stock.Category == "Banking");   // already held
         Assert.True(s.StockPicks.Sum(p => p.Amount) <= s.StockBudget);
-        Assert.All(s.StockPicks, p => Assert.Equal(p.Shares * p.Stock.Nav, p.Amount));
+        Assert.All(s.StockPicks, p => Assert.Equal(Math.Round(p.Shares * p.Stock.Nav, 2), p.Amount));
     }
 
     [Fact]
-    public async Task An_underfunded_goal_gets_the_SIP_it_needs_for_an_80_percent_chance()
+    public async Task A_falling_stock_is_never_picked_and_fewer_picks_share_the_whole_budget()
     {
+        var (w, clientId) = await ClientAsync(RiskProfiles.Aggressive);
+        var fund = w.AddScheme(assetClass: "Equity", nav: 100);
+        w.AddScheme(nav: 100, stock: true, category: "IT", min: 1, simulatedReturn: 25);         // rising
+        w.AddScheme(nav: 100, stock: true, category: "Pharma", min: 1, simulatedReturn: -40);    // falling
+        await w.S.Investments.ExecuteTradeAsync(new TradeRequest(clientId, fund, TransactionTypes.Purchase, 100_000, Today));
+
+        var s = await w.Portfolio.GetSuggestionsAsync(clientId);
+
+        var pick = Assert.Single(s.StockPicks);
+        Assert.Equal("IT", pick.Stock.Category);
+        Assert.True(pick.Amount > s.StockBudget * 0.9m, $"one pick should use the whole {s.StockBudget} budget, not a third of it");
+    }
+
+    [Fact]
+    public async Task An_underfunded_goal_gets_the_SIP_it_needs_for_an_80_percent_chance()    {
         var (w, clientId) = await ClientAsync(RiskProfiles.Growth);
         w.AddScheme(assetClass: "Equity", nav: 100);
         Ok(await w.Portfolio.SaveGoalAsync(clientId, new GoalInput { Name = "House", TargetAmountToday = 5_000_000, TargetYear = 2036, MonthlySip = 5_000 }));

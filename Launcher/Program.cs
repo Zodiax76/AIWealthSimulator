@@ -171,7 +171,18 @@ public static partial class Program
         Step(1, 2, "Database");
         var (code, output) = await RunCapturedAsync(serverExe, "--setup-database", Path.GetDirectoryName(serverExe)!, TimeSpan.FromMinutes(5));
         var message = string.Join(" ", output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
-        if (code == 0) Ok(message);
+        if (code == 4)
+        {
+            Warn(message);
+            if (Ask(options, "Rebuild the database from the SQL scripts now? It resets it to the demo data."))
+            {
+                (code, output) = await RunCapturedAsync(serverExe, "--setup-database --rebuild", Path.GetDirectoryName(serverExe)!, TimeSpan.FromMinutes(5));
+                message = string.Join(" ", output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
+            }
+            else code = -2;
+        }
+        if (code == -2) Info("left as it is. Until it is rebuilt, the app uses its built-in demo data.");
+        else if (code == 0) Ok(message);
         else if (code == 3)
         {
             Ok(message);

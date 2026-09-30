@@ -134,12 +134,16 @@ public static class SuggestionEngine
         else
         {
             var heldSectors = portfolio.Holdings.Where(h => h.IsStock).Select(h => h.Category).ToHashSet();
-            var each = budget / MaxStockPicks;
-            stockPicks = catalogue.Where(s => s.IsStock && s.IsActive && !heldSectors.Contains(s.Category))
+            // Only companies that rose over the past year, best return for the risk first, one per new sector.
+            var candidates = catalogue.Where(s => s.IsStock && s.IsActive && !heldSectors.Contains(s.Category))
                 .Select(s => (Stock: s, OneYear: returns.GetValueOrDefault(s.SchemeId)?.OneYearPercent))
-                .Where(x => x.OneYear is not null && x.Stock.Nav > 0)
+                .Where(x => x.OneYear is > 0 && x.Stock.Nav > 0)
                 .OrderByDescending(x => x.OneYear!.Value / Math.Max(1, x.Stock.SimulatedVolatilityPercent))
                 .DistinctBy(x => x.Stock.Category)
+                .Take(MaxStockPicks)
+                .ToList();
+            var each = candidates.Count == 0 ? 0 : budget / candidates.Count;   // fewer picks share the whole budget
+            stockPicks = candidates
                 .Select(x => (x.Stock, x.OneYear, Shares: (int)Math.Floor(each / x.Stock.Nav)))
                 .Where(x => x.Shares >= 1)
                 .Take(MaxStockPicks)

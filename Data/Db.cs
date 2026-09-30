@@ -88,6 +88,27 @@ public static class SqlErrors
 
 public static class SqlProbe
 {
+    /// <summary>
+    /// True when the database has this version's schema: the InstrumentType column that stocks brought in 1.2. A database
+    /// made by an older version would fail on every scheme query, so the app treats it as unusable. Never throws.
+    /// </summary>
+    public static bool SchemaIsCurrent(string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString)) return false;
+        try
+        {
+            using var connection = new SqlConnection(new SqlConnectionStringBuilder(connectionString) { ConnectTimeout = 5, ConnectRetryCount = 0 }.ConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COL_LENGTH('dbo.MutualFundSchemes', 'InstrumentType');";
+            return command.ExecuteScalar() is not (null or DBNull);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>True when a connection opens within the timeout. Never throws.</summary>
     public static bool CanConnect(string? connectionString, TimeSpan timeout)
     {

@@ -39,6 +39,30 @@ public sealed class DatabaseSetupTests : IAsyncLifetime
         Assert.Contains("left as it is", second.Message);
     }
 
+    [SkippableFact]
+    public async Task A_database_from_before_stocks_is_reported_and_rebuilt_only_when_asked()
+    {
+        Skip.IfNot(SqlTestDatabase.Available, "SQL Server Express (.\\SQLEXPRESS) is not reachable.");
+        await DatabaseSetup.EnsureAsync(SqlTestDatabase.Server, _scripts, Name);
+        var db = new SqlConnectionStringBuilder(SqlTestDatabase.Server) { InitialCatalog = Name }.ConnectionString;
+        await using (var c = new SqlConnection(db))
+        {
+            await c.OpenAsync();
+            await using var cmd = c.CreateCommand();   // what a 1.1 database looks like: no InstrumentType column
+            cmd.CommandText = "ALTER TABLE dbo.MutualFundSchemes DROP CONSTRAINT CK_MutualFundSchemes_Type, DF_MutualFundSchemes_Type; ALTER TABLE dbo.MutualFundSchemes DROP COLUMN InstrumentType;";
+            await cmd.ExecuteNonQueryAsync();
+        }
+        Assert.False(SqlProbe.SchemaIsCurrent(db));
+
+        var reported = await DatabaseSetup.EnsureAsync(SqlTestDatabase.Server, _scripts, Name);
+        var rebuilt = await DatabaseSetup.EnsureAsync(SqlTestDatabase.Server, _scripts, Name, rebuildIfOutdated: true);
+
+        Assert.Equal(DatabaseSetupOutcome.Outdated, reported.Outcome);
+        Assert.Contains("older version", reported.Message);
+        Assert.Equal(DatabaseSetupOutcome.Rebuilt, rebuilt.Outcome);
+        Assert.True(SqlProbe.SchemaIsCurrent(db));
+    }
+
     [Fact]
     public async Task No_SQL_Server_is_reported_quickly_and_nothing_is_attempted()
     {
