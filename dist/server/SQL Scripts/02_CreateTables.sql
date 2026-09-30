@@ -312,6 +312,9 @@ CREATE TABLE dbo.MutualFundSchemes
     SchemeId                    INT IDENTITY(1,1) CONSTRAINT PK_MutualFundSchemes PRIMARY KEY,
     SchemeCode                  VARCHAR(20)   NOT NULL CONSTRAINT UQ_MutualFundSchemes_Code UNIQUE,
     SchemeName                  NVARCHAR(200) NOT NULL,
+    -- A mutual fund (bought by amount) or a listed share (bought by whole quantity). Both are synthetic.
+    InstrumentType              VARCHAR(10)   NOT NULL CONSTRAINT DF_MutualFundSchemes_Type DEFAULT ('MutualFund')
+                                CONSTRAINT CK_MutualFundSchemes_Type CHECK (InstrumentType IN ('MutualFund', 'Stock')),
     FundHouse                   NVARCHAR(100) NOT NULL,
     Category                    NVARCHAR(50)  NOT NULL,
     AssetClass                  VARCHAR(10)   NOT NULL CONSTRAINT CK_MutualFundSchemes_Asset CHECK (AssetClass IN ('Equity', 'Debt', 'Hybrid', 'Gold', 'Liquid')),

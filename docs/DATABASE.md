@@ -822,9 +822,8 @@ the instance name is different.
 > backup only on the same version or a newer one, so this file will not restore on SQL Server 2019 or 2022. Use the
 > scripts there instead.
 
-> **Older than version 1.2:** the backup was taken before the stocks were added, so it has no `InstrumentType` column
-> and no stocks, and the current app can't read its catalogue. Until the backup is remade, build the database from the
-> scripts (01 to 04) instead.
+> **Version 1.2:** the backup was taken on 30 Sep 2026 and includes the stocks (`InstrumentType` column, 12 funds and
+> 15 stocks). A database made by an older version is reported by set-up, which offers to rebuild it from the scripts.
 
 The backup holds two files. You can check this yourself with a read-only command:
 

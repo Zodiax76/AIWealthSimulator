@@ -143,7 +143,10 @@ h1, h2, h3, h4 { letter-spacing: -.01em; text-wrap: balance; }
 .copilot { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; max-height: 78vh; }
 .copilot-head { padding: .85rem 1rem; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: .6rem; }
 .copilot-head h2 { font-size: 1.05rem; margin: 0; font-weight: 700; }
-.copilot-log { padding: .9rem 1rem; overflow-y: auto; display: grid; gap: .8rem; align-content: start; min-height: 220px; }
+.copilot-log { padding: .9rem 1rem; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; align-content: start; min-height: 220px; }
+/* A long answer or a tool call's JSON (no spaces to wrap at) must not push the panel wider than itself. */
+.copilot-log > *, .tool-calls, .tool-call { min-width: 0; }
+.msg .body { overflow-wrap: anywhere; }
 .msg { display: grid; gap: .3rem; }
 .msg .who { font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
 .msg .body { border-radius: 10px; padding: .6rem .8rem; font-size: .92rem; line-height: 1.5; }
@@ -156,7 +159,7 @@ h1, h2, h3, h4 { letter-spacing: -.01em; text-wrap: balance; }
 .tool-call { font-size: .78rem; border: 1px dashed var(--line); border-radius: 6px; padding: .3rem .5rem; background: var(--surface); }
 .tool-call summary { cursor: pointer; color: var(--ink-2); }
 .tool-call code { color: var(--accent); font-weight: 600; }
-.tool-call pre { margin: .35rem 0 0; font-size: .72rem; max-height: 180px; overflow: auto; white-space: pre-wrap; }
+.tool-call pre { margin: .35rem 0 0; font-size: .72rem; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .copilot-foot { border-top: 1px solid var(--line); padding: .7rem; display: grid; gap: .5rem; }
 .suggestions { display: flex; flex-wrap: wrap; gap: .35rem; }
 .suggestions button { font-size: .78rem; border-radius: 999px; }
