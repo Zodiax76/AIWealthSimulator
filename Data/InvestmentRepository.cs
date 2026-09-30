@@ -87,7 +87,7 @@ public sealed class InvestmentRepository(IDb db) : IInvestmentRepository
             list.Add(new PortfolioHolding
             {
                 ClientId = clientId, SchemeId = r.Int("SchemeId"), Units = r.Dec("Units"), InvestedAmount = r.Dec("InvestedAmount"),
-                RealizedGain = r.Dec("RealizedGain"), UpdatedAt = r.Date("UpdatedAt"), SchemeName = r.Str("SchemeName"),
+                RealizedGain = r.Dec("RealizedGain"), UpdatedAt = r.Date("UpdatedAt"), SchemeName = r.Str("SchemeName"), InstrumentType = r.Str("InstrumentType"),
                 Category = r.Str("Category"), AssetClass = r.Str("AssetClass"), RiskLevel = r.Str("RiskLevel"),
                 Nav = r.Dec("Nav"), NavDate = r.Date("NavDate"),
             });
@@ -354,7 +354,7 @@ public sealed class InvestmentRepository(IDb db) : IInvestmentRepository
 
     private static MutualFundScheme ReadScheme(SqlDataReader r) => new()
     {
-        SchemeId = r.Int("SchemeId"), SchemeCode = r.Str("SchemeCode"), SchemeName = r.Str("SchemeName"), FundHouse = r.Str("FundHouse"),
+        SchemeId = r.Int("SchemeId"), SchemeCode = r.Str("SchemeCode"), SchemeName = r.Str("SchemeName"), InstrumentType = r.Str("InstrumentType"), FundHouse = r.Str("FundHouse"),
         Category = r.Str("Category"), AssetClass = r.Str("AssetClass"), RiskLevel = r.Str("RiskLevel"), ExpenseRatio = r.Dec("ExpenseRatio"),
         MinInvestment = r.Dec("MinInvestment"), MinSipAmount = r.Dec("MinSipAmount"), ExitLoad = r.Str("ExitLoad"), Description = r.Str("Description"),
         StartNav = r.Dec("StartNav"), SimulatedReturnPercent = r.Dec("SimulatedReturnPercent"),

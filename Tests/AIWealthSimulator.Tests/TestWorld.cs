@@ -77,10 +77,11 @@ public sealed class TestWorld
 
     /// <summary>A scheme with a flat NAV (0% return and volatility), so values in tests are exact.</summary>
     public int AddScheme(string? code = null, string assetClass = "Equity", string risk = "Very High", decimal nav = 100,
-        decimal simulatedReturn = 0, decimal simulatedVolatility = 0, decimal min = 500, string? name = null) =>
+        decimal simulatedReturn = 0, decimal simulatedVolatility = 0, decimal min = 500, string? name = null, bool stock = false, string? category = null) =>
         S.AddScheme(new MutualFundScheme
         {
-            SchemeCode = code ?? $"T-{Next()}", SchemeName = name ?? $"{assetClass} Test Fund {Next()} - Direct Growth", FundHouse = "Test", Category = assetClass,
+            SchemeCode = code ?? $"T-{Next()}", SchemeName = name ?? (stock ? $"Test Company {Next()} (Demo)" : $"{assetClass} Test Fund {Next()} - Direct Growth"),
+            InstrumentType = stock ? InstrumentTypes.Stock : InstrumentTypes.MutualFund, FundHouse = "Test", Category = category ?? assetClass,
             AssetClass = assetClass, RiskLevel = risk, ExpenseRatio = 0.5m, MinInvestment = min, MinSipAmount = min, ExitLoad = "Nil",
             Description = "Test scheme", StartNav = nav, SimulatedReturnPercent = simulatedReturn, SimulatedVolatilityPercent = simulatedVolatility,
         }, Today);

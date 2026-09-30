@@ -8,6 +8,9 @@ public class MutualFundScheme
     public int SchemeId { get; set; }
     public string SchemeCode { get; set; } = "";
     public string SchemeName { get; set; } = "";
+    /// <summary>MutualFund or Stock (<see cref="InstrumentTypes"/>). Stocks share the price history, holdings and ledger with funds.</summary>
+    public string InstrumentType { get; set; } = InstrumentTypes.MutualFund;
+    public bool IsStock => InstrumentType == InstrumentTypes.Stock;
     public string FundHouse { get; set; } = "";
     public string Category { get; set; } = "";
     public string AssetClass { get; set; } = "";
@@ -43,6 +46,8 @@ public class PortfolioHolding
     public DateTime UpdatedAt { get; set; }
 
     public string SchemeName { get; set; } = "";
+    public string InstrumentType { get; set; } = InstrumentTypes.MutualFund;
+    public bool IsStock => InstrumentType == InstrumentTypes.Stock;
     public string Category { get; set; } = "";
     public string AssetClass { get; set; } = "";
     public string RiskLevel { get; set; } = "";

@@ -30,7 +30,7 @@ public class AdvisorToolboxTests
     {
         var names = Sut().Definitions.Select(d => d.Name).ToList();
 
-        Assert.Equal(["get_portfolio", "get_transactions", "scheme_performance", "get_onboarding_status", "sip_calculator", "project_goal", "simulate_sip", "stress_test", "risk_metrics", "compare_funds", "lookup_knowledge"], names);
+        Assert.Equal(["get_portfolio", "get_transactions", "scheme_performance", "get_onboarding_status", "sip_calculator", "project_goal", "simulate_sip", "stress_test", "risk_metrics", "compare_funds", "lookup_knowledge", "get_suggestions"], names);
         Assert.All(Sut().Definitions, d => Assert.Equal("object", JsonDocument.Parse(d.InputSchemaJson).RootElement.GetProperty("type").GetString()));
     }
 
@@ -287,6 +287,19 @@ public class MockModeTests
         Grounded(reply, "project_goal");
         Assert.Contains("Retire at 55", reply.Text);
         Assert.DoesNotContain("engineering", reply.Text);
+    }
+
+    [Theory]
+    [InlineData("What do you suggest I invest in?")]
+    [InlineData("Should I rebalance my portfolio?")]
+    [InlineData("Which stocks would you recommend for me?")]
+    public async Task A_what_should_I_do_question_is_answered_from_the_rule_based_suggestions(string question)
+    {
+        var reply = await AskAsync(question);
+
+        Grounded(reply, "get_suggestions");
+        Assert.Contains("not investment advice", reply.Text);
+        Assert.Contains("Balanced", reply.Text);   // Priya's profile drives the picks
     }
 
     [Fact]

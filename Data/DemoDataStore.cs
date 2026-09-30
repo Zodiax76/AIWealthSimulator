@@ -542,7 +542,7 @@ public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboard
                 {
                     ClientId = clientId, SchemeId = scheme.SchemeId, Units = h.Value.Units, InvestedAmount = h.Value.Invested, UpdatedAt = h.Value.UpdatedAt,
                     RealizedGain = _transactions.Where(t => t.ClientId == clientId && t.SchemeId == scheme.SchemeId).Sum(t => t.RealizedGain ?? 0),
-                    SchemeName = scheme.SchemeName, Category = scheme.Category, AssetClass = scheme.AssetClass, RiskLevel = scheme.RiskLevel,
+                    SchemeName = scheme.SchemeName, InstrumentType = scheme.InstrumentType, Category = scheme.Category, AssetClass = scheme.AssetClass, RiskLevel = scheme.RiskLevel,
                     Nav = nav, NavDate = navDate,
                 };
             }).OrderByDescending(h => h.CurrentValue).ToList());

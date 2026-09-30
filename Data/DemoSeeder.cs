@@ -33,7 +33,7 @@ public static class DemoSeeder
         await SeedPeopleAsync(db, today, admin, verifier, clientHash, schemeId);
     }
 
-    /// <summary>The 12 fictional schemes and their synthetic NAVs up to <paramref name="today"/>. Returns scheme ids by code.</summary>
+    /// <summary>The 12 fictional schemes and 15 fictional stocks, with their synthetic NAVs and prices up to <paramref name="today"/>. Returns scheme ids by code.</summary>
     public static Dictionary<string, int> AddSchemes(DemoDataStore db, DateTime today)
     {
         (string Code, string Name, string Category, string Asset, string Risk, decimal Er, decimal Min, string Exit, string Desc, decimal Start, decimal Ret, decimal Vol)[] schemes =
@@ -58,6 +58,34 @@ public static class DemoSeeder
             {
                 SchemeCode = s.Code, SchemeName = s.Name, FundHouse = "Demo Mutual Fund", Category = s.Category, AssetClass = s.Asset, RiskLevel = s.Risk,
                 ExpenseRatio = s.Er, MinInvestment = s.Min, MinSipAmount = s.Min, ExitLoad = s.Exit, Description = s.Desc,
+                StartNav = s.Start, SimulatedReturnPercent = s.Ret, SimulatedVolatilityPercent = s.Vol,
+            }, today);
+        }
+        // 15 fictional listed companies, as in 03_SeedDemoData.sql: bought by whole quantity, priced by the same formula.
+        (string Code, string Name, string Sector, decimal Start, decimal Ret, decimal Vol, string Desc)[] stocks =
+        [
+            ("AIW-ST-IRON", "Ironbridge Steel (Demo)", "Metals", 145m, 12.00m, 30.00m, "Makes flat and long steel products."),
+            ("AIW-ST-GRID", "Brightgrid Energy (Demo)", "Power", 210m, 10.00m, 20.00m, "Generates and distributes electricity."),
+            ("AIW-ST-CODE", "Codewave Technologies (Demo)", "IT Services", 1480m, 14.00m, 24.00m, "Software services for overseas clients."),
+            ("AIW-ST-HRBR", "Harbour Bank (Demo)", "Banking", 890m, 13.00m, 22.00m, "Private-sector retail and business bank."),
+            ("AIW-ST-FRSH", "Dailyfresh Consumer (Demo)", "FMCG", 2350m, 11.00m, 16.00m, "Packaged foods and household products."),
+            ("AIW-ST-CURE", "Curewell Pharma (Demo)", "Pharma", 640m, 12.00m, 21.00m, "Generic medicines for India and export."),
+            ("AIW-ST-ROAD", "Roadstar Motors (Demo)", "Automobiles", 1120m, 15.00m, 27.00m, "Cars and two-wheelers."),
+            ("AIW-ST-STON", "Stonebase Cement (Demo)", "Cement", 480m, 11.00m, 25.00m, "Cement plants across western India."),
+            ("AIW-ST-SKYL", "Skylink Telecom (Demo)", "Telecom", 95m, 9.00m, 32.00m, "Mobile and broadband services."),
+            ("AIW-ST-PURE", "Purechem Industries (Demo)", "Chemicals", 760m, 16.00m, 29.00m, "Specialty chemicals for industry."),
+            ("AIW-ST-SUNF", "Sunfield Renewables (Demo)", "Renewables", 58m, 20.00m, 38.00m, "Solar and wind power projects."),
+            ("AIW-ST-CART", "Cartwheel Retail (Demo)", "Retail", 330m, 14.00m, 26.00m, "Supermarkets and online grocery."),
+            ("AIW-ST-BILD", "Buildright Infra (Demo)", "Infrastructure", 172m, 13.00m, 30.00m, "Roads, bridges and metro projects."),
+            ("AIW-ST-SAFE", "Safeguard Insurance (Demo)", "Insurance", 540m, 12.00m, 20.00m, "Life and health insurance."),
+            ("AIW-ST-SWFT", "Swiftmove Logistics (Demo)", "Logistics", 265m, 15.00m, 28.00m, "Warehousing and freight."),
+        ];
+        foreach (var s in stocks)
+        {
+            schemeId[s.Code] = db.AddScheme(new MutualFundScheme
+            {
+                SchemeCode = s.Code, SchemeName = s.Name, InstrumentType = InstrumentTypes.Stock, FundHouse = "Synthetic exchange (demo)", Category = s.Sector,
+                AssetClass = "Equity", RiskLevel = "Very High", ExpenseRatio = 0, MinInvestment = 1, MinSipAmount = 0, ExitLoad = "None", Description = s.Desc,
                 StartNav = s.Start, SimulatedReturnPercent = s.Ret, SimulatedVolatilityPercent = s.Vol,
             }, today);
         }

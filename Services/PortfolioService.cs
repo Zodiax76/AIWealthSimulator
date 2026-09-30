@@ -7,7 +7,8 @@ namespace AIWealthSimulator.Services;
 public interface IPortfolioService
 {
     Task<PortfolioViewModel?> GetPortfolioAsync(int clientId);
-    Task<SchemeListViewModel> GetSchemesAsync(int clientId);
+    /// <summary>The mutual funds, or with <see cref="InstrumentTypes.Stock"/> the stocks, with suitability and 1-year return.</summary>
+    Task<SchemeListViewModel> GetSchemesAsync(int clientId, string instrumentType = InstrumentTypes.MutualFund);
     Task<SchemeDetailViewModel?> GetSchemeAsync(int clientId, int schemeId, string range);
     Task<TradeInput?> GetTradeFormAsync(int clientId, int schemeId, string transactionType);
     Task<ServiceResult> TradeAsync(int clientId, TradeInput input);
@@ -22,6 +23,8 @@ public interface IPortfolioService
     Task<ServiceResult> DeleteGoalAsync(int clientId, int goalId);
     Task<GoalPlanViewModel?> PlanGoalAsync(int clientId, int goalId, WhatIf whatIf);
     Task<StressResult> StressTestAsync(int clientId, string scenario);
+    /// <summary>The AI suggestions: fund picks, rebalancing, SIP per goal and stock picks, by fixed rules (<see cref="SuggestionEngine"/>).</summary>
+    Task<Suggestions> GetSuggestionsAsync(int clientId);
     Task<List<Transaction>> GetRecentTransactionsAsync(int clientId, int take = 100);
 }
 
@@ -88,11 +91,11 @@ public sealed class PortfolioService(
         };
     }
 
-    public async Task<SchemeListViewModel> GetSchemesAsync(int clientId)
+    public async Task<SchemeListViewModel> GetSchemesAsync(int clientId, string instrumentType = InstrumentTypes.MutualFund)
     {
         var profile = await clients.GetProfileAsync(clientId);
         var holdings = await investments.GetHoldingsAsync(clientId);
-        var schemes = await investments.GetSchemesAsync();
+        var schemes = (await investments.GetSchemesAsync()).Where(s => s.InstrumentType == instrumentType).ToList();
         var rows = new List<SchemeRow>();
         foreach (var s in schemes)
         {
@@ -157,6 +160,7 @@ public sealed class PortfolioService(
             RiskProfile = profile.Client.RiskProfile,
             IsSuitable = RiskProfiler.IsSuitable(profile.Client.RiskProfile, scheme.RiskLevel),
             Amount = redeem ? holding?.CurrentValue ?? 0 : scheme.MinInvestment,
+            Quantity = scheme.IsStock ? (redeem ? (int)(holding?.Units ?? 0) : 1) : null,
         };
     }
 
@@ -167,6 +171,18 @@ public sealed class PortfolioService(
 
         var scheme = await investments.GetSchemeAsync(input.SchemeId);
         if (scheme is null || !scheme.IsActive) return ServiceResult.Fail("This scheme is not open for investment.");
+
+        // A stock is traded in whole shares: the amount is shares x today's price, so the units bought are exactly the shares.
+        if (scheme.IsStock && !(input.TransactionType == TransactionTypes.Redemption && input.RedeemAll))
+        {
+            if (input.Quantity is not ({ } shares and >= 1)) return ServiceResult.Fail("Enter a whole number of shares: at least 1 share.");
+            if (input.TransactionType == TransactionTypes.Redemption)
+            {
+                var held = (await investments.GetHoldingsAsync(clientId)).FirstOrDefault(h => h.SchemeId == scheme.SchemeId)?.Units ?? 0;
+                if (shares > held) return ServiceResult.Fail($"You hold {held:0} shares of {scheme.SchemeName}, so you can sell at most {held:0} shares.");
+            }
+            input.Amount = Math.Round(shares * scheme.Nav, 2);
+        }
 
         if (input.TransactionType == TransactionTypes.Purchase)
         {
@@ -195,7 +211,7 @@ public sealed class PortfolioService(
         return new SipPageViewModel
         {
             Plans = plans,
-            Schemes = await investments.GetSchemesAsync(),
+            Schemes = (await investments.GetSchemesAsync()).Where(s => !s.IsStock).ToList(),
             Input = new SipInput { StartDate = Today.AddDays(1) },
             DueInstalments = plans.Where(p => p.Status == SipStatuses.Active).Sum(p => DueCount(p.NextInstalmentDate)),
             CanInvest = profile?.Onboarding.Status == OnboardingStatuses.InvestmentReady,
@@ -210,6 +226,7 @@ public sealed class PortfolioService(
         if (BlockedReason(profile) is { } blocked) return ServiceResult.Fail(blocked);
         var scheme = await investments.GetSchemeAsync(input.SchemeId);
         if (scheme is null || !scheme.IsActive) return ServiceResult.Fail("Choose a scheme that is open for investment.");
+        if (scheme.IsStock) return ServiceResult.Fail("SIPs are for mutual funds. Buy shares with a one-off order on the Stocks page.");
         if (input.MonthlyAmount < scheme.MinSipAmount) return ServiceResult.Fail($"The minimum SIP in this scheme is {Inr.Format(scheme.MinSipAmount)} a month.");
         if (input.DayOfMonth is < 1 or > 28) return ServiceResult.Fail("Choose a day from 1 to 28.");
         if (input.StartDate is not { } start || start.Date < Today) return ServiceResult.Fail("The first instalment can't be in the past.");
@@ -275,6 +292,26 @@ public sealed class PortfolioService(
 
     public Task<List<Transaction>> GetRecentTransactionsAsync(int clientId, int take = 100) =>
         investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: take));
+
+    public async Task<Suggestions> GetSuggestionsAsync(int clientId)
+    {
+        var portfolio = await GetPortfolioAsync(clientId) ?? throw new InvalidOperationException($"Client {clientId} not found.");
+        var catalogue = await investments.GetSchemesAsync();
+        return SuggestionEngine.Build(portfolio, catalogue, await ReturnsAsync(investments, catalogue), simulation, CurrentYear);
+    }
+
+    /// <summary>Each scheme's or stock's point-to-point returns from its synthetic price history (1, 6, 12 and 36 months).</summary>
+    public static async Task<Dictionary<int, SchemeReturns>> ReturnsAsync(IInvestmentRepository investments, IEnumerable<MutualFundScheme> schemes, CancellationToken ct = default)
+    {
+        var returns = new Dictionary<int, SchemeReturns>();
+        foreach (var s in schemes)
+        {
+            var history = await investments.GetNavHistoryAsync(s.SchemeId, s.NavDate.AddYears(-3).AddDays(-10), s.NavDate, ct);
+            returns[s.SchemeId] = new SchemeReturns(s.SchemeName, s.NavDate, s.Nav,
+                PointToPoint(history, s.NavDate, 1), PointToPoint(history, s.NavDate, 6), PointToPoint(history, s.NavDate, 12), PointToPoint(history, s.NavDate, 36));
+        }
+        return returns;
+    }
 
     public async Task<ServiceResult> SaveRiskProfileAsync(int clientId, RiskProfileInput input)
     {

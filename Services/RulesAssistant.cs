@@ -16,7 +16,7 @@ public static partial class RulesAssistant
 {
     public const string WhatICanAnswer =
         "In mock mode I can answer questions about your portfolio value and gains, your transactions, your onboarding, your goals, " +
-        "past returns, risk, a market crash, SIP what-ifs (for example \"₹10,000 a month for 15 years at 12%\") and investing terms (\"What is NAV?\").";
+        "past returns, risk, a market crash, what to invest in (suggestions), SIP what-ifs (for example \"₹10,000 a month for 15 years at 12%\") and investing terms (\"What is NAV?\").";
 
     public static string? Answer(AdvisorToolbox tools, PortfolioViewModel portfolio, string question)
     {
@@ -26,6 +26,8 @@ public static partial class RulesAssistant
             ? SipCalculator(tools.Execute("sip_calculator", Json(new { monthly_sip = sip.Monthly, lump_sum = sip.Lump, years = sip.Years, annual_return_percent = r })))
             : SimulateSip(tools.Execute("simulate_sip", Json(new { monthly_sip = sip.Monthly, lump_sum = sip.Lump, years = sip.Years })));
         if (DefinitionQuestion().IsMatch(q) && !q.Contains(" my ")) return Knowledge(tools.Execute("lookup_knowledge", Json(new { topic = question })));
+        if (Has(q, "suggest", "recommend", "rebalanc", "should i buy", "should i invest", "what should i", "which stock", "which share", "suits me", "suit me", "where should i", "what to buy"))
+            return Suggest(tools.Execute("get_suggestions", "{}"));
         if (Has(q, "crash", "stress", "shock", "stagflation", "rupee fall", "rupee falls", "rates rise", "interest rate"))
             return Stress(tools.Execute("stress_test", Json(new { scenario = Scenario(q) })));
         if (Has(q, "goal", "retire", "on track", "chance") || portfolio.Goals.Any(g => Names(g, q))) return Goals(tools, portfolio, q);
@@ -117,6 +119,25 @@ public static partial class RulesAssistant
     private static bool Names(Goal goal, string q) =>
         GoalWords().Matches(goal.Name.ToLowerInvariant()).Select(m => m.Value).Where(w => w.Length >= 4 && w != "goal")
             .Any(w => q.Contains(w[..Math.Min(w.Length, 5)]));
+
+    private static string Suggest(ToolCallRecord call) => Read(call, o =>
+    {
+        var lines = new List<string> { $"Suggestions for your {S(o, "risk_profile")} profile, worked out by the simulator's rules:" };
+        var picks = o.GetProperty("fund_picks").EnumerateArray().ToList();
+        if (picks.Count > 0)
+            lines.Add("Funds for your model mix: " + string.Join("; ", picks.Select(p =>
+                $"{S(p, "asset_class")} {N(p, "target_percent")}%: {S(p, "fund")}" + (p.GetProperty("fits_profile").GetBoolean() ? "" : " (above your profile, so it needs the risk tick)"))) + ".");
+        var moves = o.GetProperty("rebalance").EnumerateArray().ToList();
+        lines.Add(moves.Count == 0 ? S(o, "rebalance_note")
+            : "Rebalancing: " + string.Join("; ", moves.Select(m => $"{S(m, "action")} {S(m, "amount_text")} of {S(m, "asset_class")}" + (S(m, "instrument") is { Length: > 0 } i ? $" ({i})" : ""))) + ".");
+        foreach (var g in o.GetProperty("sip_per_goal").EnumerateArray()) lines.Add($"{S(g, "goal")}: {S(g, "advice")}");
+        var stocks = o.GetProperty("stocks");
+        var stockPicks = stocks.GetProperty("picks").EnumerateArray().ToList();
+        lines.Add(stockPicks.Count == 0 ? $"Stocks: {S(stocks, "note")}"
+            : "Stocks: " + string.Join("; ", stockPicks.Select(p => $"{S(p, "company")} ({S(p, "sector")}), {p.GetProperty("shares").GetInt32()} shares for about {S(p, "amount_text")}")) + $". {S(stocks, "note")}");
+        lines.Add(S(o, "disclaimer"));
+        return string.Join("\n", lines);
+    });
 
     private static string Goals(AdvisorToolbox tools, PortfolioViewModel portfolio, string q)
     {

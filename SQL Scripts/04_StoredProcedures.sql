@@ -102,7 +102,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT h.ClientId, h.SchemeId, h.Units, h.InvestedAmount, h.UpdatedAt,
-           s.SchemeName, s.Category, s.AssetClass, s.RiskLevel, l.Nav, l.NavDate,
+           s.SchemeName, s.InstrumentType, s.Category, s.AssetClass, s.RiskLevel, l.Nav, l.NavDate,
            ISNULL((SELECT SUM(t.RealizedGain) FROM dbo.Transactions t
                    WHERE t.ClientId = h.ClientId AND t.SchemeId = h.SchemeId AND t.TransactionType = 'Redemption'), 0) AS RealizedGain
     FROM dbo.PortfolioHoldings h

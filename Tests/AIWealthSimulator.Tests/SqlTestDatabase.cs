@@ -53,11 +53,11 @@ public sealed class SqlTestDatabase : IAsyncLifetime
             (scheme, navUntil) =>
             {
                 var id = (int)ScalarAsync("""
-                    INSERT dbo.MutualFundSchemes (SchemeCode, SchemeName, FundHouse, Category, AssetClass, RiskLevel, ExpenseRatio, MinInvestment, MinSipAmount,
+                    INSERT dbo.MutualFundSchemes (SchemeCode, SchemeName, InstrumentType, FundHouse, Category, AssetClass, RiskLevel, ExpenseRatio, MinInvestment, MinSipAmount,
                                                   ExitLoad, Description, StartNav, SimulatedReturnPercent, SimulatedVolatilityPercent)
                     OUTPUT INSERTED.SchemeId
-                    VALUES (@Code, @Name, @House, @Category, @Asset, @Risk, @Er, @Min, @MinSip, @Exit, @Desc, @Start, @Ret, @Vol);
-                    """, ("@Code", scheme.SchemeCode), ("@Name", scheme.SchemeName), ("@House", scheme.FundHouse), ("@Category", scheme.Category),
+                    VALUES (@Code, @Name, @Type, @House, @Category, @Asset, @Risk, @Er, @Min, @MinSip, @Exit, @Desc, @Start, @Ret, @Vol);
+                    """, ("@Code", scheme.SchemeCode), ("@Name", scheme.SchemeName), ("@Type", scheme.InstrumentType), ("@House", scheme.FundHouse), ("@Category", scheme.Category),
                     ("@Asset", scheme.AssetClass), ("@Risk", scheme.RiskLevel), ("@Er", scheme.ExpenseRatio), ("@Min", scheme.MinInvestment),
                     ("@MinSip", scheme.MinSipAmount), ("@Exit", scheme.ExitLoad), ("@Desc", scheme.Description), ("@Start", scheme.StartNav),
                     ("@Ret", scheme.SimulatedReturnPercent), ("@Vol", scheme.SimulatedVolatilityPercent)).GetAwaiter().GetResult()!;

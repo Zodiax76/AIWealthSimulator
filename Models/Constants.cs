@@ -210,6 +210,15 @@ public static class AdminActions
     public const string ViewedDocument = "ViewedDocument";
 }
 
+public static class InstrumentTypes
+{
+    /// <summary>A mutual fund scheme, bought by amount (units = amount / NAV).</summary>
+    public const string MutualFund = "MutualFund";
+    /// <summary>A listed share, bought by whole quantity (amount = shares x price). Synthetic, like every price here.</summary>
+    public const string Stock = "Stock";
+    public static readonly string[] All = [MutualFund, Stock];
+}
+
 public static class TransactionTypes
 {
     public const string Purchase = "Purchase";

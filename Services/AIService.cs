@@ -151,6 +151,11 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
               "topic":{"type":"string","description":"The concept to explain, e.g. \"riskometer\""}
             },"required":["topic"]}
             """),
+        new("get_suggestions",
+            "The simulator's rule-based suggestions for this client: a fund for each asset class of the model mix for their risk profile, " +
+            "rebalancing buys and sells in rupees, the monthly SIP each goal needs for an 80% chance, and (Growth and Aggressive profiles only) " +
+            "up to three direct stocks with share counts. Use for \"what should I buy/invest in\", \"which fund or stock suits me\", \"should I rebalance\".",
+            """{"type":"object","properties":{}}"""),
     ];
 
     public ToolCallRecord Execute(string name, string inputJson)
@@ -172,6 +177,7 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
                 "risk_metrics" => RiskMetrics(),
                 "compare_funds" => CompareFunds(doc.RootElement),
                 "lookup_knowledge" => LookupKnowledge(doc.RootElement),
+                "get_suggestions" => GetSuggestions(),
                 _ => throw new ArgumentException($"Unknown tool '{name}'."),
             };
             record = new ToolCallRecord(name, inputJson, JsonSerializer.Serialize(output, Json), false);
@@ -410,6 +416,44 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
                 OneYearReturnPercent = context?.Returns.GetValueOrDefault(f.SchemeId)?.OneYearPercent,
             }),
             Note = "Returns come from synthetic NAV history. Compare category, risk and cost first; past returns don't predict future ones.",
+        };
+    }
+
+    private object GetSuggestions()
+    {
+        var s = SuggestionEngine.Build(portfolio, funds, context?.Returns ?? new Dictionary<int, SchemeReturns>(), simulation, currentYear);
+        return new
+        {
+            s.RiskProfile,
+            PortfolioValue = s.PortfolioValue, PortfolioValueText = Inr.Compact(s.PortfolioValue),
+            ModelMix = s.ModelMix.Select(m => new { m.AssetClass, m.Percent }),
+            FundPicks = s.FundPicks.Select(p => new
+            {
+                p.AssetClass, TargetPercent = p.TargetPercent, Fund = p.Fund.SchemeName, Riskometer = p.Fund.RiskLevel, ExpenseRatioPercent = p.Fund.ExpenseRatio,
+                OneYearReturnPercent = p.OneYearPercent, ThreeYearReturnPercentAYear = p.ThreeYearAnnualPercent, p.FitsProfile, p.Reason,
+            }),
+            Rebalance = s.Rebalance.Select(m => new
+            {
+                m.AssetClass, m.CurrentPercent, m.TargetPercent, Action = m.Amount > 0 ? "buy" : "sell",
+                Amount = Math.Abs(m.Amount), AmountText = Inr.Format(Math.Abs(m.Amount)), Instrument = m.Instrument?.SchemeName, m.Reason,
+            }),
+            RebalanceNote = s.RebalanceNote,
+            SipPerGoal = s.Sips.Select(g => new
+            {
+                g.Goal, CurrentSip = g.CurrentSip, CurrentSipText = Inr.Format(g.CurrentSip), RequiredSipFor80Percent = g.RequiredSip,
+                RequiredSipText = g.RequiredSip is { } r ? Inr.Format(r) : null, ChancePercentNow = g.ProbabilityPercent, TopUpFund = g.TopUpFund?.SchemeName, g.Advice,
+            }),
+            Stocks = new
+            {
+                CeilingPercentOfPortfolio = s.StockCeilingPercent, HeldValue = s.StockValue, Budget = s.StockBudget, BudgetText = Inr.Format(s.StockBudget),
+                Picks = s.StockPicks.Select(p => new
+                {
+                    Company = p.Stock.SchemeName, Sector = p.Stock.Category, Price = p.Stock.Nav, OneYearReturnPercent = p.OneYearPercent,
+                    VolatilityPercent = p.VolatilityPercent, p.Shares, p.Amount, AmountText = Inr.Format(p.Amount), p.Reason,
+                }),
+                Note = s.StockNote,
+            },
+            Disclaimer = Suggestions.Disclaimer,
         };
     }
 
@@ -712,6 +756,7 @@ public sealed class AIService(
            - a market crash or shock: stress_test
            - comparing two or three schemes: compare_funds
            - "what is" or "explain" an investing idea: lookup_knowledge
+           - "what should I buy or invest in", "which fund or stock suits me", "should I rebalance", "how much SIP should I do": get_suggestions
         3. All NAVs and returns are synthetic demo data. Say so when you quote a past return.
         4. Write money as ₹ with L (lakh) or Cr (crore), for example ₹5.08 L. When a tool gives a field ending in _text, copy it exactly.
         5. Answer only what was asked, in under 150 words, in short sentences or lines starting with "- ". Don't list every holding unless asked.
@@ -786,15 +831,7 @@ public sealed class AIService(
     public static async Task<AdvisorContext> BuildContextAsync(IInvestmentRepository investments, int clientId, IReadOnlyList<MutualFundScheme> funds, CancellationToken ct = default)
     {
         var transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 200), ct);
-        var returns = new Dictionary<int, SchemeReturns>();
-        foreach (var f in funds)
-        {
-            var history = await investments.GetNavHistoryAsync(f.SchemeId, f.NavDate.AddYears(-3).AddDays(-10), f.NavDate, ct);
-            returns[f.SchemeId] = new SchemeReturns(f.SchemeName, f.NavDate, f.Nav,
-                PortfolioService.PointToPoint(history, f.NavDate, 1), PortfolioService.PointToPoint(history, f.NavDate, 6),
-                PortfolioService.PointToPoint(history, f.NavDate, 12), PortfolioService.PointToPoint(history, f.NavDate, 36));
-        }
-        return new AdvisorContext(transactions, returns);
+        return new AdvisorContext(transactions, await PortfolioService.ReturnsAsync(investments, funds, ct));
     }
 
     private AdvisorReply Local(string text, AdvisorToolbox toolbox, string question) =>

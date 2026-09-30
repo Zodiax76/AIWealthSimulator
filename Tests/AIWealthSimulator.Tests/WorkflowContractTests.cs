@@ -507,6 +507,47 @@ public abstract class WorkflowContract
         Assert.Equal("How am I doing?", entry.Question);
     }
 
+    // ---------------- stocks ----------------
+
+    [SkippableFact]
+    public async Task Stocks_are_bought_and_sold_in_whole_shares_at_the_days_price()
+    {
+        var w = World();
+        var (_, clientId) = await w.InvestmentReadyAsync(riskProfile: RiskProfiles.Aggressive);
+        var stock = w.AddScheme(nav: 250, stock: true, min: 1);
+        TradeInput Order(string type, int shares) => new() { SchemeId = stock, TransactionType = type, Quantity = shares };
+
+        Ok(await w.Portfolio.TradeAsync(clientId, Order(TransactionTypes.Purchase, 12)));
+        var held = (await w.S.Investments.GetHoldingsAsync(clientId)).Single(h => h.SchemeId == stock);
+        Assert.True(held.IsStock);
+        Assert.Equal(12, held.Units);
+        Assert.Equal(3000, held.InvestedAmount);   // 12 shares x 250
+
+        Fails(await w.Portfolio.TradeAsync(clientId, Order(TransactionTypes.Purchase, 0)), "at least 1 share");
+        Fails(await w.Portfolio.TradeAsync(clientId, Order(TransactionTypes.Redemption, 13)), "12 shares");
+        Ok(await w.Portfolio.TradeAsync(clientId, Order(TransactionTypes.Redemption, 5)));
+        Assert.Equal(7, (await w.S.Investments.GetHoldingsAsync(clientId)).Single(h => h.SchemeId == stock).Units);
+    }
+
+    [SkippableFact]
+    public async Task Stocks_are_listed_apart_from_funds_and_cannot_have_a_SIP()
+    {
+        var w = World();
+        var (_, clientId) = await w.InvestmentReadyAsync(riskProfile: RiskProfiles.Aggressive);
+        var fund = w.AddScheme();
+        var stock = w.AddScheme(nav: 100, stock: true, min: 1);
+
+        var funds = (await w.Portfolio.GetSchemesAsync(clientId)).Schemes;
+        var stocks = (await w.Portfolio.GetSchemesAsync(clientId, InstrumentTypes.Stock)).Schemes;
+
+        Assert.Contains(funds, r => r.Scheme.SchemeId == fund);
+        Assert.DoesNotContain(funds, r => r.Scheme.SchemeId == stock);
+        Assert.Contains(stocks, r => r.Scheme.SchemeId == stock);
+        Assert.DoesNotContain(stocks, r => r.Scheme.SchemeId == fund);
+        Assert.DoesNotContain((await w.Portfolio.GetSipPageAsync(clientId)).Schemes, s => s.SchemeId == stock);
+        Fails(await w.Portfolio.CreateSipAsync(clientId, new SipInput { SchemeId = stock, MonthlyAmount = 5000, DayOfMonth = 25, StartDate = Today }), "mutual funds");
+    }
+
     // ---------------- nominees ----------------
 
     [SkippableFact]

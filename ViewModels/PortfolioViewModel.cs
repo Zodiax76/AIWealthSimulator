@@ -114,6 +114,10 @@ public class TradeInput
     [Display(Name = "Amount (₹)")]
     public decimal Amount { get; set; }
 
+    /// <summary>Stocks only: the number of whole shares to buy or sell (the amount is shares x price).</summary>
+    [Range(0, 1_000_000, ErrorMessage = "Enter up to 10 lakh shares."), Display(Name = "Number of shares")]
+    public int? Quantity { get; set; }
+
     [Display(Name = "Redeem all my units")]
     public bool RedeemAll { get; set; }
 

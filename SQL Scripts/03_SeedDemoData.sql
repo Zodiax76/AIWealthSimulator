@@ -338,6 +338,27 @@ VALUES
  ('AIW-GD-FOF1', N'Gold ETF Fund of Fund - Direct Growth',   N'Demo Mutual Fund', N'Gold FoF',           'Gold',   'High',            0.15,  500, 500, N'Nil',                       N'Invests in a synthetic gold ETF.',                               22.0000,  9.00, 14.00),
  ('AIW-LQ-0001', N'Liquid Fund - Direct Growth',             N'Demo Mutual Fund', N'Liquid',             'Liquid', 'Low to Moderate', 0.15,  500, 500, N'Graded, up to 7 days',      N'Very short-term money market; for parking cash.',              3400.0000,  6.50,  0.30);
 
+-- 15 fictional listed companies (every name ends in "(Demo)"). Stocks share this table with the funds: they are bought
+-- by whole quantity instead of by amount, and their synthetic daily prices come from the same formula as the NAVs below.
+INSERT dbo.MutualFundSchemes (SchemeCode, SchemeName, InstrumentType, FundHouse, Category, AssetClass, RiskLevel, ExpenseRatio, MinInvestment,
+                              MinSipAmount, ExitLoad, Description, StartNav, SimulatedReturnPercent, SimulatedVolatilityPercent)
+VALUES
+ ('AIW-ST-IRON', N'Ironbridge Steel (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Metals', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Makes flat and long steel products.', 145.0000, 12.00, 30.00),
+ ('AIW-ST-GRID', N'Brightgrid Energy (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Power', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Generates and distributes electricity.', 210.0000, 10.00, 20.00),
+ ('AIW-ST-CODE', N'Codewave Technologies (Demo)', 'Stock', N'Synthetic exchange (demo)', N'IT Services', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Software services for overseas clients.', 1480.0000, 14.00, 24.00),
+ ('AIW-ST-HRBR', N'Harbour Bank (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Banking', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Private-sector retail and business bank.', 890.0000, 13.00, 22.00),
+ ('AIW-ST-FRSH', N'Dailyfresh Consumer (Demo)', 'Stock', N'Synthetic exchange (demo)', N'FMCG', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Packaged foods and household products.', 2350.0000, 11.00, 16.00),
+ ('AIW-ST-CURE', N'Curewell Pharma (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Pharma', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Generic medicines for India and export.', 640.0000, 12.00, 21.00),
+ ('AIW-ST-ROAD', N'Roadstar Motors (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Automobiles', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Cars and two-wheelers.', 1120.0000, 15.00, 27.00),
+ ('AIW-ST-STON', N'Stonebase Cement (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Cement', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Cement plants across western India.', 480.0000, 11.00, 25.00),
+ ('AIW-ST-SKYL', N'Skylink Telecom (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Telecom', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Mobile and broadband services.', 95.0000, 9.00, 32.00),
+ ('AIW-ST-PURE', N'Purechem Industries (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Chemicals', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Specialty chemicals for industry.', 760.0000, 16.00, 29.00),
+ ('AIW-ST-SUNF', N'Sunfield Renewables (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Renewables', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Solar and wind power projects.', 58.0000, 20.00, 38.00),
+ ('AIW-ST-CART', N'Cartwheel Retail (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Retail', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Supermarkets and online grocery.', 330.0000, 14.00, 26.00),
+ ('AIW-ST-BILD', N'Buildright Infra (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Infrastructure', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Roads, bridges and metro projects.', 172.0000, 13.00, 30.00),
+ ('AIW-ST-SAFE', N'Safeguard Insurance (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Insurance', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Life and health insurance.', 540.0000, 12.00, 20.00),
+ ('AIW-ST-SWFT', N'Swiftmove Logistics (Demo)', 'Stock', N'Synthetic exchange (demo)', N'Logistics', 'Equity', 'Very High', 0.00, 1, 0, N'None', N'Warehousing and freight.', 265.0000, 15.00, 28.00);
+
 /*
    Synthetic NAV history, business days (Mon-Fri) from 2 Jan 2023 to today.
    The daily log return is  (mu - sigma^2/2)/252 + sigma/sqrt(252) * z,  where z is a standard normal number made
