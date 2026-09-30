@@ -27,13 +27,13 @@ else
             <div class="panel">
                 <div class="table-responsive">
                     <table class="table table-app">
-                        <thead><tr><th>Scheme</th><th class="num">Units</th><th class="num">NAV</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Unrealised</th><th class="num">Realised</th><th></th></tr></thead>
+                        <thead><tr><th>Scheme or stock</th><th class="num">Units / shares</th><th class="num">NAV / price</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Unrealised</th><th class="num">Realised</th><th></th></tr></thead>
                         <tbody>
                             @foreach (var h in Model.Holdings)
                             {
                                 <tr>
                                     <td><a href="/Investment/Scheme/@h.SchemeId">@h.SchemeName</a><div class="small text-muted-2"><span class="swatch" style="background:@Ui.AssetColor(h.AssetClass)"></span>@h.AssetClass · @h.RiskLevel</div></td>
-                                    <td class="num">@h.Units.ToString("N4")</td>
+                                    <td class="num">@(h.IsStock ? h.Units.ToString("0") : h.Units.ToString("N4"))</td>
                                     <td class="num">@h.Nav.ToString("N4")</td>
                                     <td class="num">@Inr.Format(h.InvestedAmount)</td>
                                     <td class="num">@Inr.Format(h.CurrentValue)</td>

@@ -18,6 +18,12 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
 
     public async Task<IActionResult> Schemes() => View(await portfolios.GetSchemesAsync(ClientId));
 
+    /// <summary>The synthetic listed companies, bought and sold in whole shares.</summary>
+    public async Task<IActionResult> Stocks() => View(await portfolios.GetSchemesAsync(ClientId, InstrumentTypes.Stock));
+
+    /// <summary>The AI suggestions: fund picks, rebalancing, SIP per goal and stocks, worked out by fixed rules.</summary>
+    public async Task<IActionResult> Suggestions() => View(await portfolios.GetSuggestionsAsync(ClientId));
+
     public async Task<IActionResult> Scheme(int id, string range = "1Y")
     {
         var page = await portfolios.GetSchemeAsync(ClientId, id, range);
@@ -25,10 +31,14 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
     }
 
     [HttpGet]
-    public async Task<IActionResult> Trade(int schemeId, string type = TransactionTypes.Purchase)
+    public async Task<IActionResult> Trade(int schemeId, string type = TransactionTypes.Purchase, decimal? amount = null, int? quantity = null)
     {
         var form = await portfolios.GetTradeFormAsync(ClientId, schemeId, type);
-        return form is null ? NotFound() : View(form);
+        if (form is null) return NotFound();
+        // A suggestion links here with its amount or share count filled in; the order is still checked when placed.
+        if (amount is > 0 && !form.Scheme!.IsStock) form.Amount = Math.Min(amount.Value, 10_000_000);
+        if (quantity is > 0 && form.Scheme!.IsStock) form.Quantity = Math.Min(quantity.Value, 1_000_000);
+        return View(form);
     }
 
     [HttpPost]
@@ -39,7 +49,9 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
             var result = await portfolios.TradeAsync(ClientId, input);
             if (result.Succeeded)
             {
-                TempData["Success"] = input.TransactionType == TransactionTypes.Redemption
+                TempData["Success"] = input.Quantity is { } shares && !input.RedeemAll
+                    ? $"{(input.TransactionType == TransactionTypes.Redemption ? "Sold" : "Bought")} {shares} share{(shares == 1 ? "" : "s")} for {Inr.Format(input.Amount)} at today's price (simulated)."
+                    : input.TransactionType == TransactionTypes.Redemption
                     ? input.RedeemAll ? "All units redeemed at today's NAV (simulated)." : $"Redemption of {Inr.Format(input.Amount)} done at today's NAV (simulated)."
                     : $"Purchase of {Inr.Format(input.Amount)} done at today's NAV (simulated).";
                 return RedirectToAction(nameof(Holdings));
@@ -49,6 +61,7 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
         var form = await portfolios.GetTradeFormAsync(ClientId, input.SchemeId, input.TransactionType);
         if (form is null) return NotFound();
         form.Amount = input.Amount;
+        form.Quantity = input.Quantity ?? form.Quantity;
         form.RedeemAll = input.RedeemAll;
         form.AcknowledgeRisk = input.AcknowledgeRisk;
         return View(form);

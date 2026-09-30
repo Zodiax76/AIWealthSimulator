@@ -182,6 +182,7 @@ public class MockModeTests
     // The suggestion buttons under the assistant panel (Views/Shared/_Copilot.cshtml) are what a demo clicks first.
     [Theory]
     [InlineData("What is the difference between my invested amount and current value?", "get_portfolio")]
+    [InlineData("What do you suggest I invest in?", "get_suggestions")]
     [InlineData("Explain my recent transactions", "get_transactions")]
     [InlineData("Am I on track for Retire at 55?", "project_goal")]
     [InlineData("What if I invest ₹10,000 a month for 15 years at 12% a year?", "sip_calculator")]

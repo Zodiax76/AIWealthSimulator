@@ -1,0 +1,44 @@
+@model SchemeListViewModel
+@{
+    ViewData["Title"] = "Stocks";
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">Simulated investing</p><h1 class="h3 mb-0">Stocks</h1></div>
+    <div class="d-flex gap-2 align-items-center">
+        @if (Model.RiskProfile is { } rp) { <span class="small text-muted-2">Your risk profile: <strong>@rp</strong></span> }
+        <a class="btn btn-sm btn-outline-primary" href="/Investment/Suggestions">AI suggestions</a>
+    </div>
+</div>
+<partial name="_Blocked" model="Model.BlockedReason" />
+<p class="synthetic-note">Fifteen fictional companies (every name ends in "(Demo)"). Prices are synthetic, one per business day, made by the same
+    formula as the fund NAVs: practice data, not real market prices. Shares are bought and sold in whole numbers, and a single company
+    is riskier than a diversified fund, so every stock is <strong>Very High</strong> on the riskometer.</p>
+<div class="panel">
+    <div class="table-responsive">
+        <table class="table table-app">
+            <thead><tr><th>Company</th><th>Sector</th><th class="num">Price</th><th class="num">1-year return</th><th class="num">Volatility</th><th class="num">You hold</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.Schemes.OrderBy(r => r.Scheme.Category))
+                {
+                    var s = row.Scheme;
+                    <tr>
+                        <td><a href="/Investment/Scheme/@s.SchemeId"><strong>@s.SchemeName</strong></a><div class="small text-muted-2">@s.SchemeCode</div></td>
+                        <td>@s.Category</td>
+                        <td class="num">@Inr.Format(s.Nav)<div class="small text-muted-2">@Ui.Day(s.NavDate)</div></td>
+                        <td class="num @(row.OneYearReturnPercent >= 0 ? "gain" : "loss")">@(row.OneYearReturnPercent is { } r ? r.ToString("0.0") + "%" : "—")</td>
+                        <td class="num">@s.SimulatedVolatilityPercent.ToString("0")%</td>
+                        <td class="num">@(row.HeldValue > 0 ? Inr.Compact(row.HeldValue) : "—")</td>
+                        <td class="text-end text-nowrap">
+                            @if (Model.CanInvest)
+                            {
+                                <a class="btn btn-sm btn-primary" href="/Investment/Trade?schemeId=@s.SchemeId">Buy</a>
+                                @if (row.HeldValue > 0) { <a class="btn btn-sm btn-outline-secondary" href="/Investment/Trade?schemeId=@s.SchemeId&type=Redemption">Sell</a> }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted-2 mb-0">Volatility is the yearly swing built into each company's synthetic price series. A higher number means bigger ups and downs.</p>
+</div>

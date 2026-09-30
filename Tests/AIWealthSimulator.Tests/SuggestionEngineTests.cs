@@ -39,6 +39,22 @@ public class SuggestionEngineTests
     }
 
     [Fact]
+    public async Task A_lock_in_fund_is_never_the_everyday_pick_and_the_note_gives_the_net_money()
+    {
+        var (w, clientId) = await ClientAsync(RiskProfiles.Aggressive);
+        w.AddScheme(assetClass: "Equity", nav: 100, simulatedReturn: 30, name: "Tax Saver (ELSS) Test Fund");
+        var index = w.AddScheme(assetClass: "Equity", nav: 100);
+        var debt = w.AddScheme(assetClass: "Debt", risk: "Moderate", nav: 100);
+        await w.S.Investments.ExecuteTradeAsync(new TradeRequest(clientId, debt, TransactionTypes.Purchase, 100_000, Today));
+
+        var s = await w.Portfolio.GetSuggestionsAsync(clientId);
+
+        Assert.Equal(index, Assert.Single(s.FundPicks, p => p.AssetClass == "Equity").Fund.SchemeId);
+        // Buys of 80,000 equity + 5,000 hybrid + 5,000 gold against a 93,000 debt sale free 3,000.
+        Assert.Contains("Together they free ₹3,000", s.RebalanceNote);
+    }
+
+    [Fact]
     public async Task A_conservative_client_gets_no_direct_shares_and_only_funds_their_riskometer_allows()
     {
         var (w, clientId) = await ClientAsync(RiskProfiles.Conservative);

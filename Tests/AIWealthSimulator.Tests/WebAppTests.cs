@@ -260,7 +260,7 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
             "/Investment/Schemes", "/Investment/Scheme/1", "/Investment/Scheme/1?range=Max", "/Investment/Trade?schemeId=1", "/Investment/Holdings",
             "/Investment/Transactions", "/Investment/Transactions?type=SIP&from=2026-01-01&to=2026-06-30", "/Investment/Sip", "/Investment/RiskProfile",
             "/Investment/Calculator", "/Investment/Calculator?MonthlySip=10000&Years=15&AnnualReturnPercent=12&StepUpPercent=5&LumpSum=0",
-            "/Investment/Goals", "/Investment/StressTest",
+            "/Investment/Goals", "/Investment/StressTest", "/Investment/Stocks", "/Investment/Suggestions", "/Investment/Scheme/13", "/Investment/Trade?schemeId=13",
             "/Reports", "/Reports?report=onboarding", "/Reports?report=verification", "/Reports?report=investments", "/Reports?report=holdings",
             "/Reports?report=transactions", "/Reports?report=sip",
         ];
@@ -306,6 +306,34 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Contains("validation-summary-valid", empty);          // rendered, but hidden by the rule above
         Assert.Contains("validation-summary-errors", invalid);       // shown, with the message
         Assert.Contains("Enter a monthly SIP between", invalid);
+    }
+
+    [Fact]
+    public async Task Stocks_have_their_own_page_are_bought_by_quantity_and_the_AI_suggestions_page_explains_itself()
+    {
+        var rohan = await ClientAsync("rohan@aiwealth.local");
+
+        var stocks = await rohan.GetAsync("/Investment/Stocks");
+        Assert.Contains("Harbour Bank (Demo)", stocks);
+        Assert.DoesNotContain("Liquid Fund", stocks);
+        Assert.DoesNotContain("Harbour Bank (Demo)", await rohan.GetAsync("/Investment/Schemes"));
+
+        var suggestions = await rohan.GetAsync("/Investment/Suggestions");
+        Assert.Contains("Funds for your model mix", suggestions);
+        Assert.Contains("Rebalancing", suggestions);
+        Assert.Contains("not investment advice", suggestions);
+
+        var id = StockLink().Match(stocks).Groups[1].Value;
+        var form = await rohan.GetAsync($"/Investment/Trade?schemeId={id}&quantity=3");
+        Assert.Contains("name=\"Quantity\"", form);          // a stock is ordered in shares, not rupees
+        Assert.Contains("value=\"3\"", form);                // pre-filled from a suggestion link
+        Assert.DoesNotContain("name=\"Amount\"", form);
+        var bought = await rohan.PostAndFollowAsync($"/Investment/Trade?schemeId={id}", "/Investment/Trade", new()
+        {
+            ["SchemeId"] = id, ["TransactionType"] = TransactionTypes.Purchase, ["Quantity"] = "3", ["AcknowledgeRisk"] = "true",
+        });
+        Assert.Contains("Bought 3 shares", bought);
+        Assert.Contains("Harbour Bank (Demo)", await rohan.GetAsync("/Investment/Holdings"));
     }
 
     [Fact]
@@ -560,6 +588,9 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
 
     [GeneratedRegex("action=\"/Investment/SipStatus\"[^>]*>.*?name=\"id\" value=\"(\\d+)\"", RegexOptions.Singleline)]
     private static partial Regex SipForm();
+
+    [GeneratedRegex("href=\"/Investment/Scheme/(\\d+)\"><strong>Harbour Bank")]
+    private static partial Regex StockLink();
 
     [GeneratedRegex("name=\"batchId\" value=\"([0-9a-f-]+)\"")]
     private static partial Regex BatchId();

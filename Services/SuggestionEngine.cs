@@ -90,9 +90,12 @@ public static class SuggestionEngine
                     ? $"{assetClass} is {now:0.#}% of your portfolio against {target:0.#}% in the {profile} model mix."
                     : $"{assetClass} is {now:0.#}% of your portfolio, above the {target:0.#}% in the {profile} model mix."));
             }
+            var net = moves.Sum(m => m.Amount);
             rebalanceNote = moves.Count == 0
                 ? $"Every asset class is within {RebalanceBand:0} percentage points of the {profile} model mix, so no rebalancing is needed."
-                : $"Moves that bring each asset class back within {RebalanceBand:0} points of the {profile} model mix. Selling can mean tax and exit loads in real life.";
+                : $"Moves that bring each asset class back within {RebalanceBand:0} points of the {profile} model mix. " +
+                  (net > 0 ? $"Together they need {Inr.Format(net)} of new money. " : net < 0 ? $"Together they free {Inr.Format(-net)} to keep or reinvest. " : "") +
+                  "Selling can mean tax and exit loads in real life.";
         }
 
         // ---- SIP per goal ----
@@ -154,9 +157,13 @@ public static class SuggestionEngine
         };
     }
 
+    public static bool HasLockIn(MutualFundScheme f) =>
+        f.ExitLoad.Contains("lock-in", StringComparison.OrdinalIgnoreCase) || f.Category == "ELSS" || f.SchemeName.Contains("ELSS", StringComparison.Ordinal);
+
     private static FundPick? PickFund(AllocationSlice slice, List<MutualFundScheme> funds, IReadOnlyDictionary<int, SchemeReturns> returns, string profile)
     {
-        var inClass = funds.Where(f => f.AssetClass == slice.AssetClass).ToList();
+        // A lock-in fund (ELSS) is a tax product, not an everyday pick: money in it can't be taken out for three years.
+        var inClass = funds.Where(f => f.AssetClass == slice.AssetClass && !HasLockIn(f)).ToList();
         if (inClass.Count == 0) return null;
         var suitable = inClass.Where(f => RiskProfiler.IsSuitable(profile, f.RiskLevel)).ToList();
         // When nothing in the class fits the profile, the least risky fund is shown, and it says so.

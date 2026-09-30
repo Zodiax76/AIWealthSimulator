@@ -1,0 +1,110 @@
+@model AIWealthSimulator.Services.Suggestions
+@using AIWealthSimulator.Services
+@{
+    ViewData["Title"] = "AI suggestions";
+}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div><p class="eyebrow mb-1">AI suggestions</p><h1 class="h3 mb-0">What to invest in, and how much</h1></div>
+    <div class="d-flex gap-2 align-items-center">
+        @if (Model.RiskProfile is { } rp) { <span class="small text-muted-2">For a <strong>@rp</strong> profile · <a href="/Investment/RiskProfile">retake</a></span> }
+        <a class="btn btn-sm btn-outline-primary" href="/Client/Dashboard#copilot">Ask the AI assistant about these</a>
+    </div>
+</div>
+<div class="banner warn mb-3"><span><strong>Educational, not advice.</strong> @Suggestions.Disclaimer</span></div>
+
+@if (Model.RiskProfile is null)
+{
+    <div class="panel"><p class="mb-0">Take the <a href="/Investment/RiskProfile">risk questionnaire</a> first: every suggestion follows the model mix for your risk profile.</p></div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="panel">
+                <div class="panel-head"><h2>Funds for your model mix</h2><span class="sub">@string.Join(" · ", Model.ModelMix.Select(m => $"{m.AssetClass} {m.Percent:0}%"))</span></div>
+                <div class="table-responsive">
+                    <table class="table table-app">
+                        <thead><tr><th>Asset class</th><th>Suggested fund</th><th class="num">Cost</th><th class="num">3 yrs a year</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var p in Model.FundPicks)
+                            {
+                                <tr>
+                                    <td><span class="swatch" style="background:@Ui.AssetColor(p.AssetClass)"></span>@p.AssetClass <span class="small text-muted-2">@p.TargetPercent.ToString("0")%</span></td>
+                                    <td><a href="/Investment/Scheme/@p.Fund.SchemeId"><strong>@p.Fund.SchemeName</strong></a>
+                                        <div class="small text-muted-2">@p.Reason</div>
+                                        @if (!p.FitsProfile) { <span class="pill warn">above your profile</span> }</td>
+                                    <td class="num">@p.Fund.ExpenseRatio.ToString("0.00")%</td>
+                                    <td class="num">@(p.ThreeYearAnnualPercent is { } t ? t.ToString("0.0") + "%" : "—")</td>
+                                    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/Investment/Trade?schemeId=@p.Fund.SchemeId">Buy</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><h2>Rebalancing</h2><span class="sub">portfolio @Inr.Compact(Model.PortfolioValue)</span></div>
+                <p class="small">@Model.RebalanceNote</p>
+                @if (Model.Rebalance.Count > 0)
+                {
+                    <table class="table table-app">
+                        <thead><tr><th>Asset class</th><th class="num">Now</th><th class="num">Model</th><th>Move</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var m in Model.Rebalance)
+                            {
+                                var buy = m.Amount > 0;
+                                <tr>
+                                    <td>@m.AssetClass</td>
+                                    <td class="num">@m.CurrentPercent.ToString("0.#")%</td>
+                                    <td class="num">@m.TargetPercent.ToString("0.#")%</td>
+                                    <td><strong class="@(buy ? "gain" : "loss")">@(buy ? "Buy" : "Sell") @Inr.Format(Math.Abs(m.Amount))</strong>@if (m.Instrument is { } i) { <div class="small text-muted-2">@i.SchemeName</div> }</td>
+                                    <td class="text-end">
+                                        @if (m.Instrument is { } ins && !ins.IsStock)
+                                        {
+                                            <a class="btn btn-sm btn-outline-secondary" href="/Investment/Trade?schemeId=@ins.SchemeId&amount=@Math.Abs(m.Amount)@(buy ? "" : "&type=Redemption")">@(buy ? "Buy" : "Redeem")</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="panel">
+                <div class="panel-head"><h2>SIP for each goal</h2><span class="sub">from 2,000 simulated market paths</span></div>
+                @if (Model.Sips.Count == 0)
+                {
+                    <p class="small mb-0">No goals yet. <a href="/Investment/Goals">Add a goal</a> and the SIP it needs appears here.</p>
+                }
+                @foreach (var g in Model.Sips)
+                {
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between"><strong>@g.Goal</strong><span class="small text-muted-2">chance now @g.ProbabilityPercent.ToString("0.#")%</span></div>
+                        <p class="small mb-1">@g.Advice</p>
+                        <a class="small" href="/Investment/Planner/@g.GoalId">Open the goal planner</a>
+                        @if (g.TopUpFund is { } f) { <span class="small text-muted-2"> · top-up fund: <a href="/Investment/Sip">@f.SchemeName</a></span> }
+                    </div>
+                }
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><h2>Stocks</h2><span class="sub">@(Model.StockCeilingPercent > 0 ? $"up to {Model.StockCeilingPercent:0}% of your portfolio" : "not for your profile")</span></div>
+                <p class="small">@Model.StockNote</p>
+                @foreach (var p in Model.StockPicks)
+                {
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div><a href="/Investment/Scheme/@p.Stock.SchemeId"><strong>@p.Stock.SchemeName</strong></a> <span class="small text-muted-2">@p.Stock.Category</span>
+                            <div class="small">@p.Shares shares at @Inr.Format(p.Stock.Nav) = <strong>@Inr.Format(p.Amount)</strong></div>
+                            <div class="small text-muted-2">@p.Reason</div></div>
+                        <a class="btn btn-sm btn-outline-primary" href="/Investment/Trade?schemeId=@p.Stock.SchemeId&quantity=@p.Shares">Buy</a>
+                    </div>
+                }
+                <a class="small" href="/Investment/Stocks">See all stocks</a>
+            </div>
+        </div>
+    </div>
+}
