@@ -137,12 +137,11 @@ These accounts exist only in the demo seed and the built-in demo data.
 
 ## Walkthrough video
 
-[`docs/demo/aiwealth-demo.mp4`](docs/demo/aiwealth-demo.mp4) walks through the whole project in 13 short chapters:
-onboarding, the operations desk, funds, stocks, the AI suggestions, the AI assistant, planning and reports. Captions are
-burnt in with no box behind them, and are also in `aiwealth-demo.srt` and `.vtt`.
-
-The video is being re-recorded for version 1.3, so that it shows the redesigned pages. Until the new recording is in
-`docs/demo/`, the video shows the version 1.2 screens; the features and the workflow it walks through are the same.
+[`docs/demo/aiwealth-demo.mp4`](docs/demo/aiwealth-demo.mp4) (6.7 minutes, recorded on version 1.3) walks through the
+whole project in 14 short chapters: onboarding, the operations desk and assisted edits, the investor dashboard, AI
+insights, exploring and comparing funds, stocks, the AI suggestions, the AI assistant, planning, the presenting extras
+(hide amounts, quick search, dark mode) and the design system. Captions are burnt in with no box behind them, and are
+also in `aiwealth-demo.srt` and `.vtt`.
 
 The narration is **synthesised speech**: Microsoft's neural voice *en-IN-NeerjaExpressiveNeural* at 1.5 times its
 normal speed. It is not a recording of a person. To re-record the video after a change, run

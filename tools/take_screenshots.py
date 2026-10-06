@@ -46,7 +46,8 @@ SHOTS = [
     ("18-holdings-and-pnl", "priya", "/Investment/Holdings", None, {"full": True}),
     ("19-sip-plans", "priya", "/Investment/Sip", None, {}),
     ("20-client-report", "priya", "/Reports?report=investments", None, {"full": True}),
-    ("21-ai-assistant-mock-mode", "priya", "/Client/Dashboard", "ask", {}),
+    ("21-ai-assistant-mock-mode", "priya", "/Client/Dashboard", "ask", {}),   # with the local AI stopped
+    ("22-ai-assistant-local-model", "priya", "/Client/Dashboard", "ask", {"timeout": 300_000}),   # with LocalAI\start-ai.ps1 running
     ("23-scenario-calculator", "priya", "/Investment/Calculator?MonthlySip=10000&Years=15&AnnualReturnPercent=12&StepUpPercent=5&LumpSum=0&TargetAmount=10000000", None, {"full": True}),
     # version 1.3
     ("24-design-system", None, "/Home/Design", None, {"full": True}),
@@ -106,7 +107,7 @@ def main() -> None:
                 page.click(".topbar [data-ask-ai]")
                 page.wait_for_timeout(500)
                 page.click("#copilot [data-copilot-ask]:has-text('What do you suggest')")
-                page.wait_for_selector("#copilotLog .msg.ai:last-child .ai-limit", timeout=60_000)
+                page.wait_for_selector("#copilotLog .msg.ai:last-child .ai-limit", timeout=opt.get("timeout", 60_000))
             elif step == "search":
                 page.keyboard.press("Control+k")
                 page.wait_for_selector("#searchModal.show")

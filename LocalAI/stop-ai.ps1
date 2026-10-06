@@ -6,4 +6,4 @@ $ours = Get-CimInstance Win32_Process -Filter "Name = 'ollama.exe'" | Where-Obje
 if (-not $ours) { Write-Host "AIWealth Advisor is not running."; return }
 $ours | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Remove-Item $AiPidFile -ErrorAction SilentlyContinue
-Write-Host "Stopped AIWealth Advisor ($($ours.Count) process(es))."
+Write-Host "Stopped AIWealth Advisor ($(@($ours).Count) process(es))."

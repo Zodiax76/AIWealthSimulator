@@ -1,258 +1,249 @@
 1
-00:00:02,200 --> 00:00:05,910
-This is AI Wealth Simulator, an educational platform for Indian investors.
+00:00:02,777 --> 00:00:06,840
+This is AI Wealth Simulator, an educational wealth platform for Indian investors.
 
 2
-00:00:05,910 --> 00:00:14,032
+00:00:06,840 --> 00:00:14,465
 It covers the whole journey: opening an account, getting verified, and then
-investing in mutual funds and stocks, with an AI assistant that explains every
-number.
+investing in mutual funds and stocks, with an AI that explains every number.
 
 3
-00:00:14,736 --> 00:00:22,152
-Everything here is synthetic. No real money moves, no real KYC is done, and every
-person, fund and price is made up for practice.
+00:00:15,796 --> 00:00:23,020
+Everything is synthetic. No real money moves, no real KYC is done, and every person,
+fund and price is made up for practice.
 
 4
-00:00:23,109 --> 00:00:28,461
-There are two separate doors: Client Login for investors, and Admin Login for the
-operations team who verify them.
+00:00:24,199 --> 00:00:28,183
+Clients and the operations team each have their own door, with a separate sign-in
+page.
 
 5
-00:00:31,423 --> 00:00:38,694
-A new client registers, then works through seven steps: KYC, personal details,
-nominees, bank details, documents, and a final review.
+00:00:31,332 --> 00:00:37,357
+A new client works through seven steps: KYC, personal details, nominees, bank
+details, documents and a final review.
 
 6
-00:00:38,694 --> 00:00:41,263
-The bar at the top always shows where they are.
+00:00:37,357 --> 00:00:41,772
+The stepper shows what's done, where they are, and anything operations has sent
+back.
 
 7
-00:00:42,002 --> 00:00:50,258
+00:00:42,575 --> 00:00:50,831
 The first real choice is the client type: individual, joint, NRE or NRO, or a minor.
 The form, the checks and the documents asked for all change with it.
 
 8
-00:00:53,297 --> 00:00:56,996
-Here is a joint account. The second holder has their own details and PAN.
-
-9
-00:00:56,996 --> 00:01:01,961
-While operations is reviewing, everything is locked, so nothing changes under the
-reviewer's feet.
-
-10
-00:01:05,024 --> 00:01:09,752
+00:00:53,956 --> 00:00:58,684
 Before submitting, the client sees everything on one page, with a link to edit each
 section.
 
+9
+00:01:02,185 --> 00:01:07,753
+After submitting, the dashboard shows the status, what operations is doing, and
+anything the client still needs to do.
+
+10
+00:01:10,871 --> 00:01:16,895
+Operations has its own dashboard: clients at every stage, applications waiting for
+review, and clients who may need help.
+
 11
-00:01:13,164 --> 00:01:18,972
-After submitting, the dashboard shows the status, what operations is doing, and any
-action the client still needs to take.
+00:01:18,098 --> 00:01:23,018
+Charts show the onboarding funnel and every client's status, and a feed shows what
+happened most recently.
 
 12
-00:01:21,905 --> 00:01:27,233
-Operations signs in through the admin door. The dashboard counts clients at every
-stage of onboarding.
+00:01:24,544 --> 00:01:30,736
+Client search runs on the server, with filters, sorting and paging. Each row offers
+the next decision for that client.
 
 13
-00:01:28,640 --> 00:01:35,168
-Client search runs on the server, with filters, sorting and paging. Each row offers
-the next decision for that client's status.
-
-14
-00:01:37,025 --> 00:01:42,137
-The More menu holds the rest: review, assist, request corrections, verify, and
-reports.
-
-15
-00:01:43,680 --> 00:01:46,873
+00:01:32,296 --> 00:01:35,512
 Opening a client shows the readiness check, worked out on the server.
 
+14
+00:01:35,512 --> 00:01:40,360
+Verify and Mark investment ready are separate decisions, and each one unlocks only
+when its checks pass.
+
+15
+00:01:43,433 --> 00:01:49,289
+Every section gets its own review, verified or sent back with a remark, and the bar
+at the top jumps straight to each one.
+
 16
-00:01:46,873 --> 00:01:52,008
-Verify Client and Mark Investment Ready are separate decisions, and each one unlocks
-only when its checks pass.
+00:01:50,817 --> 00:01:56,217
+If a client is stuck, an admin can fill in a section for them. The page says clearly
+who is editing.
 
 17
-00:01:54,914 --> 00:02:00,050
-Every section gets its own review: verified, or changes required, with a remark the
-client will see.
+00:01:58,289 --> 00:02:02,297
+Each changed field is highlighted with what it was before, and a reason is required.
 
 18
-00:02:01,497 --> 00:02:04,585
-If a client is stuck, an admin can fill in a section for them.
+00:02:03,814 --> 00:02:10,558
+Everything lands in the activity log: status changes, reviews, assisted edits,
+client replies and notes, across every client.
 
 19
-00:02:04,585 --> 00:02:12,705
-The page says clearly who is editing, a reason is required, and every old and new
-value goes into an audit log. The client can even be asked to confirm the change.
+00:02:16,328 --> 00:02:22,586
+Once a client is investment ready, the dashboard becomes a wealth overview: current
+value, what it cost, total returns, and XIRR,
 
 20
-00:02:14,248 --> 00:02:17,344
-The history keeps every step, with who did it and when.
+00:02:22,586 --> 00:02:25,400
+the yearly return that allows for when each rupee went in.
 
 21
-00:02:20,171 --> 00:02:27,491
-Once a client is investment ready, the simulator opens up. Priya's dashboard shows
-her portfolio, her gains, and the AI assistant.
+00:02:27,289 --> 00:02:33,169
+The chart replays every transaction at each day's synthetic price, so you see the
+portfolio grow against what was invested.
 
 22
-00:02:28,973 --> 00:02:35,597
-There are twelve fictional funds across equity, debt, hybrid, gold and liquid, each
-with its riskometer, cost and one-year return.
+00:02:34,207 --> 00:02:39,631
+Below it: the allocation, recent transactions, upcoming SIP instalments, and an AI
+insight card.
 
 23
-00:02:37,032 --> 00:02:43,080
-Each fund has three years of synthetic daily prices, made by a fixed formula, so the
-numbers are the same on every computer.
+00:02:42,969 --> 00:02:48,441
+The AI insights page is the portfolio's health check. Five fixed rules give a score
+out of ten.
 
 24
-00:02:46,460 --> 00:02:52,556
-Holdings show what each fund cost, what it's worth today, and the realised and
-unrealised profit, worked out on average cost.
+00:02:49,418 --> 00:02:56,450
+Each check says what was found, why it matters, and the data behind it:
+diversification, concentration, risk fit, cost and goals.
 
 25
-00:02:53,989 --> 00:02:58,357
-SIPs invest a fixed amount every month, and the transactions page keeps the full
-ledger.
+00:02:57,349 --> 00:03:02,336
+It compares your mix with the model mix for your risk profile, and shows which
+holdings moved your returns.
 
 26
-00:03:01,162 --> 00:03:08,866
-The simulator also has fifteen fictional listed companies. Because one company is
-riskier than a whole fund, every stock sits at Very High on the riskometer.
+00:03:02,336 --> 00:03:06,997
+The AI assistant can put all of this into words, but the rules decide every status
+and every number.
 
 27
-00:03:10,279 --> 00:03:15,295
-Each company has its own synthetic price history, and a volatility figure that shows
-how much it swings.
+00:03:10,087 --> 00:03:16,999
+There are twelve fictional funds, with search, filters and sorting, each card
+showing its one-year and three-year return, its riskometer and its cost.
 
 28
-00:03:16,771 --> 00:03:21,643
-Shares are bought in whole numbers. The amount is simply the number of shares times
-today's price.
+00:03:20,698 --> 00:03:27,562
+Each fund has an AI perspective: how it performed against its peers, how much it
+swings, what it costs, and whether it fits your profile.
 
 29
-00:03:24,624 --> 00:03:29,184
+00:03:30,831 --> 00:03:36,303
+Compare puts up to three funds or stocks on one chart, each starting at a hundred,
+with their key facts side by side.
+
+30
+00:03:39,273 --> 00:03:47,337
+The simulator also has fifteen fictional companies, one per sector. A single company
+is riskier than a fund, so every stock sits at Very High on the riskometer.
+
+31
+00:03:48,851 --> 00:03:53,219
+Shares are bought in whole numbers: the amount is simply the number of shares times
+today's price.
+
+32
+00:03:56,321 --> 00:04:00,881
 The order goes through the same checks as a fund purchase, and the shares appear in
 the holdings straight away.
 
-30
-00:03:32,206 --> 00:03:39,883
-This is where the AI helps you decide what to do next. The suggestions come from
-clear rules, so they're the same every time and each one can be explained.
-
-31
-00:03:39,883 --> 00:03:42,310
-The AI assistant then puts them into plain words.
-
-32
-00:03:43,088 --> 00:03:49,256
-First, a fund for each part of the model mix for your risk profile: the best return
-after costs among the funds your riskometer allows.
-
 33
-00:03:50,089 --> 00:03:51,001
-Next, rebalancing.
+00:04:03,922 --> 00:04:10,522
+AI suggestions answer what to do next. They come from clear rules, so they're the
+same every time, and each one can be explained.
 
 34
-00:03:51,001 --> 00:03:59,305
-Any asset class more than five points away from the model mix gets a buy or a sell
-in rupees, and the page says how much new money that needs, or how much it frees.
+00:04:11,355 --> 00:04:16,371
+A fund for each part of the model mix, the best return after costs among the funds
+the riskometer allows.
 
 35
-00:04:00,385 --> 00:04:07,537
-Then the SIP each goal needs. The Monte Carlo engine runs two thousand market paths
-and finds the monthly amount that gives an eighty percent chance.
+00:04:17,316 --> 00:04:21,876
+Rebalancing moves for any asset class more than five points off the model mix, in
+rupees.
 
 36
-00:04:08,226 --> 00:04:13,278
-And stocks. Rohan has a Growth profile, so up to ten percent of his portfolio can go
-into direct shares.
+00:04:23,006 --> 00:04:27,591
+The SIP each goal needs for an eighty percent chance, from two thousand simulated
+market paths.
 
 37
-00:04:13,278 --> 00:04:20,321
-The rules pick up to three companies from sectors he doesn't own yet, ranked by
-return for the risk taken, with share counts that fit the budget.
+00:04:27,591 --> 00:04:31,934
+And for a Growth profile like Rohan's, up to three stocks from sectors he doesn't
+own yet.
 
 38
-00:04:20,321 --> 00:04:22,410
-Each Buy button opens a ready-filled order.
+00:04:44,199 --> 00:04:46,198
+The AI assistant opens from any page.
 
 39
-00:04:25,409 --> 00:04:26,810
-Priya has a Balanced profile.
+00:04:46,198 --> 00:04:53,439
+Its language model runs privately on this computer; here it's switched off, so mock
+mode answers instead, from exactly the same tools.
 
 40
-00:04:26,810 --> 00:04:33,665
-Direct shares are above her riskometer limit, so instead of stock picks she gets a
-plain reason, and diversified funds cover her equity share.
+00:04:55,171 --> 00:05:03,715
+Every answer has the same frame: what it found, the data behind it, and the
+limitation. You can open each tool call, and a check flags any number that no tool
+produced.
 
 41
-00:04:34,338 --> 00:04:38,634
-For her retirement goal, the rules suggest raising the SIP to reach an eighty
-percent chance.
+00:05:11,336 --> 00:05:17,024
+It answers what-if questions too, with a deterministic calculator, labelled as an
+illustration, not a promise.
 
 42
-00:04:41,659 --> 00:04:47,484
-The AI assistant answers questions about your own money. Its language model runs
-privately on this computer.
+00:05:20,417 --> 00:05:24,353
+The SIP calculator updates as you type, and the server still does the maths.
 
 43
-00:04:47,484 --> 00:04:51,907
-Here it's switched off, so mock mode answers instead, from exactly the same tools.
+00:05:26,186 --> 00:05:29,618
+Give it a target and it works out the monthly SIP you'd need to reach it.
 
 44
-00:04:57,449 --> 00:05:01,457
-Ask what to invest in, and it calls the suggestions tool and explains the result.
+00:05:31,286 --> 00:05:37,766
+Goals are cards: the target today and after inflation, progress so far, the chance
+of getting there, and the SIP for an eighty percent chance.
 
 45
-00:05:03,013 --> 00:05:10,357
-Every figure comes from a server calculation. You can open each tool call under the
-answer, and a grounding check flags any number that no tool produced.
-
-46
-00:05:16,451 --> 00:05:22,355
-It answers what-if questions too, with a deterministic SIP calculator, labelled as
-an illustration, not a promise.
-
-47
-00:05:25,357 --> 00:05:30,037
-The SIP calculator shows, year by year, how a monthly investment could grow at a
-return you assume.
-
-48
-00:05:31,503 --> 00:05:36,639
-The goal planner runs a Monte Carlo simulation and shows the range of outcomes, from
-cautious to hopeful.
-
-49
-00:05:38,025 --> 00:05:43,233
-Stress tests apply a market shock, such as a two thousand eight style crash, to the
+00:05:39,238 --> 00:05:44,638
+Stress tests replay a market shock, such as a two thousand eight style crash, on the
 holdings you really have.
 
+46
+00:05:49,342 --> 00:05:55,582
+A few touches make it easy to demonstrate. The eye hides every rupee figure, charts
+included, when you're sharing your screen.
+
+47
+00:05:57,913 --> 00:06:02,017
+Control and K opens quick search, to jump to any fund, stock or page.
+
+48
+00:06:06,661 --> 00:06:09,973
+And there's a dark mode, which also follows your computer's setting.
+
+49
+00:06:15,298 --> 00:06:22,662
+Underneath, it's a single ASP.NET Core MVC app with plain ADO.NET and SQL Server,
+plus built-in demo data when SQL Server isn't there.
+
 50
-00:05:44,639 --> 00:05:50,423
-Reports cover profile, onboarding, holdings, transactions and SIPs, with CSV export
-and print to PDF.
+00:06:22,662 --> 00:06:27,058
+One design system, shown on its own page, styles every screen in light and dark.
 
 51
-00:05:53,261 --> 00:05:58,661
-Operations gets reports too: assets by class, the onboarding funnel, and clients by
-type and status.
+00:06:28,460 --> 00:06:33,081
+Over four hundred automated tests cover the rules, both data stores and every page.
 
 52
-00:05:59,278 --> 00:06:06,818
-Underneath, it's a single ASP.NET Core MVC app with plain ADO.NET and SQL Server,
-plus a built-in demo data mode when SQL Server isn't there.
-
-53
-00:06:06,818 --> 00:06:11,470
-Close to four hundred automated tests cover the rules, both data stores and every
-page.
-
-54
-00:06:12,150 --> 00:06:20,574
-On Windows or a Mac, one set-up file creates the database and downloads the local
-AI, and one start file runs everything. That's AI Wealth Simulator.
+00:06:33,081 --> 00:06:40,820
+On Windows or a Mac, one set-up file creates the database and the local AI, and one
+start file runs everything. That's AI Wealth Simulator.
