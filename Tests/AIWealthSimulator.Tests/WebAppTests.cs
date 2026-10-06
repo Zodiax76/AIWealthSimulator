@@ -311,6 +311,31 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task Gains_and_losses_keep_their_colour_inside_tables()
+    {
+        // Bootstrap colours every table cell with ".table > :not(caption) > * > *" (one class and one element), which
+        // beats a plain ".gain". The table rule must be at least as specific.
+        var css = await Browser.Open(app).GetAsync("/css/site.css");
+
+        Assert.Matches(@"\.table-app td\.gain[^{]*\{[^}]*color:\s*var\(--good\)", css);
+        Assert.Matches(@"\.table-app td\.loss[^{]*\{[^}]*color:\s*var\(--bad\)", css);
+    }
+
+    [Fact]
+    public async Task A_missing_page_gets_a_friendly_not_found_page_and_errors_show_no_technical_detail()
+    {
+        var visitor = Browser.Open(app);
+
+        var missing = WebUtility.HtmlDecode(await visitor.GetAsync("/no-such-page", HttpStatusCode.NotFound));
+        var error = WebUtility.HtmlDecode(await visitor.GetAsync("/Home/Error"));
+
+        Assert.Contains("We couldn't find that page", missing);
+        Assert.Contains("href=\"/\"", missing);
+        Assert.Contains("We couldn't complete that", error);
+        Assert.DoesNotContain("Development environment", error);
+    }
+
+    [Fact]
     public async Task Stocks_have_their_own_page_are_bought_by_quantity_and_the_AI_suggestions_page_explains_itself()
     {
         var rohan = await ClientAsync("rohan@aiwealth.local");

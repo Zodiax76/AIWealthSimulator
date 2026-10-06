@@ -1,0 +1,20 @@
+@model int
+@{
+    var (title, text) = Model switch
+    {
+        404 => ("We couldn't find that page", "The link may be old, or the page may have moved. Nothing has been changed."),
+        403 => ("You don't have access to that page", "It belongs to another role or another client. Sign in with the right account to open it."),
+        429 => ("Too many requests", "You're going a little fast. Wait a minute, then try again."),
+        _ => ("We couldn't complete that", "Something went wrong on our side. Nothing has been changed; please try again."),
+    };
+    ViewData["Title"] = title;
+}
+<div class="status-page">
+    <p class="status-code" aria-hidden="true">@Model</p>
+    <h1>@title</h1>
+    <p class="lead">@text</p>
+    <div class="d-flex gap-2 justify-content-center flex-wrap">
+        <a class="btn btn-primary" href="/">Go to the home page</a>
+        <a class="btn btn-outline-secondary" href="/" data-history-back>Go back</a>
+    </div>
+</div>

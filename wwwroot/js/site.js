@@ -129,6 +129,11 @@
 
   document.querySelectorAll("[data-print]").forEach(b => b.addEventListener("click", () => window.print()));
 
+  // "Go back" on the error pages: the browser history when there is one, otherwise the link's own address.
+  document.querySelectorAll("[data-history-back]").forEach(a => a.addEventListener("click", e => {
+    if (history.length > 1) { e.preventDefault(); history.back(); }
+  }));
+
   // Charts: <canvas data-chart='{"type":"line","labels":[...],"series":[{"label":"NAV","data":[...]}]}'>.
   const colours = ["#0b6e69", "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#9aa5a0"];
   const rupees = v => "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 });

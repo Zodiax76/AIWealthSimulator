@@ -173,6 +173,8 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Home/Error");
     if (!localOnly) app.UseHsts();
 }
+// A friendly page for 404, 403 and the like (a page or file that isn't there, a client opening another's document).
+app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
 
 var localAiOrigin = new Uri(app.Configuration[$"{LocalAiOptions.Section}:BaseUrl"] ?? new LocalAiOptions().BaseUrl).GetLeftPart(UriPartial.Authority);
 app.Use(async (ctx, next) =>

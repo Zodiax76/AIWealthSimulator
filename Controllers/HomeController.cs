@@ -18,4 +18,13 @@ public class HomeController : Controller
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+
+    /// <summary>The page shown for a 404, 403 or other error status (UseStatusCodePagesWithReExecute), instead of a blank one.</summary>
+    [Route("/Home/Status/{code:int}")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Status(int code)
+    {
+        if (code is >= 400 and <= 599 && Response.StatusCode == StatusCodes.Status200OK) Response.StatusCode = code;
+        return View(code);
+    }
 }
