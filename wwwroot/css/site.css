@@ -142,7 +142,26 @@ code { color: var(--accent); }
 }
 .btn-outline-danger {
   --bs-btn-color: var(--bad); --bs-btn-border-color: var(--bad); --bs-btn-bg: var(--surface);
-  --bs-btn-hover-bg: var(--bad); --bs-btn-hover-border-color: var(--bad); --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--bad); --bs-btn-hover-border-color: var(--bad); --bs-btn-hover-color: var(--surface);
+}
+/* Bootstrap's own status colours, mapped to the tokens so they follow the theme and keep 4.5:1 in light and dark */
+.text-danger { color: var(--bad) !important; }
+.text-success { color: var(--good) !important; }
+.text-warning-emphasis { color: var(--warn) !important; }
+.btn-success {
+  --bs-btn-bg: var(--good); --bs-btn-border-color: var(--good); --bs-btn-color: var(--surface);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--good) 85%, var(--ink)); --bs-btn-hover-border-color: var(--good); --bs-btn-hover-color: var(--surface);
+  --bs-btn-active-bg: color-mix(in srgb, var(--good) 80%, var(--ink)); --bs-btn-active-color: var(--surface);
+  --bs-btn-disabled-bg: var(--good); --bs-btn-disabled-color: var(--surface);
+}
+.btn-outline-success {
+  --bs-btn-color: var(--good); --bs-btn-border-color: var(--good); --bs-btn-bg: var(--surface);
+  --bs-btn-hover-bg: var(--good); --bs-btn-hover-border-color: var(--good); --bs-btn-hover-color: var(--surface);
+  --bs-btn-active-bg: var(--good); --bs-btn-active-color: var(--surface);
+}
+.btn-danger {
+  --bs-btn-bg: var(--bad); --bs-btn-border-color: var(--bad); --bs-btn-color: var(--surface);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--bad) 85%, var(--ink)); --bs-btn-hover-border-color: var(--bad); --bs-btn-hover-color: var(--surface);
 }
 .btn-link { --bs-btn-color: var(--accent); --bs-btn-hover-color: var(--accent-hover); font-weight: 600; text-decoration: none; }
 .btn-ghost { --bs-btn-color: var(--ink-2); --bs-btn-hover-bg: var(--surface-2); --bs-btn-hover-color: var(--ink); --bs-btn-active-bg: var(--surface-3); border: 0; }
