@@ -165,6 +165,18 @@ builder.Services.AddHttpClient<IChatModel, OllamaChatModel>((sp, http) =>
 
 var app = builder.Build();
 app.Logger.LogInformation("Data: {Mode}", dataMode.IsDemo ? "built-in demo data (changes last until the server stops)" : "SQL Server");
+if (!dataMode.IsDemo && SqlScriptRunner.FindScriptsFolder(AppContext.BaseDirectory) is { } scripts)
+{
+    try
+    {
+        if (await DatabaseSetup.RefreshProceduresAsync(builder.Configuration.GetConnectionString("WealthDb")!, scripts))
+            app.Logger.LogInformation("Updated the database's stored procedures to this version (script 04; no data changed).");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Could not update the stored procedures; searching clients by registration date may not work until set-up runs.");
+    }
+}
 if (outdatedDatabase)
     app.Logger.LogWarning("AIWealthSimulatorDB was made by an older version of the app (no stocks), so the built-in demo data is used. " +
                           "Run set-up (AIWealthSimulator --setup) to rebuild it, or run SQL Scripts 02 to 04.");

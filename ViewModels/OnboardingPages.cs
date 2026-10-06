@@ -109,7 +109,8 @@ public sealed class ClientDashboardViewModel
 /// How the shared "_ProfileSections" partial shows an application: the client's review (with Edit links), the admin's
 /// record (with a review box and Assist link per section), or a read-only report.
 /// </summary>
-public sealed record SectionsView(ClientProfile Profile, ReadinessResult Readiness, SectionsMode Mode, bool CanEdit = false, bool CanReview = false, bool CanAssist = false);
+/// <param name="Only">Show just this section (the admin's per-section tabs); null shows them all.</param>
+public sealed record SectionsView(ClientProfile Profile, ReadinessResult Readiness, SectionsMode Mode, bool CanEdit = false, bool CanReview = false, bool CanAssist = false, string? Only = null);
 
 public enum SectionsMode { ClientReview, Admin, Report }
 

@@ -50,17 +50,29 @@ public sealed class AdminService(
 
     private async Task<List<(string Month, int Count)>> RegistrationsByMonthAsync()
     {
-        var everyone = await admin.SearchClientsAsync(new ClientSearchCriteria(PageSize: 10_000));
+        var everyone = new { Rows = await AllClientsAsync() };
         var thisMonth = new DateTime(Today.Year, Today.Month, 1);
         return Enumerable.Range(0, 6).Select(i => thisMonth.AddMonths(i - 5))
             .Select(m => (m.ToString("MMM yy"), everyone.Rows.Count(c => { var d = c.CreatedAt.Add(IndiaTime.Offset); return d.Year == m.Year && d.Month == m.Month; })))
             .ToList();
     }
 
+    /// <summary>Every client, a page of 100 at a time (the search never returns more than 100 rows at once).</summary>
+    private async Task<List<ClientSearchRow>> AllClientsAsync(string sort = "registered", bool descending = true)
+    {
+        var all = new List<ClientSearchRow>();
+        for (var page = 1; ; page++)
+        {
+            var batch = await admin.SearchClientsAsync(new ClientSearchCriteria(SortColumn: sort, SortDescending: descending, PageNumber: page, PageSize: 100));
+            all.AddRange(batch.Rows);
+            if (batch.Rows.Count < 100 || all.Count >= batch.TotalCount) return all;
+        }
+    }
+
     public async Task<ActivityPageViewModel> GetActivityPageAsync(ActivityPageViewModel page)
     {
         page.Results = await admin.GetActivityFeedAsync(page.ToFilter());
-        page.Clients = [.. (await admin.SearchClientsAsync(new ClientSearchCriteria(SortColumn: "name", SortDescending: false, PageSize: 10_000))).Rows];
+        page.Clients = await AllClientsAsync("name", descending: false);
         return page;
     }
 

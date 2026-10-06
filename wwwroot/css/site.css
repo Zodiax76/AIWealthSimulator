@@ -255,10 +255,6 @@ a.kpi:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 .table-scroll.tall thead th { position: sticky; top: 0; z-index: 2; box-shadow: inset 0 -1px 0 var(--line); }
 
 /* ---------------------------------------------------------------- readiness, banners */
-.readiness { display: grid; gap: .4rem; }
-.readiness li { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
-.check { width: 1.15rem; height: 1.15rem; border-radius: 50%; display: inline-grid; place-items: center; font-size: .7rem; font-weight: 700; border: 1.5px solid var(--line-strong); color: var(--muted); }
-.check.done { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .banner { border-radius: var(--radius); padding: .85rem 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border: 1px solid transparent; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 25%, transparent); }
 .banner.info { background: var(--info-bg); color: var(--info); border-color: color-mix(in srgb, var(--info) 22%, transparent); }
@@ -346,12 +342,6 @@ a.kpi:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 .thinking::after { content: "…"; animation: blink 1.2s infinite; }
 @keyframes blink { 50% { opacity: .2; } }
 
-/* ---------------------------------------------------------------- landing (refined in step 3) */
-.hero { padding: 3rem 0 2rem; }
-.hero h1 { font-size: clamp(2.1rem, 4.4vw, 3.3rem); font-weight: 780; max-width: 18ch; letter-spacing: -.035em; line-height: 1.05; }
-.hero .lead { max-width: 56ch; color: var(--ink-2); }
-.feature { display: grid; gap: .35rem; }
-.feature .n { font-size: .75rem; font-weight: 700; color: var(--accent); letter-spacing: .08em; }
 
 .footer { font-size: .84rem; background: var(--surface); border-top: 1px solid var(--line); padding: 1rem 0; color: var(--muted); }
 .footer a { color: var(--ink-2); }
@@ -578,7 +568,7 @@ kbd { background: var(--surface); color: var(--ink-2); border: 1px solid var(--l
 
 /* print: reports can be saved as PDF with the browser's own print dialog */
 @media print {
-  .app-nav, .footer, .no-print, .btn, form, .demo-banner, .copilot, .sidebar, .topbar, .toast-region { display: none !important; }
+  .footer, .no-print, .btn, form, .demo-banner, .copilot, .sidebar, .topbar, .toast-region { display: none !important; }
   body { background: #fff; margin: 0; }
   .panel, .section-card, .kpi { border-color: #bbb; box-shadow: none; break-inside: avoid; }
   .container { max-width: 100% !important; }
@@ -822,3 +812,9 @@ details.explain summary:hover { color: var(--accent); }
 .section-nav .bi-check-circle-fill { color: var(--good); }
 .section-nav .bi-exclamation-triangle-fill { color: var(--warn); }
 .section-nav .bi-circle { color: var(--muted); }
+
+/* ---------------------------------------------------------------- admin client list */
+.waiting { display: inline-flex; align-items: center; gap: .3rem; margin-top: .25rem; font-size: .74rem; font-weight: 650; color: var(--info); }
+.waiting.late { color: var(--warn); }
+.quick-filters .pill:hover { filter: brightness(.97); text-decoration: underline !important; }
+.section-nav a.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }

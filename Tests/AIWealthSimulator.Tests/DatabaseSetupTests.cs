@@ -63,6 +63,30 @@ public sealed class DatabaseSetupTests : IAsyncLifetime
         Assert.True(SqlProbe.SchemaIsCurrent(db));
     }
 
+    [SkippableFact]
+    public async Task An_existing_database_gets_this_versions_stored_procedures_without_losing_data()
+    {
+        Skip.IfNot(SqlTestDatabase.Available, "SQL Server Express (.\\SQLEXPRESS) is not reachable.");
+        await DatabaseSetup.EnsureAsync(SqlTestDatabase.Server, _scripts, Name);
+        var db = new SqlConnectionStringBuilder(SqlTestDatabase.Server) { InitialCatalog = Name }.ConnectionString;
+        await using (var c = new SqlConnection(db))
+        {
+            await c.OpenAsync();
+            await using var cmd = c.CreateCommand();   // what a 1.2 database looks like: the search procedure without @CreatedFrom
+            cmd.CommandText = "DROP PROCEDURE dbo.usp_SearchClients;";
+            await cmd.ExecuteNonQueryAsync();
+        }
+        Assert.False(SqlProbe.ProceduresAreCurrent(db));
+
+        var result = await DatabaseSetup.EnsureAsync(SqlTestDatabase.Server, _scripts, Name);
+
+        Assert.Equal(DatabaseSetupOutcome.AlreadyThere, result.Outcome);
+        Assert.Contains("stored procedures were updated", result.Message);
+        Assert.Contains("9 clients", result.Message);              // the data is untouched
+        Assert.True(SqlProbe.ProceduresAreCurrent(db));
+        Assert.False(await DatabaseSetup.RefreshProceduresAsync(SqlTestDatabase.Server, _scripts, Name));   // nothing to do a second time
+    }
+
     [Fact]
     public async Task No_SQL_Server_is_reported_quickly_and_nothing_is_attempted()
     {

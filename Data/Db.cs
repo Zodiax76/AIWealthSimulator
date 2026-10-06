@@ -109,6 +109,27 @@ public static class SqlProbe
         }
     }
 
+    /// <summary>
+    /// True when the stored procedures are this version's: usp_SearchClients takes @CreatedFrom (added in 1.3). An
+    /// older database still works once script 04 is run again, because it only re-creates procedures. Never throws.
+    /// </summary>
+    public static bool ProceduresAreCurrent(string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString)) return false;
+        try
+        {
+            using var connection = new SqlConnection(new SqlConnectionStringBuilder(connectionString) { ConnectTimeout = 5, ConnectRetryCount = 0 }.ConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM sys.parameters WHERE object_id = OBJECT_ID('dbo.usp_SearchClients') AND name = '@CreatedFrom';";
+            return Convert.ToInt32(command.ExecuteScalar()) == 1;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>True when a connection opens within the timeout. Never throws.</summary>
     public static bool CanConnect(string? connectionString, TimeSpan timeout)
     {

@@ -149,14 +149,16 @@ else if (tab == "onboarding")
     {
         <div class="banner info mb-3"><span>Sections can be reviewed while the application is submitted, in review or waiting for changes. It is now '@OnboardingStatuses.Label(status)'.</span></div>
     }
-    <nav class="section-nav" aria-label="Jump to a section">
+    var only = ViewData["Section"] as string;
+    <nav class="section-nav" aria-label="Sections">
+        <a href="/Admin/Client/@p.ClientId?tab=onboarding" class="@(only is null ? "active" : "")" aria-current="@(only is null ? "page" : null)"><i class="bi bi-list-check" aria-hidden="true"></i>All sections</a>
         @foreach (var s in r.Sections.Where(s => s.Applies))
         {
             var icon = s.Review.ReviewStatus == ReviewStatuses.Verified ? "check-circle-fill" : s.Review.ReviewStatus == ReviewStatuses.ChangesRequired ? "exclamation-triangle-fill" : "circle";
-            <a href="#@s.Code"><i class="bi bi-@icon" aria-hidden="true"></i>@s.Label<span class="visually-hidden"> (@ReviewStatuses.Label(s.Review.ReviewStatus))</span></a>
+            <a href="/Admin/Client/@p.ClientId?tab=onboarding&amp;section=@s.Code" class="@(only == s.Code ? "active" : "")" aria-current="@(only == s.Code ? "page" : null)"><i class="bi bi-@icon" aria-hidden="true"></i>@s.Label<span class="visually-hidden"> (@ReviewStatuses.Label(s.Review.ReviewStatus))</span></a>
         }
     </nav>
-    <partial name="_ProfileSections" model="new SectionsView(p, r, SectionsMode.Admin, CanReview: Model.CanReviewSections, CanAssist: Model.CanAssist)" />
+    <partial name="_ProfileSections" model="new SectionsView(p, r, SectionsMode.Admin, CanReview: Model.CanReviewSections, CanAssist: Model.CanAssist, Only: only)" />
 }
 else if (tab == "history")
 {

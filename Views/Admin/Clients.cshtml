@@ -1,5 +1,7 @@
 @model ClientSearchViewModel
+@inject TimeProvider Clock
 @{
+    var now = Clock.GetUtcNow().UtcDateTime;
     ViewData["Title"] = "Clients";
     var r = Model.Results;
     string SortUrl(string column) => "/Admin/Clients?" + string.Join("&", Model.Route(sort: column, page: 1).Where(kv => !string.IsNullOrEmpty(kv.Value)).Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value!)}"));
@@ -7,42 +9,61 @@
     string Arrow(string column) => Model.Sort == column ? (Model.Dir == "asc" ? " ▲" : " ▼") : "";
     string AriaSort(string column) => Model.Sort == column ? (Model.Dir == "asc" ? "ascending" : "descending") : "none";
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-    <div><p class="eyebrow mb-1">Operations</p><h1 class="h3 mb-0">Clients</h1></div>
-    <span class="text-muted-2 small">@r.TotalCount match@(r.TotalCount == 1 ? "" : "es")</span>
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Operations</p>
+        <h1 class="page-title mb-0">Clients</h1>
+        <p class="lead">Search, filter and sort every account. Each row offers the next decision for its status.</p>
+    </div>
+    <span class="pill muted no-dot">@r.TotalCount match@(r.TotalCount == 1 ? "" : "es")</span>
 </div>
-<form action="/Admin/Clients" method="get" class="panel mb-3" role="search">
+<form action="/Admin/Clients" method="get" class="panel mb-3 client-filters" role="search">
     <div class="row g-2 align-items-end">
-        <div class="col-md-5">
-            <label class="form-label small" for="q">UCC, PAN, name, email or mobile</label>
-            <input class="form-control" id="q" name="q" value="@Model.Q" maxlength="100" />
+        <div class="col-lg-4">
+            <label class="form-label small" for="q">Search by name, UCC, PAN, email or mobile</label>
+            <div class="input-icon"><i class="bi bi-search"></i><input class="form-control" id="q" name="q" value="@Model.Q" maxlength="100" placeholder="Search by name, UCC, PAN, email or mobile" /></div>
         </div>
-        <div class="col-md-2">
+        <div class="col-sm-6 col-lg-2">
             <label class="form-label small" for="type">Client type</label>
             <select class="form-select" id="type" name="type">
                 <option value="">Any</option>
                 @foreach (var t in ClientTypes.All) { <option value="@t" selected="@(Model.Type == t)">@ClientTypes.Label(t)</option> }
             </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-sm-6 col-lg-2">
             <label class="form-label small" for="status">Onboarding status</label>
             <select class="form-select" id="status" name="status">
                 <option value="">Any</option>
                 @foreach (var s in OnboardingStatuses.All) { <option value="@s" selected="@(Model.Status == s)">@OnboardingStatuses.Label(s)</option> }
             </select>
         </div>
+        <div class="col-6 col-lg-1">
+            <label class="form-label small" for="from">Registered from</label>
+            <input class="form-control" type="date" id="from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-6 col-lg-1">
+            <label class="form-label small" for="to">to</label>
+            <input class="form-control" type="date" id="to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" />
+        </div>
         <input type="hidden" name="sort" value="@Model.Sort" /><input type="hidden" name="dir" value="@Model.Dir" />
-        <div class="col-md-2 d-flex gap-2">
-            <button class="btn btn-primary flex-grow-1" type="submit" data-no-busy>Search</button>
+        <div class="col-lg-2 d-flex gap-2">
+            <button class="btn btn-primary flex-grow-1" type="submit" data-no-busy><i class="bi bi-search"></i><span>Search</span></button>
             <a class="btn btn-outline-secondary" href="/Admin/Clients">Reset</a>
         </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3 quick-filters" aria-label="Quick filters">
+        <a class="pill info no-dot text-decoration-none" href="/Admin/Clients?status=@OnboardingStatuses.SubmittedForVerification">Awaiting review</a>
+        <a class="pill warn no-dot text-decoration-none" href="/Admin/Clients?status=@OnboardingStatuses.ChangesRequested">Changes requested</a>
+        <a class="pill good no-dot text-decoration-none" href="/Admin/Clients?status=@OnboardingStatuses.Verified">Verified, not yet ready</a>
+        <a class="pill accent no-dot text-decoration-none" href="/Admin/Clients?status=@OnboardingStatuses.InvestmentReady">Investment ready</a>
+        <a class="pill muted no-dot text-decoration-none" href="/Admin/Clients?from=@IndiaTime.Today(Clock).AddDays(-30).ToString("yyyy-MM-dd")">Registered in the last 30 days</a>
     </div>
 </form>
 
 <div class="panel">
     @if (r.Rows.Count == 0)
     {
-        <p class="empty mb-0">No clients match. Try fewer words, or <a href="/Admin/Clients">reset the search</a>.</p>
+        <partial name="_EmptyState" model='new EmptyState("people", "No clients match", "Try fewer words, another status or a wider date range.", "Reset the search", "/Admin/Clients")' />
     }
     else
     {
@@ -70,7 +91,13 @@
                             <td class="small">@row.Email<br />@row.Mobile</td>
                             <td>@ClientTypes.Label(row.ClientType)</td>
                             <td class="small">@Ui.Day(row.CreatedAt)</td>
-                            <td><span class="pill @Ui.StatusTone(row.Status)">@OnboardingStatuses.Label(row.Status)</span><div class="small text-muted-2">step @row.CurrentStep of 7</div></td>
+                            <td><span class="pill @Ui.StatusTone(row.Status)">@OnboardingStatuses.Label(row.Status)</span><div class="small text-muted-2">step @row.CurrentStep of 7</div>
+                                @if (row.Status is OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress && row.SubmittedAt is { } sent)
+                                {
+                                    var days = Math.Max(0, (int)(now - sent).TotalDays);
+                                    <span class="waiting @(days >= 3 ? "late" : "")" data-bs-toggle="tooltip" title="Submitted @Ui.When(sent)"><i class="bi bi-hourglass-split"></i> waiting @(days == 0 ? "since today" : days == 1 ? "1 day" : days + " days")</span>
+                                }
+                            </td>
                             <td class="small">
                                 @row.SectionsVerified of @row.SectionsApplicable verified
                                 @if (row.SectionsNeedingChanges > 0) { <div class="text-danger">@row.SectionsNeedingChanges need changes</div> }

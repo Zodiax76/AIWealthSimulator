@@ -53,6 +53,14 @@ public class ClientSearchViewModel
     [Display(Name = "Onboarding status")]
     public string? Status { get; set; }
 
+    /// <summary>Registered on or after this day (India time).</summary>
+    [DataType(DataType.Date), Display(Name = "Registered from")]
+    public DateTime? From { get; set; }
+
+    /// <summary>Registered on or before this day (India time).</summary>
+    [DataType(DataType.Date), Display(Name = "Registered to")]
+    public DateTime? To { get; set; }
+
     public string Sort { get; set; } = "registered";
     public string Dir { get; set; } = "desc";
     public int Page { get; set; } = 1;
@@ -61,14 +69,19 @@ public class ClientSearchViewModel
 
     public ClientSearchCriteria ToCriteria() => new(
         Q, ClientTypes.All.Contains(Type) ? Type : null, OnboardingStatuses.All.Contains(Status) ? Status : null,
-        ClientSearchCriteria.SortColumns.Contains(Sort) ? Sort : "registered", Dir != "asc", Math.Max(1, Page), 20);
+        ClientSearchCriteria.SortColumns.Contains(Sort) ? Sort : "registered", Dir != "asc", Math.Max(1, Page), 20,
+        From?.Date - IndiaTime.Offset, To?.Date.AddDays(1) - IndiaTime.Offset);
 
     /// <summary>Query-string values for a link that keeps the current filters but changes one thing.</summary>
     public Dictionary<string, string?> Route(string? sort = null, int? page = null)
     {
         var newSort = sort ?? Sort;
         var dir = sort is null ? Dir : sort == Sort && Dir == "asc" ? "desc" : "asc";
-        return new() { ["q"] = Q, ["type"] = Type, ["status"] = Status, ["sort"] = newSort, ["dir"] = dir, ["page"] = (page ?? Page).ToString() };
+        return new()
+        {
+            ["q"] = Q, ["type"] = Type, ["status"] = Status, ["from"] = From?.ToString("yyyy-MM-dd"), ["to"] = To?.ToString("yyyy-MM-dd"),
+            ["sort"] = newSort, ["dir"] = dir, ["page"] = (page ?? Page).ToString(),
+        };
     }
 }
 

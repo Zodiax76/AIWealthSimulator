@@ -18,6 +18,8 @@ public sealed class AdminRepository(IDb db) : IAdminRepository
         command.AddParam("@SortDescending", SqlDbType.Bit, c.SortDescending);
         command.AddParam("@PageNumber", SqlDbType.Int, c.PageNumber);
         command.AddParam("@PageSize", SqlDbType.Int, c.PageSize);
+        command.AddParam("@CreatedFrom", SqlDbType.DateTime2, c.CreatedFrom);
+        command.AddParam("@CreatedBefore", SqlDbType.DateTime2, c.CreatedBefore);
         var total = command.AddParam("@TotalCount", SqlDbType.Int, null);
         total.Direction = ParameterDirection.Output;
 
@@ -30,7 +32,7 @@ public sealed class AdminRepository(IDb db) : IAdminRepository
                 {
                     ClientId = r.Int("ClientId"), DemoUcc = r.Str("DemoUcc"), FullName = r.Str("FullName"), Email = r.Str("Email"),
                     Mobile = r.StrOrNull("Mobile"), ClientType = r.StrOrNull("ClientType"), CreatedAt = r.Date("CreatedAt"),
-                    Status = r.Str("Status"), CurrentStep = r.Int("CurrentStep"), PrimaryPan = r.StrOrNull("PrimaryPan"),
+                    Status = r.Str("Status"), CurrentStep = r.Int("CurrentStep"), SubmittedAt = r.DateOrNull("SubmittedAt"), PrimaryPan = r.StrOrNull("PrimaryPan"),
                     SectionsVerified = r.Int("SectionsVerified"), SectionsApplicable = r.Int("SectionsApplicable"),
                     SectionsNeedingChanges = r.Int("SectionsNeedingChanges"), IsInvestmentReady = r.Bool("IsInvestmentReady"),
                 });

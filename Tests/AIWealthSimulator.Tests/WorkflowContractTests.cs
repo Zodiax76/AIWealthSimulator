@@ -498,6 +498,26 @@ public abstract class WorkflowContract
     }
 
     [SkippableFact]
+    public async Task Admin_search_filters_by_registration_date_and_reports_when_an_application_was_submitted()
+    {
+        var w = World();
+        var surname = "Datewise" + Next();
+        var (_, submitted) = await w.SubmittedAsync(name: $"Meera {surname}");
+        var (_, fresh) = await w.RegisterAsync($"Nikhil {surname}");
+        var registered = (await w.ProfileAsync(fresh)).Client.CreatedAt;   // the test world registers clients ten days back
+
+        var around = await w.Admin.SearchAsync(new ClientSearchCriteria(SearchText: surname, CreatedFrom: registered.AddHours(-1), CreatedBefore: registered.AddHours(1)));
+        var later = await w.Admin.SearchAsync(new ClientSearchCriteria(SearchText: surname, CreatedFrom: registered.AddDays(1)));
+        var earlier = await w.Admin.SearchAsync(new ClientSearchCriteria(SearchText: surname, CreatedBefore: registered.AddDays(-1)));
+
+        Assert.Equal(2, around.TotalCount);
+        Assert.Equal(0, later.TotalCount);
+        Assert.Equal(0, earlier.TotalCount);
+        Assert.NotNull(around.Rows.Single(r => r.ClientId == submitted).SubmittedAt);
+        Assert.Null(around.Rows.Single(r => r.ClientId == fresh).SubmittedAt);
+    }
+
+    [SkippableFact]
     public async Task The_dashboard_counts_clients_in_each_state()
     {
         var w = World();

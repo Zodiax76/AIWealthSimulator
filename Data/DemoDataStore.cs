@@ -406,7 +406,7 @@ public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboard
                 return new ClientSearchRow
                 {
                     ClientId = client.ClientId, DemoUcc = client.DemoUcc, FullName = user.FullName, Email = user.Email, Mobile = user.Mobile,
-                    ClientType = client.ClientType, CreatedAt = client.CreatedAt, Status = o.Status, CurrentStep = o.CurrentStep,
+                    ClientType = client.ClientType, CreatedAt = client.CreatedAt, Status = o.Status, CurrentStep = o.CurrentStep, SubmittedAt = o.SubmittedAt,
                     PrimaryPan = _holders.FirstOrDefault(h => h.ClientId == client.ClientId && h.HolderRole == HolderRoles.Primary)?.PanDemo,
                     SectionsVerified = sections.Count(s => s == ReviewStatuses.Verified),
                     SectionsApplicable = sections.Count(s => s != ReviewStatuses.NotApplicable),
@@ -418,6 +418,7 @@ public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboard
                 || _holders.Any(h => h.ClientId == r.ClientId && (h.PanDemo == text.ToUpperInvariant() || Has(h.FullName))))
             .Where(r => string.IsNullOrWhiteSpace(c.ClientType) || r.ClientType == c.ClientType)
             .Where(r => string.IsNullOrWhiteSpace(c.Status) || r.Status == c.Status)
+            .Where(r => (c.CreatedFrom is null || r.CreatedAt >= c.CreatedFrom) && (c.CreatedBefore is null || r.CreatedAt < c.CreatedBefore))
             .ToList();
 
             Func<ClientSearchRow, object?> key = c.SortColumn switch

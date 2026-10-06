@@ -21,6 +21,7 @@
 @foreach (var s in Model.Readiness.Sections)
 {
     if (!s.Applies && s.Code is Sections.JointHolders or Sections.Nri or Sections.Guardian) { continue; }
+    if (Model.Only is not null && s.Code != Model.Only) { continue; }
     var r = s.Review;
     <section class="section-card @(s.Applies ? "" : "na")" id="@s.Code" aria-labelledby="h-@s.Code">
         <header>

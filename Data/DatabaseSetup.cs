@@ -26,8 +26,13 @@ public static class DatabaseSetup
             await connection.OpenAsync(ct);
             if (await ScalarAsync(connection, "SELECT DB_ID(@Name)", databaseName, ct) is not DBNull and not null)
             {
-                if (SqlProbe.SchemaIsCurrent(new SqlConnectionStringBuilder(connectionString) { InitialCatalog = databaseName }.ConnectionString))
-                    return new(DatabaseSetupOutcome.AlreadyThere, $"{databaseName} already exists on {builder.DataSource} ({await ClientsAsync(connection, databaseName, ct)}); left as it is.");
+                var database = new SqlConnectionStringBuilder(connectionString) { InitialCatalog = databaseName }.ConnectionString;
+                if (SqlProbe.SchemaIsCurrent(database))
+                {
+                    var refreshed = await RefreshProceduresAsync(connectionString, scriptsFolder, databaseName, ct);
+                    return new(DatabaseSetupOutcome.AlreadyThere, $"{databaseName} already exists on {builder.DataSource} ({await ClientsAsync(connection, databaseName, ct)}); " +
+                        (refreshed ? "its data is left as it is, and its stored procedures were updated to this version." : "left as it is."));
+                }
                 if (!rebuildIfOutdated)
                     return new(DatabaseSetupOutcome.Outdated, $"{databaseName} on {builder.DataSource} was made by an older version of the app (it has no stocks). " +
                         "Rebuild it from the SQL scripts (this resets it to the demo data), or keep it and the app will use its built-in demo data.");
@@ -45,6 +50,17 @@ public static class DatabaseSetup
         await using var check = new SqlConnection(builder.ConnectionString);
         await check.OpenAsync(ct);
         return new(DatabaseSetupOutcome.Created, $"{databaseName} created on {builder.DataSource} from the SQL scripts, with the demo data ({await ClientsAsync(check, databaseName, ct)}).");
+    }
+
+    /// <summary>
+    /// Brings an existing database's stored procedures up to this version by running script 04 again. It only
+    /// re-creates procedures (CREATE OR ALTER), so no data changes. Returns false when they were already current.
+    /// </summary>
+    public static async Task<bool> RefreshProceduresAsync(string connectionString, string scriptsFolder, string databaseName = SqlScriptRunner.DatabaseName, CancellationToken ct = default)
+    {
+        if (SqlProbe.ProceduresAreCurrent(new SqlConnectionStringBuilder(connectionString) { InitialCatalog = databaseName }.ConnectionString)) return false;
+        await SqlScriptRunner.RunAsync(connectionString, scriptsFolder, ["04_StoredProcedures.sql"], databaseName, ct);
+        return true;
     }
 
     private static async Task<object?> ScalarAsync(SqlConnection connection, string sql, string name, CancellationToken ct)

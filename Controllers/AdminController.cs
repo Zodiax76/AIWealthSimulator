@@ -28,10 +28,13 @@ public class AdminController(IAdminService admin, IVerificationService verificat
         return View(search);
     }
 
-    public async Task<IActionResult> Client(int id, string tab = "overview")
+    /// <summary>The client record. On the "onboarding" tab, <paramref name="section"/> shows one section on its own.</summary>
+    public async Task<IActionResult> Client(int id, string tab = "overview", string? section = null)
     {
         var model = await admin.GetClientAsync(id, AdminId, tab);
-        return model is null ? NotFound() : View(model);
+        if (model is null) return NotFound();
+        ViewData["Section"] = section is not null && model.Readiness.Sections.Any(s => s.Code == section) ? section : null;
+        return View(model);
     }
 
     public async Task<IActionResult> Document(int clientId, int id)
@@ -92,6 +95,9 @@ public class AdminController(IAdminService admin, IVerificationService verificat
     private IActionResult Back(int id, ServiceResult result, string success, string tab, string? anchor = null)
     {
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? success : result.Error;
-        return RedirectToAction(nameof(Client), null, new { id, tab }, anchor);
+        // A section review comes back to that section's own tab.
+        return tab == "onboarding" && anchor is not null
+            ? RedirectToAction(nameof(Client), null, new { id, tab, section = anchor }, anchor)
+            : RedirectToAction(nameof(Client), null, new { id, tab }, anchor);
     }
 }

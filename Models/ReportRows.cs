@@ -45,10 +45,12 @@ public class DashboardCounts
     public int Rejected { get; set; }
 }
 
-/// <summary>Admin search filters. <see cref="SortColumn"/> must be one of name, ucc, type, registered, status.</summary>
+/// <summary>Admin search filters. <see cref="SortColumn"/> must be one of name, ucc, type, registered, status.
+/// <see cref="CreatedFrom"/> and <see cref="CreatedBefore"/> are UTC: registered on or after, and before.</summary>
 public record ClientSearchCriteria(
     string? SearchText = null, string? ClientType = null, string? Status = null,
-    string SortColumn = "registered", bool SortDescending = true, int PageNumber = 1, int PageSize = 20)
+    string SortColumn = "registered", bool SortDescending = true, int PageNumber = 1, int PageSize = 20,
+    DateTime? CreatedFrom = null, DateTime? CreatedBefore = null)
 {
     public static readonly string[] SortColumns = ["name", "ucc", "type", "registered", "status"];
 }
@@ -64,6 +66,8 @@ public class ClientSearchRow
     public DateTime CreatedAt { get; set; }
     public string Status { get; set; } = "";
     public int CurrentStep { get; set; }
+    /// <summary>When the application was (last) submitted for verification; null before that.</summary>
+    public DateTime? SubmittedAt { get; set; }
     public string? PrimaryPan { get; set; }
     public int SectionsVerified { get; set; }
     public int SectionsApplicable { get; set; }

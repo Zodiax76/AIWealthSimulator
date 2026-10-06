@@ -565,6 +565,40 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task The_client_list_filters_by_registration_date_and_shows_how_long_an_application_has_waited()
+    {
+        var admin = await AdminAsync();
+
+        var all = await admin.GetAsync("/Admin/Clients");
+        var future = WebUtility.HtmlDecode(await admin.GetAsync("/Admin/Clients?from=2099-01-01"));
+        var submitted = await admin.GetAsync("/Admin/Clients?status=SubmittedForVerification&from=2000-01-01&to=2099-12-31");
+        var sorted = await admin.GetAsync("/Admin/Clients?from=2000-01-01&sort=name&dir=asc");
+
+        Assert.Contains("Registered from", all);
+        Assert.Contains("No clients match", future);
+        Assert.Contains("Rahul Kulkarni", submitted);
+        Assert.Contains("waiting", submitted);                         // Rahul's application has a submitted date
+        Assert.Contains("from=2000-01-01", sorted);                     // sort and page links keep the date filter
+    }
+
+    [Fact]
+    public async Task A_section_tab_shows_one_section_and_the_sidebar_counts_applications_awaiting_review()
+    {
+        var admin = await AdminAsync();
+        var vikram = await ClientIdAsync(admin, "AIW100004");
+
+        var all = await admin.GetAsync($"/Admin/Client/{vikram}?tab=onboarding");
+        var bank = await admin.GetAsync($"/Admin/Client/{vikram}?tab=onboarding&section={Sections.Bank}");
+        var junk = await admin.GetAsync($"/Admin/Client/{vikram}?tab=onboarding&section=Nonsense");
+
+        Assert.Contains($"id=\"{Sections.Kyc}\"", all);
+        Assert.Contains($"id=\"{Sections.Bank}\"", bank);
+        Assert.DoesNotContain($"id=\"{Sections.Kyc}\"", bank);
+        Assert.Contains($"id=\"{Sections.Kyc}\"", junk);          // an unknown section shows them all
+        Assert.Matches(@"Awaiting review</span>\s*<span class=""badge-count""[^>]*>\d+<", all);
+    }
+
+    [Fact]
     public async Task Gains_and_losses_keep_their_colour_inside_tables()
     {
         // Bootstrap colours every table cell with ".table > :not(caption) > * > *" (one class and one element), which
