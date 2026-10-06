@@ -1,0 +1,157 @@
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Design system";
+    ViewData["Charts"] = true;
+    (string Name, string Use)[] colours =
+    [
+        ("--accent", "Brand, links, primary actions"), ("--accent-soft", "Selected and active backgrounds"),
+        ("--good", "Gains, done, verified"), ("--bad", "Losses, errors, rejected"), ("--warn", "Needs attention"), ("--info", "Information, in review"),
+        ("--gold", "Operations (admin) role"), ("--ink", "Main text"), ("--ink-2", "Secondary text"), ("--muted", "Labels and hints (4.5:1 or better)"),
+        ("--ground", "Page background"), ("--surface", "Cards and panels"), ("--surface-2", "Hover and quiet fills"), ("--line", "Borders and dividers"),
+        ("--asset-equity", "Equity"), ("--asset-debt", "Debt"), ("--asset-hybrid", "Hybrid"), ("--asset-gold", "Gold"), ("--asset-liquid", "Liquid"),
+    ];
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Wealth Simulator · version 1.3</p>
+        <h1 class="page-title mb-0">Design system</h1>
+        <p class="lead">Every colour, type style and component the app uses. Switch between light and dark with the theme button to check both.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Theme">
+        <button type="button" data-set-theme="light"><i class="bi bi-sun"></i> Light</button>
+        <button type="button" data-set-theme="dark"><i class="bi bi-moon-stars"></i> Dark</button>
+        <button type="button" data-set-theme="system"><i class="bi bi-display"></i> System</button>
+    </div>
+</div>
+
+<section class="panel mb-3" aria-labelledby="c">
+    <div class="panel-head"><h2 id="c">Colour</h2><span class="sub">Green and red only ever mean gain and loss; the brand is sapphire.</span></div>
+    <div class="swatches">
+        @foreach (var (name, use) in colours)
+        {
+            <div class="sw"><span style="background: var(@name)"></span><code>@name</code><code class="text-muted-2">@use</code></div>
+        }
+    </div>
+</section>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <section class="panel h-100" aria-labelledby="t">
+            <div class="panel-head"><h2 id="t">Type</h2><span class="sub">Inter, self-hosted</span></div>
+            <p class="eyebrow mb-1">Eyebrow label</p>
+            <p class="page-title mb-1">Page title, 1.6rem</p>
+            <p class="fw-semibold mb-2" style="font-size:1.08rem">Section title, 1.08rem</p>
+            <p class="mb-2">Body text at .94rem: an educational simulator for mutual funds and stocks, with synthetic data.</p>
+            <p class="text-muted-2 small mb-3">Muted helper text for hints and sources.</p>
+            <div class="d-flex gap-4 flex-wrap align-items-end">
+                <div><div class="label small text-muted-2">Current value</div><div class="figure-xl num">₹8,42,650</div></div>
+                <div><div class="label small text-muted-2">Total returns</div><div class="figure num gain">+₹1,17,650</div></div>
+                <div><div class="label small text-muted-2">Return</div><div class="figure num gain">+16.23%</div></div>
+                <div><div class="label small text-muted-2">Today</div><div class="figure num loss">−₹4,250</div></div>
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="panel h-100" aria-labelledby="b">
+            <div class="panel-head"><h2 id="b">Buttons and badges</h2></div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button class="btn btn-primary" type="button"><i class="bi bi-plus-lg"></i><span>Primary</span></button>
+                <button class="btn btn-outline-primary" type="button">Outline</button>
+                <button class="btn btn-outline-secondary" type="button">Secondary</button>
+                <button class="btn btn-outline-warning" type="button">Operations</button>
+                <button class="btn btn-outline-danger" type="button">Danger</button>
+                <button class="btn btn-ghost" type="button">Ghost</button>
+                <button class="btn btn-primary" type="button" disabled>Disabled</button>
+                <button class="btn btn-primary is-busy" type="button">Busy</button>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <span class="pill good">Verified</span><span class="pill info">In review</span><span class="pill warn">Changes required</span>
+                <span class="pill bad">Rejected</span><span class="pill accent">Client</span><span class="pill gold">Operations</span><span class="pill muted">Not started</span>
+            </div>
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <div class="seg" role="group" aria-label="Range example"><button type="button">1M</button><button type="button" aria-pressed="true">1Y</button><button type="button">3Y</button><button type="button">Max</button></div>
+                <button type="button" class="info-tip" data-bs-toggle="tooltip" title="Tooltips explain how a number is worked out." aria-label="How this is worked out"><i class="bi bi-info-circle"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-confirm="This is the confirmation dialog that replaces the browser's own. Continue?">Confirm dialog</button>
+            </div>
+        </section>
+    </div>
+</div>
+
+<section class="mb-3" aria-labelledby="k">
+    <h2 id="k" class="visually-hidden">Stat cards</h2>
+    <div class="kpi-row">
+        <div class="kpi kpi-primary"><div class="label">Current value</div><div class="value">₹8.43 L</div><div class="note">at the NAV of 30 Sep 2026</div></div>
+        <div class="kpi"><div class="label">Invested</div><div class="value">₹7.25 L</div><div class="note">cost of units held</div></div>
+        <div class="kpi"><div class="label">Total returns <button type="button" class="info-tip" data-bs-toggle="tooltip" title="Unrealised plus realised gain." aria-label="About total returns"><i class="bi bi-info-circle"></i></button></div><div class="value gain">+₹1.18 L</div><div class="note gain">+16.2%</div></div>
+        <div class="kpi"><div class="label">XIRR</div><div class="value">12.4%</div><div class="note">a year, from your dated cash flows</div></div>
+    </div>
+</section>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <section class="panel h-100" aria-labelledby="tb">
+            <div class="panel-head"><h2 id="tb">Table</h2><span class="sub">Numbers right-aligned, tabular figures</span></div>
+            <div class="table-scroll">
+                <table class="table table-app">
+                    <thead><tr><th>Fund</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Gain</th></tr></thead>
+                    <tbody>
+                        <tr><td>Flexi Cap Fund<span class="sub-line">Equity · Flexi cap</span></td><td class="num">₹1,90,000</td><td class="num">₹2,00,989</td><td class="num gain">+₹10,989<span class="sub-line">+5.8%</span></td></tr>
+                        <tr><td>Gold ETF Fund of Fund<span class="sub-line">Gold · FoF</span></td><td class="num">₹28,000</td><td class="num">₹26,689</td><td class="num loss">−₹1,311<span class="sub-line">−4.7%</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="panel h-100" aria-labelledby="ch">
+            <div class="panel-head"><h2 id="ch">Chart</h2><span class="sub">Theme-aware, ₹ tooltips</span></div>
+            <div class="chart-box small"><canvas role="img" aria-label="Example chart"
+                data-chart='@JsonSerializer.Serialize(new { type = "line", money = true, labels = new[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun" }, series = new object[] { new { label = "Value", data = new[] { 500000, 512000, 508000, 531000, 547000, 562000 }, fill = true }, new { label = "Invested", data = new[] { 500000, 505000, 510000, 515000, 520000, 525000 }, dashed = true, colour = "#9aa5a0" } } })'></canvas></div>
+        </section>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <section class="panel h-100" aria-labelledby="f">
+            <div class="panel-head"><h2 id="f">Form</h2></div>
+            <div class="mb-3"><label class="form-label" for="dsSearch">Search</label><div class="input-icon"><i class="bi bi-search"></i><input id="dsSearch" class="form-control" type="search" placeholder="Search mutual funds" /></div></div>
+            <div class="row g-2 mb-3">
+                <div class="col"><label class="form-label" for="dsAmt">Monthly SIP (₹)</label><input id="dsAmt" class="form-control num" value="10000" /></div>
+                <div class="col"><label class="form-label" for="dsSel">Asset class</label><select id="dsSel" class="form-select"><option>Equity</option><option>Debt</option></select></div>
+            </div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="dsChk" checked /><label class="form-check-label" for="dsChk">I understand this is a simulation</label></div>
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="panel h-100" aria-labelledby="fb">
+            <div class="panel-head"><h2 id="fb">Feedback</h2></div>
+            <div class="alert alert-danger d-flex gap-2 py-2" role="note"><i class="bi bi-exclamation-octagon-fill"></i><div>Errors stay on the page until fixed.</div></div>
+            <div class="banner info mb-2"><span><i class="bi bi-info-circle"></i> An information banner.</span></div>
+            <div class="toast show app-toast good mb-3 position-static" role="note"><div class="toast-body"><i class="bi bi-check-circle-fill"></i><span>Success arrives as a toast and fades after six seconds.</span></div></div>
+            <p class="small text-muted-2 mb-1">Loading placeholder</p>
+            <span class="skeleton line-80"></span><span class="skeleton line-60"></span>
+            <div class="progress-thin mt-3"><span style="width: 64%"></span></div>
+        </section>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <section class="panel h-100" aria-labelledby="e">
+            <div class="panel-head"><h2 id="e">Empty state</h2></div>
+            <partial name="_EmptyState" model='new EmptyState("wallet2", "No investments yet", "Your portfolio will appear here once you make your first simulated investment.", "Explore funds", "/Investment/Schemes")' />
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="panel h-100" aria-labelledby="i">
+            <div class="panel-head"><h2 id="i">Icons</h2><span class="sub">Bootstrap Icons only</span></div>
+            <div class="d-flex flex-wrap gap-3 fs-4 text-ink-2">
+                @foreach (var icon in new[] { "wallet2", "briefcase", "graph-up-arrow", "pie-chart", "bullseye", "shield-check", "stars", "search", "gear", "person", "calculator", "receipt", "arrow-repeat", "bell", "people", "bar-chart-line" })
+                {
+                    <i class="bi bi-@icon" title="@icon" aria-label="@icon"></i>
+                }
+            </div>
+        </section>
+    </div>
+</div>

@@ -16,6 +16,9 @@ public class HomeController : Controller
 
     public IActionResult Privacy() => View();
 
+    /// <summary>The design system: every colour, type style and component on one page, in light and dark.</summary>
+    public IActionResult Design() => View();
+
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 

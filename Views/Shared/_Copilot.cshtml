@@ -1,22 +1,25 @@
-@model PortfolioViewModel
+@model CopilotViewModel
 @{
-    var live = ViewBag.AiConfigured == true;
-    var firstGoal = Model.Goals.FirstOrDefault();
+    var firstGoal = Model.GoalNames.FirstOrDefault();
 }
 <section class="copilot no-print" id="copilot" aria-labelledby="copilotTitle"
          data-insights-url="@Url.Action("Insights", "AI")" data-ask-url="@Url.Action("Ask", "AI")">
     @Html.AntiForgeryToken()
     <div class="copilot-head">
-        <h2 id="copilotTitle">AI assistant</h2>
-        <span class="pill @(live ? "good" : "muted")" title="@(live ? "AIWealth Advisor is running on this PC" : "Answers come from the built-in rule-based mock mode")">@(live ? "Local AI" : "Mock mode")</span>
-        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-copilot-insights>Explain my portfolio</button>
+        <span class="ai-mark" aria-hidden="true"><i class="bi bi-stars"></i></span>
+        <div class="me-auto">
+            <h2 id="copilotTitle">AI assistant</h2>
+            <span class="pill @(Model.Live ? "good" : "muted")" data-bs-toggle="tooltip" title="@(Model.Live ? "AIWealth Advisor is running privately on this PC" : "The local AI isn't running, so answers come from the built-in rule-based mock mode")">@(Model.Live ? "Local AI" : "Mock mode")</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copilot-insights><i class="bi bi-lightning-charge"></i><span>Explain my portfolio</span></button>
+        <button type="button" class="btn-close d-none ms-1" data-bs-dismiss="offcanvas" aria-label="Close the assistant"></button>
     </div>
     <div class="copilot-log" id="copilotLog" aria-live="polite">
         <div class="msg ai">
             <span class="who">Assistant</span>
             <div class="body">
                 <p>Ask about your portfolio, transactions, SIPs, goals or any investing term. I only explain: every figure comes from the simulator's own calculations, which you can open under each answer.</p>
-                @if (live)
+                @if (Model.Live)
                 {
                     <p class="text-muted-2 small">The AI runs privately on this PC, so an answer can take up to a minute.</p>
                 }
@@ -34,7 +37,7 @@
             <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>Explain my recent transactions</button>
             @if (firstGoal is not null)
             {
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>Am I on track for @firstGoal.Name?</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>Am I on track for @firstGoal?</button>
             }
             <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>What if I invest ₹10,000 a month for 15 years at 12% a year?</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>What is an expense ratio?</button>
@@ -42,8 +45,8 @@
         <form class="d-flex gap-2" data-copilot-form>
             <label class="visually-hidden" for="copilotInput">Message the assistant</label>
             <textarea class="form-control form-control-sm" id="copilotInput" rows="2" maxlength="1000" placeholder="Ask about your portfolio…"></textarea>
-            <button class="btn btn-primary btn-sm px-3" type="submit">Send</button>
+            <button class="btn btn-primary btn-sm px-3" type="submit" aria-label="Send"><i class="bi bi-send"></i></button>
         </form>
-        <p class="small text-muted-2 mb-0">AI-generated explanations for learning. Not investment advice.</p>
+        <p class="small text-muted-2 mb-0"><i class="bi bi-info-circle"></i> AI-generated explanations for learning. Not investment advice.</p>
     </div>
 </section>

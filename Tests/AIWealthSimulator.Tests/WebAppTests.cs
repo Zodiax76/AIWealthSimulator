@@ -311,6 +311,68 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task Quick_search_finds_funds_and_pages_for_a_client_and_clients_only_for_an_admin()
+    {
+        var client = await ClientAsync();
+        var admin = await AdminAsync();
+
+        var funds = await client.GetAsync("/Search?q=flexi");
+        var pages = await client.GetAsync("/Search?q=holdings");
+        var clientLooksForAClient = await client.GetAsync("/Search?q=AIW100003");
+        var adminFindsAClient = await admin.GetAsync("/Search?q=AIW100003");
+        var signedOut = await Browser.Open(app).Http.GetAsync("/Search?q=flexi");
+
+        Assert.Contains("Flexi Cap Fund", funds);
+        Assert.Contains("/Investment/Scheme/", funds);
+        Assert.Contains("/Investment/Holdings", pages);
+        Assert.DoesNotContain("Anita", clientLooksForAClient);
+        Assert.Contains("Anita Desai", adminFindsAClient);
+        Assert.Contains("/Admin/Client/", adminFindsAClient);
+        Assert.DoesNotContain("/Investment/Scheme/", await admin.GetAsync("/Search?q=flexi"));   // an admin doesn't invest
+        Assert.Equal(HttpStatusCode.Redirect, signedOut.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_signed_in_layout_has_the_sidebar_search_theme_and_hide_amounts_controls_and_self_hosted_assets()
+    {
+        var client = await (await ClientAsync()).GetAsync("/Client/Dashboard");
+        var admin = await (await AdminAsync()).GetAsync("/Admin");
+        var design = await Browser.Open(app).GetAsync("/Home/Design");
+
+        foreach (var page in new[] { client, admin })
+        {
+            Assert.Contains("id=\"sidebar\"", page);
+            Assert.Contains("id=\"searchModal\"", page);
+            Assert.Contains("data-toggle-amounts", page);
+            Assert.Contains("data-set-theme=\"dark\"", page);
+            Assert.Contains("/lib/inter/inter.css", page);
+            Assert.Contains("/lib/bootstrap-icons/bootstrap-icons.min.css", page);
+            Assert.Contains("/js/theme.js", page);
+        }
+        Assert.Contains("href=\"/Investment/Holdings\"", client);
+        Assert.Contains("id=\"aiDrawer\"", client);          // Priya is investment-ready
+        Assert.DoesNotContain("href=\"/Investment/Holdings\"", admin);
+        Assert.DoesNotContain("id=\"aiDrawer\"", admin);
+        Assert.Contains("Design system", design);
+        Assert.Contains("empty-state", design);
+        Assert.Contains("data-confirm", design);
+    }
+
+    [Fact]
+    public async Task A_success_message_arrives_as_a_toast_that_still_carries_its_text()
+    {
+        var rohan = await ClientAsync("rohan@aiwealth.local");
+
+        var page = await rohan.PostAndFollowAsync("/Investment/Goals", "/Investment/SaveGoal", new()
+        {
+            ["Name"] = "Toast test goal", ["TargetAmountToday"] = "500000", ["TargetYear"] = "2032", ["InflationPercent"] = "6", ["MonthlySip"] = "5000", ["StepUpPercent"] = "0", ["EarmarkPercent"] = "0",
+        });
+
+        Ok(page);
+        Assert.Matches("class=\"toast show app-toast good\"[^>]*>\\s*<div class=\"toast-body\">.*Toast test goal", page.Replace("\r", "").Replace("\n", " "));
+    }
+
+    [Fact]
     public async Task Gains_and_losses_keep_their_colour_inside_tables()
     {
         // Bootstrap colours every table cell with ".table > :not(caption) > * > *" (one class and one element), which

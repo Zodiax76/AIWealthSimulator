@@ -1,0 +1,5 @@
+@model CopilotViewModel
+@* The assistant in a drawer, opened by "Ask AI" in the top bar or by any [data-ask-ai] button on a page. *@
+<div class="offcanvas offcanvas-end ai-drawer no-print" tabindex="-1" id="aiDrawer" aria-labelledby="copilotTitle">
+    <partial name="_Copilot" model="Model" />
+</div>

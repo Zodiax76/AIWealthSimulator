@@ -1,112 +1,193 @@
 @inject AIWealthSimulator.Data.DataModeInfo DataMode
 @{
-    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
-    var action = ViewContext.RouteData.Values["action"]?.ToString();
-    string Active(string c, params string[] actions) => c == controller && (actions.Length == 0 || actions.Contains(action)) ? "active" : "";
-    var isAssist = controller == "Assist";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var isAdmin = User.IsInRole(Roles.Admin);
+    var isClient = User.IsInRole(Roles.Client);
+    var crumbs = ViewData["Crumbs"] as IReadOnlyList<(string Text, string? Url)>;
 }
 <!DOCTYPE html>
-<html lang="en-IN">
+<html lang="en-IN" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>@ViewData["Title"] · AI Wealth Simulator</title>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="~/favicon.ico" />
+    <link rel="stylesheet" href="~/lib/inter/inter.css" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
-    <a class="visually-hidden-focusable" href="#main">Skip to content</a>
-    <header>
-        <nav class="navbar navbar-expand-lg app-nav mb-4">
-            <div class="container">
-                <a class="navbar-brand" asp-controller="Home" asp-action="Index">
-                    <svg class="brand-mark" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="12" width="4" height="8" rx="1" fill="#0b6e69" opacity=".45" /><rect x="9" y="7" width="4" height="13" rx="1" fill="#0b6e69" opacity=".7" /><rect x="16" y="2" width="4" height="18" rx="1" fill="#0b6e69" /></svg>
-                    AI Wealth Simulator
-                </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
+<body class="@(signedIn ? "signed-in" : "signed-out")">
+    <a class="visually-hidden-focusable skip-link" href="#main">Skip to content</a>
+
+    @if (signedIn)
+    {
+        <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-label="Navigation">
+            <div class="sidebar-head">
+                <a class="brand" href="/"><partial name="_BrandMark" /><span>AI Wealth <em>Simulator</em></span></a>
+                <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close the menu"></button>
+            </div>
+            <partial name="_Sidebar" />
+            <div class="sidebar-foot">
+                <span class="pill accent no-dot"><i class="bi bi-shield-check"></i> Simulation mode</span>
+                <p>Synthetic data only. No real money, orders or KYC.</p>
+            </div>
+        </aside>
+    }
+
+    <div class="@(signedIn ? "app-main" : "public-main")">
+        @if (signedIn)
+        {
+            <header class="topbar no-print">
+                <button class="btn btn-ghost btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open the menu"><i class="bi bi-list"></i></button>
+                <button class="search-trigger" type="button" data-bs-toggle="modal" data-bs-target="#searchModal">
+                    <i class="bi bi-search" aria-hidden="true"></i><span>@(isAdmin ? "Search clients and pages" : "Search funds, stocks and pages")</span><kbd>Ctrl K</kbd>
                 </button>
-                <div class="collapse navbar-collapse" id="mainNav">
-                    <ul class="navbar-nav me-auto">
-                        @if (User.IsInRole(Roles.Client))
-                        {
-                            <li class="nav-item"><a class="nav-link @Active("Client")" asp-controller="Client" asp-action="Dashboard">Dashboard</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Onboarding")" asp-controller="Onboarding" asp-action="Review">My application</a></li>
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle @Active("Investment")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Invest</a>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Suggestions">AI suggestions</a></li>
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Schemes">Mutual funds</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Stocks">Stocks</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Holdings">Holdings and P&amp;L</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Sip">SIPs</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Transactions">Transactions</a></li>
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Goals">Goal planner</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="Calculator">SIP calculator</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="StressTest">Stress test</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Investment" asp-action="RiskProfile">Risk questionnaire</a></li>
-                                </ul>
+                <div class="topbar-actions">
+                    <span class="pill accent no-dot d-none d-xl-inline-flex" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Synthetic data and simulated orders. Nothing here is real money or advice."><i class="bi bi-shield-check"></i> Simulation</span>
+                    @if (isClient)
+                    {
+                        <button class="btn btn-sm btn-primary ask-ai" type="button" data-ask-ai><i class="bi bi-stars"></i><span class="d-none d-sm-inline">Ask AI</span></button>
+                    }
+                    <button class="btn btn-ghost btn-icon" type="button" data-toggle-amounts aria-pressed="false" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Hide amounts" aria-label="Hide amounts"><i class="bi bi-eye"></i></button>
+                    <div class="dropdown">
+                        <button class="btn btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Theme"><i class="bi bi-circle-half" data-theme-icon></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><h6 class="dropdown-header">Appearance</h6></li>
+                            <li><button class="dropdown-item" type="button" data-set-theme="light"><i class="bi bi-sun"></i> Light</button></li>
+                            <li><button class="dropdown-item" type="button" data-set-theme="dark"><i class="bi bi-moon-stars"></i> Dark</button></li>
+                            <li><button class="dropdown-item" type="button" data-set-theme="system"><i class="bi bi-display"></i> Same as this computer</button></li>
+                        </ul>
+                    </div>
+                    <div class="dropdown">
+                        <button class="user-chip" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="avatar @(isAdmin ? "admin" : "")" aria-hidden="true">@((User.Identity!.Name ?? "?")[..1].ToUpperInvariant())</span>
+                            <span class="d-none d-md-inline name">@User.Identity!.Name</span>
+                            <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li class="px-3 py-2">
+                                <div class="fw-semibold">@User.Identity!.Name</div>
+                                <span class="pill @(isAdmin ? "gold" : "accent") mt-1">@(isAdmin ? "Operations (admin)" : "Client")</span>
                             </li>
-                            <li class="nav-item"><a class="nav-link @Active("Reports")" asp-controller="Reports" asp-action="Index">Reports</a></li>
-                        }
-                        else if (User.IsInRole(Roles.Admin))
-                        {
-                            <li class="nav-item"><a class="nav-link @Active("Admin", "Index")" asp-controller="Admin" asp-action="Index">Dashboard</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Admin", "Clients", "Client")@(isAssist ? "active" : "")" asp-controller="Admin" asp-action="Clients">Clients</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Reports")" href="/Reports/Admin">Reports</a></li>
-                        }
-                    </ul>
-                    <ul class="navbar-nav align-items-lg-center gap-2">
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item small text-muted-2">
-                                @User.Identity.Name
-                                <span class="pill @(User.IsInRole(Roles.Admin) ? "warn" : "accent") ms-1">@(User.IsInRole(Roles.Admin) ? "Admin" : "Client")</span>
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary" data-no-busy>Sign out</button>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="/Account/Profile"><i class="bi bi-person-gear"></i> Profile and settings</a></li>
+                            <li><a class="dropdown-item" asp-controller="Home" asp-action="Privacy"><i class="bi bi-shield-lock"></i> Privacy and assumptions</a></li>
+                            <li><a class="dropdown-item" asp-controller="Home" asp-action="Design"><i class="bi bi-palette"></i> Design system</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form asp-controller="Account" asp-action="Logout" method="post">
+                                    <button type="submit" class="dropdown-item" data-no-busy><i class="bi bi-box-arrow-right"></i> Sign out</button>
                                 </form>
                             </li>
-                        }
-                        else
-                        {
-                            <li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="ClientLogin">Client login</a></li>
-                            <li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="AdminLogin">Admin login</a></li>
-                            <li class="nav-item"><a class="btn btn-sm btn-primary" asp-controller="Account" asp-action="Register">Open a demo account</a></li>
-                        }
-                    </ul>
+                        </ul>
+                    </div>
                 </div>
-            </div>
-        </nav>
-    </header>
+            </header>
+        }
+        else
+        {
+            <header class="public-nav no-print">
+                <div class="container d-flex align-items-center gap-3">
+                    <a class="brand" href="/"><partial name="_BrandMark" /><span>AI Wealth <em>Simulator</em></span></a>
+                    <nav class="ms-auto d-flex align-items-center gap-1 gap-sm-2" aria-label="Sign in">
+                        <a class="btn btn-ghost btn-sm d-none d-md-inline-flex" href="/#features">Features</a>
+                        <a class="btn btn-ghost btn-sm" asp-controller="Account" asp-action="ClientLogin">Client login</a>
+                        <a class="btn btn-ghost btn-sm" asp-controller="Account" asp-action="AdminLogin">Admin login</a>
+                        <a class="btn btn-primary btn-sm d-none d-sm-inline-flex" asp-controller="Account" asp-action="Register">Open a demo account</a>
+                        <button class="btn btn-ghost btn-icon" type="button" data-cycle-theme aria-label="Switch light or dark"><i class="bi bi-circle-half" data-theme-icon></i></button>
+                    </nav>
+                </div>
+            </header>
+        }
 
-    <div class="container">
-        @if (DataMode.IsDemo)
-        {
-            <div class="demo-banner no-print" role="note"><strong>Demo data.</strong> SQL Server isn't connected, so the built-in demo data is in use. Changes last until the server stops.</div>
-        }
-        @if (TempData["Success"] is string ok)
-        {
-            <div class="alert alert-success" role="status">@ok</div>
-        }
-        @if (TempData["Error"] is string err)
-        {
-            <div class="alert alert-danger" role="alert">@err</div>
-        }
-        <main role="main" id="main" class="pb-4">
-            @RenderBody()
-        </main>
+        <div class="@(signedIn ? "app-content" : "container public-content")">
+            @if (DataMode.IsDemo)
+            {
+                <div class="demo-banner no-print" role="note"><i class="bi bi-database"></i> <strong>Demo data.</strong> SQL Server isn't connected, so the built-in demo data is in use. Changes last until the server stops.</div>
+            }
+            @if (crumbs is { Count: > 0 })
+            {
+                <nav aria-label="Breadcrumb">
+                    <ol class="breadcrumb">
+                        @foreach (var (text, url) in crumbs)
+                        {
+                            if (url is null) { <li class="breadcrumb-item active" aria-current="page">@text</li> }
+                            else { <li class="breadcrumb-item"><a href="@url">@text</a></li> }
+                        }
+                    </ol>
+                </nav>
+            }
+            @if (TempData["Error"] is string err)
+            {
+                <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><div>@err</div></div>
+            }
+            <main role="main" id="main" tabindex="-1">
+                @RenderBody()
+            </main>
+        </div>
+
+        <footer class="footer no-print">
+            <div class="@(signedIn ? "app-footer" : "container") d-flex justify-content-between flex-wrap gap-2">
+                <span>AI Wealth Simulator · An educational simulator with synthetic data. No real investments, payments or KYC. Not investment advice.</span>
+                <span class="d-flex gap-3">
+                    <a asp-controller="Home" asp-action="Privacy">Privacy and assumptions</a>
+                    <a asp-controller="Home" asp-action="Design">Design system</a>
+                </span>
+            </div>
+        </footer>
     </div>
 
-    <footer class="footer no-print">
-        <div class="container d-flex justify-content-between flex-wrap gap-2">
-            <span class="text-muted-2">AI Wealth Simulator · An educational simulator with synthetic data. No real investments, payments or KYC. Not investment advice.</span>
-            <a asp-controller="Home" asp-action="Privacy">Privacy and assumptions</a>
+    @* Success messages arrive as toasts; they are in the HTML, so they still show (and are read out) without JavaScript. *@
+    <div class="toast-region" aria-live="polite" aria-atomic="true">
+        @if (TempData["Success"] is string ok)
+        {
+            <div class="toast show app-toast good" role="status" data-autohide>
+                <div class="toast-body"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>@ok</span><button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button></div>
+            </div>
+        }
+    </div>
+
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="confirmTitle"><i class="bi bi-question-circle text-warning-emphasis"></i> Please confirm</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body" data-confirm-text></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" data-confirm-ok>Continue</button>
+                </div>
+            </div>
         </div>
-    </footer>
+    </div>
+
+    @if (signedIn)
+    {
+        <div class="modal fade search-modal" id="searchModal" tabindex="-1" aria-label="Search" aria-hidden="true" data-search-url="/Search">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="search-box">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="@(isAdmin ? "Search clients by name, UCC, email, or a page…" : "Search funds, stocks or a page…")"
+                               role="combobox" aria-expanded="false" aria-controls="searchResults" aria-autocomplete="list" aria-label="Search" />
+                        <kbd>Esc</kbd>
+                    </div>
+                    <ul id="searchResults" class="search-results" role="listbox" aria-label="Results"></ul>
+                    <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span></div>
+                </div>
+            </div>
+        </div>
+    }
+    @if (isClient)
+    {
+        @await Component.InvokeAsync("AiDrawer")
+    }
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

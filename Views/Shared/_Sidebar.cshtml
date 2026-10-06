@@ -1,0 +1,63 @@
+@* The signed-in navigation: one list per role, grouped the way an investor or an operations person thinks. *@
+@{
+    bool Is(string controller, params string[] actions) => Nav.Is(ViewContext, controller, actions);
+    (string Title, SideLink[] Links)[] groups = User.IsInRole(Roles.Admin)
+        ?
+        [
+            ("Operations",
+            [
+                new("Dashboard", "speedometer2", "/Admin", Is("Admin", "Index")),
+                new("Clients", "people", "/Admin/Clients", Is("Admin", "Clients", "Client") || Is("Assist")),
+                new("Awaiting review", "inbox", "/Admin/Clients?status=" + OnboardingStatuses.SubmittedForVerification, false),
+            ]),
+            ("Insight",
+            [
+                new("Reports", "bar-chart-line", "/Reports/Admin", Is("Reports")),
+            ]),
+        ]
+        :
+        [
+            ("Overview",
+            [
+                new("Dashboard", "grid-1x2", "/Client/Dashboard", Is("Client")),
+                new("AI suggestions", "stars", "/Investment/Suggestions", Is("Investment", "Suggestions")),
+            ]),
+            ("Invest",
+            [
+                new("Explore funds", "compass", "/Investment/Schemes", Is("Investment", "Schemes", "Scheme", "Trade")),
+                new("Stocks", "graph-up-arrow", "/Investment/Stocks", Is("Investment", "Stocks")),
+            ]),
+            ("Portfolio",
+            [
+                new("Holdings", "briefcase", "/Investment/Holdings", Is("Investment", "Holdings")),
+                new("SIPs", "arrow-repeat", "/Investment/Sip", Is("Investment", "Sip")),
+                new("Transactions", "receipt", "/Investment/Transactions", Is("Investment", "Transactions")),
+            ]),
+            ("Plan",
+            [
+                new("Goals", "bullseye", "/Investment/Goals", Is("Investment", "Goals", "Planner")),
+                new("SIP calculator", "calculator", "/Investment/Calculator", Is("Investment", "Calculator")),
+                new("Stress test", "activity", "/Investment/StressTest", Is("Investment", "StressTest")),
+                new("Risk profile", "speedometer", "/Investment/RiskProfile", Is("Investment", "RiskProfile")),
+            ]),
+            ("Account",
+            [
+                new("Reports", "file-earmark-bar-graph", "/Reports", Is("Reports")),
+                new("My application", "person-vcard", "/Onboarding/Review", Is("Onboarding")),
+            ]),
+        ];
+}
+<nav class="sidebar-nav" aria-label="Main">
+    @foreach (var (title, links) in groups)
+    {
+        <div class="nav-group">
+            <p class="nav-group-title">@title</p>
+            @foreach (var link in links)
+            {
+                <a class="side-link @(link.Active ? "active" : "")" href="@link.Href" aria-current="@(link.Active ? "page" : null)">
+                    <i class="bi bi-@link.Icon" aria-hidden="true"></i><span>@link.Text</span>
+                </a>
+            }
+        </div>
+    }
+</nav>

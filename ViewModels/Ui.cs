@@ -66,3 +66,25 @@ public static class Ui
 
     public static string Day(DateTime date) => date.ToString("dd MMM yyyy");
 }
+
+/// <summary>Which sidebar link is the current page.</summary>
+public static class Nav
+{
+    public static bool Is(Microsoft.AspNetCore.Mvc.Rendering.ViewContext view, string controller, params string[] actions)
+    {
+        var c = view.RouteData.Values["controller"]?.ToString();
+        var a = view.RouteData.Values["action"]?.ToString();
+        return string.Equals(c, controller, StringComparison.OrdinalIgnoreCase)
+               && (actions.Length == 0 || actions.Contains(a, StringComparer.OrdinalIgnoreCase));
+    }
+}
+
+/// <summary>One sidebar link. Icon is a Bootstrap Icons name without "bi-".</summary>
+public record SideLink(string Text, string Icon, string Href, bool Active);
+
+/// <summary>The AI assistant panel (_Copilot): whether the local AI answers, and the client's goal names for a suggested question.</summary>
+public record CopilotViewModel(bool Live, IReadOnlyList<string> GoalNames);
+
+/// <summary>What a list shows when there's nothing in it yet (Views/Shared/_EmptyState): an icon, a title, one line and an optional next step.</summary>
+/// <param name="Icon">A Bootstrap Icons name without the "bi-" prefix, such as "wallet2".</param>
+public record EmptyState(string Icon, string Title, string Text, string? ActionText = null, string? ActionUrl = null);

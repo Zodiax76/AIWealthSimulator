@@ -1,4 +1,9 @@
-// AI co-pilot panel. Talks to /AI/Insights and /AI/Ask with the antiforgery token in a header.
+// AI Wealth Simulator page behaviours. Every page works without JavaScript; this only makes it friendlier.
+// theme.js (in <head>) has already applied the theme and the hide-amounts choice before the page was drawn.
+const AIW = window.AIW || {};
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ------------------------------------------------------------------ AI assistant (drawer or page panel)
 (() => {
   const root = document.getElementById("copilot");
   if (!root) return;
@@ -9,13 +14,11 @@
   const history = [];
   let busy = false;
 
-  const escape = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
   // Minimal Markdown: paragraphs, "- " bullets and **bold**. Everything is escaped first.
   function render(text) {
     const inline = t => t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
     let html = "", inList = false;
-    for (const raw of escape(text).split("\n")) {
+    for (const raw of escapeHtml(text).split("\n")) {
       const line = raw.trim(), bullet = line.match(/^[-*•]\s+(.*)/);
       if (bullet) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inline(bullet[1])}</li>`; continue; }
       if (inList) { html += "</ul>"; inList = false; }
@@ -27,37 +30,40 @@
   function addMessage(role, html) {
     const el = document.createElement("div");
     el.className = `msg ${role}`;
-    el.innerHTML = `<span class="who">${role === "user" ? "You" : "Assistant"}</span><div class="tool-calls"></div><div class="body">${html}</div>`;
+    el.innerHTML = `<span class="who">${role === "user" ? "You" : "Assistant"}</span><div class="body">${html}</div>`;
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
     return el;
   }
 
+  const toolSummary = c => {
+    try {
+      const out = JSON.parse(c.output);
+      return out.error ? `error: ${out.error}`
+        : out.probability_percent !== undefined ? `${out.probability_percent}% chance`
+        : out.impact !== undefined ? `impact ₹${Math.round(out.impact).toLocaleString("en-IN")}`
+        : "portfolio loaded";
+    } catch { return "done"; }
+  };
+
+  // Every answer has the same frame: what the assistant found, the simulator data behind it, and the limitation.
   function showReply(el, reply) {
-    const calls = el.querySelector(".tool-calls");
-    for (const c of reply.toolCalls || []) {
-      let summary = "";
-      try {
-        const out = JSON.parse(c.output);
-        summary = out.error ? `error: ${out.error}`
-          : out.probability_percent !== undefined ? `${out.probability_percent}% chance`
-          : out.impact !== undefined ? `impact ₹${Math.round(out.impact).toLocaleString("en-IN")}`
-          : "portfolio loaded";
-      } catch { summary = "done"; }
-      const d = document.createElement("details");
-      d.className = "tool-call";
-      d.innerHTML = `<summary><code>${escape(c.name)}</code> → ${escape(summary)}</summary><pre>${escape(c.input)}\n\n${escape(c.output)}</pre>`;
-      calls.appendChild(d);
-    }
+    const calls = reply.toolCalls || [];
     const unverified = reply.unverifiedFigures || [];
-    const warning = unverified.length
-      ? `<p class="small unverified">Check these figures. They didn't come from a simulator calculation: ${unverified.map(escape).join(", ")}</p>`
-      : "";
-    const meta = reply.source === "local"
-      ? `<p class="small text-muted-2">Answered on this PC by ${escape(reply.model || "AIWealth Advisor")} · ${(reply.toolCalls || []).length} simulator call(s)</p>`
-      : "";
-    el.querySelector(".body").innerHTML = render(reply.text) + warning + meta;
+    let html = `<p class="ai-section"><i class="bi bi-lightbulb"></i> What I found</p>${render(reply.text)}`;
+    if (unverified.length)
+      html += `<p class="small unverified">Check these figures. They didn't come from a simulator calculation: ${unverified.map(escapeHtml).join(", ")}</p>`;
+    if (calls.length) {
+      html += `<p class="ai-section mt-2"><i class="bi bi-database"></i> Data behind this</p><div class="tool-calls">`;
+      for (const c of calls)
+        html += `<details class="tool-call"><summary><code>${escapeHtml(c.name)}</code> → ${escapeHtml(toolSummary(c))}</summary><pre>${escapeHtml(c.input)}\n\n${escapeHtml(c.output)}</pre></details>`;
+      html += "</div>";
+    }
+    html += `<p class="ai-limit"><i class="bi bi-info-circle"></i> <strong>Important limitation:</strong> synthetic data and the simulator's own calculations. For learning, not investment advice.` +
+      (reply.source === "local" ? ` Answered on this PC by ${escapeHtml(reply.model || "AIWealth Advisor")}.` : " Answered by the rule-based mock mode.") + "</p>";
+    el.querySelector(".body").innerHTML = html;
     log.scrollTop = log.scrollHeight;
+    document.dispatchEvent(new Event("aiw:content"));
   }
 
   async function call(url, body) {
@@ -74,17 +80,15 @@
   async function run(label, url, body) {
     if (busy) return;
     busy = true;
-    root.querySelectorAll("button, textarea").forEach(b => b.disabled = true);
-    if (label) addMessage("user", escape(label));
-    const reply = addMessage("ai", '<span class="thinking">Working</span>');
+    root.querySelectorAll("button:not(.btn-close), textarea").forEach(b => b.disabled = true);
+    if (label) addMessage("user", escapeHtml(label));
+    const reply = addMessage("ai", '<span class="skeleton line-80"></span><span class="skeleton line-60"></span><span class="skeleton line-40"></span><span class="visually-hidden">Working</span>');
     try {
       const data = await call(url, body);
       showReply(reply, data);
-      if (body?.question) {
-        history.push({ role: "user", text: body.question }, { role: "assistant", text: data.text });
-      }
+      if (body?.question) history.push({ role: "user", text: body.question }, { role: "assistant", text: data.text });
     } catch (e) {
-      reply.querySelector(".body").innerHTML = `<p>${escape(e.message)}</p>`;
+      reply.querySelector(".body").innerHTML = `<p>${escapeHtml(e.message)}</p>`;
     } finally {
       busy = false;
       root.querySelectorAll("button, textarea").forEach(b => b.disabled = false);
@@ -92,9 +96,9 @@
   }
 
   const ask = question => run(question, root.dataset.askUrl, { question, history: history.slice(-12) });
+  AIW.ask = ask;
 
-  root.querySelector("[data-copilot-insights]").addEventListener("click", () =>
-    run("Review my portfolio", root.dataset.insightsUrl));
+  root.querySelector("[data-copilot-insights]").addEventListener("click", () => run("Review my portfolio", root.dataset.insightsUrl));
   root.querySelectorAll("[data-copilot-ask]").forEach(b => b.addEventListener("click", () => ask(b.textContent.trim())));
   root.querySelector("[data-copilot-form]").addEventListener("submit", e => {
     e.preventDefault();
@@ -106,17 +110,173 @@
   input.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); root.querySelector("[data-copilot-form]").requestSubmit(); }
   });
+
+  // "Ask AI" anywhere: open the drawer; with data-ask-ai="a question", ask it straight away.
+  const drawer = document.getElementById("aiDrawer");
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-ask-ai]");
+    if (!b) return;
+    e.preventDefault();
+    if (drawer && window.bootstrap) window.bootstrap.Offcanvas.getOrCreateInstance(drawer).show();
+    if (b.dataset.askAi) ask(b.dataset.askAi);
+    else setTimeout(() => input.focus(), 250);
+  });
 })();
 
-// Small page behaviours. The pages work without JavaScript; this only makes them friendlier.
+// ------------------------------------------------------------------ hide amounts (the eye in the top bar)
 (() => {
-  const escape = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const money = /[−-]?₹\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:L|Cr|K|lakh|crore)\b)?/g;
+  const skip = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "OPTION", "SELECT", "CODE", "PRE", "KBD"]);
 
-  // Ask before destructive actions: <button data-confirm="Remove this nominee?">.
+  // Wrap each rupee figure once, so it can be swapped for "₹ ••••" and back. The real value stays in data-v.
+  function wrap(scope) {
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => !n.nodeValue.includes("₹") || skip.has(n.parentNode.nodeName) || n.parentNode.closest(".amt, .no-mask, .search-modal")
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const text = node.nodeValue, frag = document.createDocumentFragment();
+      let last = 0;
+      for (const m of text.matchAll(money)) {
+        frag.append(text.slice(last, m.index));
+        const span = document.createElement("span");
+        span.className = "amt";
+        span.dataset.v = m[0];
+        span.textContent = m[0];
+        frag.append(span);
+        last = m.index + m[0].length;
+      }
+      if (last === 0) continue;
+      frag.append(text.slice(last));
+      node.replaceWith(frag);
+    }
+  }
+
+  function apply() {
+    const hidden = AIW.amountsHidden?.() ?? false;
+    document.querySelectorAll(".amt").forEach(s => {
+      s.textContent = hidden ? (s.dataset.v.startsWith("−") || s.dataset.v.startsWith("-") ? "−₹ ••••" : "₹ ••••") : s.dataset.v;
+      s.classList.toggle("masked", hidden);
+    });
+    document.querySelectorAll("[data-toggle-amounts]").forEach(b => {
+      b.setAttribute("aria-pressed", String(hidden));
+      b.setAttribute("aria-label", hidden ? "Show amounts" : "Hide amounts");
+      b.querySelector(".bi").className = hidden ? "bi bi-eye-slash" : "bi bi-eye";
+      const tip = window.bootstrap?.Tooltip.getInstance(b);
+      tip?.setContent({ ".tooltip-inner": hidden ? "Show amounts" : "Hide amounts" });
+    });
+  }
+
+  wrap(document.body);
+  apply();
+  document.addEventListener("aiw:content", () => { wrap(document.body); apply(); });
+  window.addEventListener("aiw:amounts", apply);
+  document.querySelectorAll("[data-toggle-amounts]").forEach(b =>
+    b.addEventListener("click", () => AIW.setAmountsHidden?.(!AIW.amountsHidden())));
+})();
+
+// ------------------------------------------------------------------ theme menu
+(() => {
+  const icons = { light: "bi-sun", dark: "bi-moon-stars", system: "bi-circle-half" };
+  const show = () => {
+    const choice = AIW.theme?.() ?? "system";
+    document.querySelectorAll("[data-theme-icon]").forEach(i => i.className = `bi ${icons[choice]}`);
+    document.querySelectorAll("[data-set-theme]").forEach(b => b.classList.toggle("active", b.dataset.setTheme === choice));
+    document.querySelectorAll("[data-theme-choice]").forEach(r => r.checked = r.value === choice);
+  };
+  document.addEventListener("click", e => {
+    const set = e.target.closest("[data-set-theme]");
+    if (set) AIW.setTheme?.(set.dataset.setTheme);
+    if (e.target.closest("[data-cycle-theme]"))
+      AIW.setTheme?.(document.documentElement.getAttribute("data-bs-theme") === "dark" ? "light" : "dark");
+  });
+  document.addEventListener("change", e => {
+    if (e.target.matches("[data-theme-choice]")) AIW.setTheme?.(e.target.value);
+    if (e.target.matches("[data-hide-amounts-choice]")) AIW.setAmountsHidden?.(e.target.checked);
+  });
+  window.addEventListener("aiw:theme", show);
+  window.addEventListener("aiw:amounts", () => document.querySelectorAll("[data-hide-amounts-choice]").forEach(c => c.checked = AIW.amountsHidden()));
+  show();
+  document.querySelectorAll("[data-hide-amounts-choice]").forEach(c => c.checked = AIW.amountsHidden?.() ?? false);
+})();
+
+// ------------------------------------------------------------------ Ctrl+K search
+(() => {
+  const modalEl = document.getElementById("searchModal");
+  if (!modalEl || !window.bootstrap) return;
+  const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+  const input = document.getElementById("searchInput");
+  const list = document.getElementById("searchResults");
+  let items = [], selected = -1, timer = 0, seq = 0;
+
+  const typing = el => el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); modal.show(); }
+    else if (e.key === "/" && !typing(document.activeElement) && !modalEl.classList.contains("show")) { e.preventDefault(); modal.show(); }
+  });
+
+  function select(i) {
+    selected = items.length ? (i + items.length) % items.length : -1;
+    items.forEach((a, n) => a.setAttribute("aria-selected", String(n === selected)));
+    if (selected >= 0) { items[selected].scrollIntoView({ block: "nearest" }); input.setAttribute("aria-activedescendant", items[selected].id); }
+  }
+
+  async function search() {
+    const mine = ++seq;
+    let hits = [];
+    try {
+      const res = await fetch(`${modalEl.dataset.searchUrl}?q=${encodeURIComponent(input.value.trim())}`, { headers: { Accept: "application/json" } });
+      if (res.ok) hits = await res.json();
+    } catch { /* offline: show nothing */ }
+    if (mine !== seq) return;   // a newer search has started
+    let html = "", group = "";
+    hits.forEach((h, i) => {
+      if (h.kind !== group) { group = h.kind; html += `<li class="group" role="presentation">${escapeHtml(group)}</li>`; }
+      html += `<li role="presentation"><a id="sr${i}" role="option" href="${escapeHtml(h.url)}"><i class="bi bi-${escapeHtml(h.icon)}" aria-hidden="true"></i><span>${escapeHtml(h.title)}<span class="sub">${escapeHtml(h.sub)}</span></span></a></li>`;
+    });
+    list.innerHTML = html || `<li class="none">Nothing matches “${escapeHtml(input.value.trim())}”.</li>`;
+    items = [...list.querySelectorAll("a")];
+    input.setAttribute("aria-expanded", String(items.length > 0));
+    select(0);
+  }
+
+  modalEl.addEventListener("shown.bs.modal", () => { input.focus(); input.select(); search(); });
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 140); });
+  input.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); select(selected + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); select(selected - 1); }
+    else if (e.key === "Enter" && selected >= 0) { e.preventDefault(); location.href = items[selected].href; }
+  });
+})();
+
+// ------------------------------------------------------------------ small page behaviours
+(() => {
+  // Ask before destructive actions: <button data-confirm="Remove this nominee?">, in a proper dialog.
+  const confirmEl = document.getElementById("confirmModal");
+  let pending = null;
   document.addEventListener("click", e => {
     const el = e.target.closest("[data-confirm]");
-    if (el && !window.confirm(el.dataset.confirm)) e.preventDefault();
+    if (!el || el.dataset.confirmed === "1") return;
+    e.preventDefault();
+    if (!confirmEl || !window.bootstrap) { if (window.confirm(el.dataset.confirm)) proceed(el); return; }
+    pending = el;
+    confirmEl.querySelector("[data-confirm-text]").textContent = el.dataset.confirm;
+    window.bootstrap.Modal.getOrCreateInstance(confirmEl).show();
   });
+  confirmEl?.querySelector("[data-confirm-ok]").addEventListener("click", () => {
+    window.bootstrap.Modal.getOrCreateInstance(confirmEl).hide();
+    if (pending) proceed(pending);
+    pending = null;
+  });
+  function proceed(el) {
+    el.dataset.confirmed = "1";
+    if (el.form && (el.type === "submit" || el.tagName === "BUTTON")) el.form.requestSubmit(el);
+    else if (el.href) location.href = el.href;
+    else el.click();
+    setTimeout(() => delete el.dataset.confirmed, 0);
+  }
 
   // A spinner on the button that submitted a form, so a slow save doesn't look like nothing happened.
   document.addEventListener("submit", e => {
@@ -134,65 +294,143 @@
     if (history.length > 1) { e.preventDefault(); history.back(); }
   }));
 
-  // Charts: <canvas data-chart='{"type":"line","labels":[...],"series":[{"label":"NAV","data":[...]}]}'>.
-  const colours = ["#0b6e69", "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#9aa5a0"];
-  const rupees = v => "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 });
-  document.querySelectorAll("canvas[data-chart]").forEach(canvas => {
-    if (!window.Chart) return;
+  // Filters that apply as soon as they change: <form data-auto-submit>.
+  document.querySelectorAll("form[data-auto-submit]").forEach(form => {
+    let t = 0;
+    form.addEventListener("change", e => { if (!e.target.matches("[type=search], [type=text]")) form.requestSubmit(); });
+    form.querySelectorAll("[type=search]").forEach(i => i.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => form.requestSubmit(), 450); }));
+  });
+
+  if (window.bootstrap) {
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new window.bootstrap.Tooltip(el));
+    document.querySelectorAll(".toast[data-autohide]").forEach(el => window.bootstrap.Toast.getOrCreateInstance(el, { delay: 6000 }).show());
+  }
+})();
+
+// ------------------------------------------------------------------ charts
+// <canvas data-chart='{"type":"line","labels":[...],"series":[{"label":"NAV","data":[...]}],"money":true}'>.
+// Colours come from the CSS tokens, so the charts follow the light or dark theme.
+(() => {
+  if (!window.Chart) return;
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const rupees = v => AIW.amountsHidden?.() ? "₹ ••••" : "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  const compact = v => {
+    if (AIW.amountsHidden?.()) return "₹ ••";
+    const a = Math.abs(v);
+    return a >= 1e7 ? `₹${(v / 1e7).toFixed(1)} Cr` : a >= 1e5 ? `₹${(v / 1e5).toFixed(1)} L` : a >= 1e3 ? `₹${(v / 1e3).toFixed(0)}K` : `₹${v}`;
+  };
+  const charts = [];
+
+  function build(canvas) {
     const spec = JSON.parse(canvas.dataset.chart);
-    const money = spec.money === true;
+    const palette = [css("--accent"), css("--asset-equity"), css("--asset-hybrid"), css("--asset-debt"), css("--asset-gold"), css("--asset-liquid"), css("--asset-other")];
+    const ink = css("--muted"), grid = css("--line"), surface = css("--surface");
+    const money = spec.money === true, pct = spec.percent === true;
     const round = spec.type === "doughnut" || spec.type === "pie";
-    new window.Chart(canvas, {
+    const fmt = v => money ? rupees(v) : pct ? `${Number(v).toFixed(1)}%` : Number(v).toLocaleString("en-IN");
+    Chart.defaults.font.family = "Inter, 'Segoe UI', system-ui, sans-serif";
+    Chart.defaults.color = ink;
+
+    // An optional window on the data: spec.ranges = {"1Y": firstIndex, ...}, chosen by data-range on the canvas.
+    const start = spec.ranges && canvas.dataset.range ? (spec.ranges[canvas.dataset.range] ?? 0) : 0;
+    const chart = new Chart(canvas, {
       type: spec.type,
       data: {
-        labels: spec.labels,
-        datasets: spec.series.map((s, i) => ({
-          label: s.label,
-          data: s.data,
-          borderColor: round ? "#fff" : (s.colour || colours[i % colours.length]),
-          backgroundColor: round ? (s.colours || colours) : (s.fill ? (s.colour || colours[i]) + "22" : (s.colour || colours[i % colours.length])),
-          fill: !!s.fill,
-          borderWidth: round ? 2 : 2,
-          pointRadius: 0,
-          pointHoverRadius: 4,
-          tension: 0.15,
-          borderDash: s.dashed ? [5, 4] : undefined,
-        })),
+        labels: spec.labels.slice(start),
+        datasets: spec.series.map((s, i) => {
+          const colour = s.colour || palette[i % palette.length];
+          return {
+            label: s.label,
+            data: s.data.slice(start),
+            borderColor: round ? surface : colour,
+            backgroundColor: round ? (s.colours || palette)
+              : s.fill ? ctx => {
+                  const area = ctx.chart.chartArea;
+                  if (!area) return colour + "22";
+                  const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                  g.addColorStop(0, colour + "38"); g.addColorStop(1, colour + "00");
+                  return g;
+                }
+              : colour,
+            fill: !!s.fill,
+            borderWidth: round ? 2 : 2,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            pointHoverBackgroundColor: colour,
+            tension: 0.2,
+            borderDash: s.dashed ? [5, 4] : undefined,
+            stack: s.stack,
+            borderRadius: spec.type === "bar" ? 4 : undefined,
+          };
+        }),
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 400 },
-        interaction: { mode: "index", intersect: false },
+        cutout: round ? "68%" : undefined,
+        animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 450 },
+        interaction: { mode: round ? "nearest" : "index", intersect: round },
         plugins: {
-          legend: { display: spec.series.length > 1 || round, position: "bottom", labels: { boxWidth: 12 } },
-          tooltip: { callbacks: { label: c => `${c.dataset.label || c.label}: ${money ? rupees(c.parsed.y ?? c.parsed) : (c.parsed.y ?? c.parsed).toLocaleString("en-IN")}` } },
+          legend: { display: spec.series.length > 1 || round, position: "bottom", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: "rectRounded", padding: 14 } },
+          tooltip: {
+            backgroundColor: css("--ink"), titleColor: surface, bodyColor: surface, padding: 10, cornerRadius: 8, boxPadding: 4,
+            callbacks: { label: c => ` ${c.dataset.label || c.label}: ${fmt(c.parsed.y ?? c.parsed)}` },
+          },
         },
         scales: round ? {} : {
-          x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } },
-          y: { beginAtZero: !!spec.fromZero, ticks: { callback: v => money ? rupees(v) : v.toLocaleString("en-IN") } },
+          x: { stacked: !!spec.stacked, grid: { display: false }, border: { color: grid }, ticks: { maxTicksLimit: 7, autoSkip: true, maxRotation: 0 } },
+          y: { stacked: !!spec.stacked, beginAtZero: !!spec.fromZero, grid: { color: grid }, border: { display: false },
+               ticks: { maxTicksLimit: 6, callback: v => money ? compact(v) : pct ? `${v}%` : Number(v).toLocaleString("en-IN") } },
         },
       },
     });
+    charts.push({ canvas, chart });
+  }
+
+  function rebuild(canvas) {
+    const i = charts.findIndex(c => c.canvas === canvas);
+    if (i >= 0) { charts[i].chart.destroy(); charts.splice(i, 1); }
+    build(canvas);
+  }
+
+  document.querySelectorAll("canvas[data-chart]").forEach(build);
+
+  // Range buttons for one chart: <div data-chart-ranges="chartId"><button data-range="1Y" aria-pressed="false">…
+  document.querySelectorAll("[data-chart-ranges]").forEach(group => {
+    group.addEventListener("click", e => {
+      const b = e.target.closest("[data-range]");
+      if (!b) return;
+      const canvas = document.getElementById(group.dataset.chartRanges);
+      canvas.dataset.range = b.dataset.range;
+      group.querySelectorAll("[data-range]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      rebuild(canvas);
+    });
   });
 
-  // Admin: "Summarise with AI". The summary is read-only; the admin still decides everything.
+  window.addEventListener("aiw:theme", () => [...charts].forEach(c => rebuild(c.canvas)));
+  window.addEventListener("aiw:amounts", () => charts.forEach(c => c.chart.update("none")));
+  AIW.rebuildChart = rebuild;
+})();
+
+// ------------------------------------------------------------------ admin: "Summarise with AI" (read-only)
+(() => {
   document.querySelectorAll("[data-ai-summary]").forEach(button => {
     const target = document.getElementById(button.dataset.target);
     const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
     button.addEventListener("click", async () => {
       button.classList.add("is-busy");
-      target.innerHTML = '<p class="thinking text-muted-2">Summarising</p>';
+      target.innerHTML = '<span class="skeleton line-80"></span><span class="skeleton line-60"></span><span class="visually-hidden">Summarising</span>';
       try {
         const res = await fetch(button.dataset.aiSummary, { method: "POST", headers: { "RequestVerificationToken": token } });
         if (!res.ok) throw new Error(res.status === 429 ? "Too many AI requests. Wait a minute." : "The summary could not be made.");
         const reply = await res.json();
         const lines = reply.text.split("\n").map(l => l.trim()).filter(Boolean)
-          .map(l => `<li>${escape(l.replace(/^[-*•]\s*/, ""))}</li>`).join("");
-        const who = reply.source === "local" ? `AI summary by ${escape(reply.model || "the local model")} on this PC` : "Summary by the rule-based mock mode";
+          .map(l => `<li>${escapeHtml(l.replace(/^[-*•]\s*/, ""))}</li>`).join("");
+        const who = reply.source === "local" ? `AI summary by ${escapeHtml(reply.model || "the local model")} on this PC` : "Summary by the rule-based mock mode";
         target.innerHTML = `<ul class="mb-1">${lines}</ul><p class="small text-muted-2 mb-0">${who}. Check it against the record before acting; only an admin can verify or approve.</p>`;
+        document.dispatchEvent(new Event("aiw:content"));
       } catch (err) {
-        target.innerHTML = `<p class="text-danger small">${escape(err.message)}</p>`;
+        target.innerHTML = `<p class="text-danger small">${escapeHtml(err.message)}</p>`;
       } finally {
         button.classList.remove("is-busy");
       }
