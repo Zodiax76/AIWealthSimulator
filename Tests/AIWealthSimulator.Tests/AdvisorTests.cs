@@ -94,6 +94,16 @@ public class AdvisorToolboxTests
     }
 
     [Fact]
+    public void project_goal_writes_every_rupee_figure_out_as_well()
+    {
+        // The 7B model turned 4,28,15,087 into "₹42.81 Cr" by itself; it copies a written-out figure correctly.
+        var json = JsonDocument.Parse(Sut().Execute("project_goal", """{"goal_id": 11}""").Output).RootElement;
+
+        foreach (var field in new[] { "target_inflated", "median_corpus", "p10_corpus", "p90_corpus", "total_contributed", "monthly_sip_used", "required_monthly_sip_for80_percent" })
+            Assert.Equal(Inr.Compact(json.GetProperty(field).GetDecimal()), json.GetProperty(field + "_text").GetString());
+    }
+
+    [Fact]
     public void project_goal_without_an_id_uses_the_only_goal()
     {
         var call = Sut().Execute("project_goal", "{}");
