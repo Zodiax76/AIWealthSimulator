@@ -465,6 +465,39 @@ public abstract class WorkflowContract
     }
 
     [SkippableFact]
+    public async Task The_activity_log_merges_workflow_events_and_admin_actions_newest_first_and_filters_them()
+    {
+        var w = World();
+        var (_, submitted) = await w.SubmittedAsync();
+        var (_, assisted) = await w.RegisterAsync("Kiran Activity");
+        Ok(await w.Onboarding.SaveKycAsync(assisted, Kyc(name: "Kiran Activity"), w.Assist("Entered from the signed form.")));
+        await w.S.Admin.AddActivityAsync(new AdminActivity { AdminUserId = w.AdminId, ClientId = assisted, Action = AdminActions.Note, Details = "Called the client.", CreatedAt = new DateTime(2030, 1, 2, 9, 0, 0) });
+        await w.S.Admin.AddActivityAsync(new AdminActivity { AdminUserId = w.AdminId, ClientId = assisted, Action = AdminActions.ViewedClient, Details = "Opened the overview tab.", CreatedAt = new DateTime(2030, 1, 2, 9, 5, 0) });
+
+        var forClient = await w.S.Admin.GetActivityFeedAsync(new ActivityFilter(ClientId: assisted));
+        var withViews = await w.S.Admin.GetActivityFeedAsync(new ActivityFilter(ClientId: assisted, IncludeViews: true));
+        var notes = await w.S.Admin.GetActivityFeedAsync(new ActivityFilter(ClientId: assisted, Kind: "note"));
+        var statuses = await w.S.Admin.GetActivityFeedAsync(new ActivityFilter(ClientId: submitted, Kind: "status"));
+        var firstPage = await w.S.Admin.GetActivityFeedAsync(new ActivityFilter(PageSize: 2));
+        var later = await w.S.Admin.GetActivityFeedAsync(new ActivityFilter(ClientId: assisted, From: new DateTime(2030, 1, 1)));
+
+        var note = Assert.Single(forClient.Rows, r => r.EventType == AdminActions.Note);
+        Assert.Equal("Called the client.", note.Remarks);
+        Assert.Equal("Kiran Activity", note.ClientName);
+        Assert.Equal("Test Admin", note.ActorName);
+        Assert.Contains(forClient.Rows, r => r.EventType == HistoryEvents.AssistedEdit && r.SectionCode == Sections.Kyc);
+        Assert.DoesNotContain(forClient.Rows, r => r.EventType == AdminActions.ViewedClient);   // views only when asked for
+        Assert.Contains(withViews.Rows, r => r.EventType == AdminActions.ViewedClient);
+        Assert.All(forClient.Rows, r => Assert.Equal(assisted, r.ClientId));
+        Assert.Equal(forClient.Rows.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Select(r => (r.Source, r.Id)), forClient.Rows.Select(r => (r.Source, r.Id)));
+        Assert.All(notes.Rows, r => Assert.Equal(AdminActions.Note, r.EventType));
+        Assert.Contains(statuses.Rows, r => r.ToStatus == OnboardingStatuses.SubmittedForVerification);
+        Assert.Equal(2, firstPage.Rows.Count);
+        Assert.True(firstPage.TotalCount >= 4);
+        Assert.Single(later.Rows);                                                               // only the 2030 note; the view is left out
+    }
+
+    [SkippableFact]
     public async Task The_dashboard_counts_clients_in_each_state()
     {
         var w = World();

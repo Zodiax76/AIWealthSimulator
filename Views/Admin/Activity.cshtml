@@ -1,0 +1,73 @@
+@model ActivityPageViewModel
+@{
+    ViewData["Title"] = "Activity log";
+    var r = Model.Results;
+    var filtered = Model.ClientId is not null || Model.Kind is { Length: > 0 } || Model.From is not null || Model.To is not null || Model.Views;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Operations</p>
+        <h1 class="page-title mb-0">Activity log</h1>
+        <p class="lead">Every status change, review, assisted edit, client reply, note and export, across all clients. Nothing here can be edited.</p>
+    </div>
+</div>
+<form class="filter-bar" method="get" action="/Admin/Activity" data-auto-submit aria-label="Filter the activity log">
+    <select class="form-select" name="clientId" aria-label="Client">
+        <option value="">All clients</option>
+        @foreach (var c in Model.Clients) { <option value="@c.ClientId" selected="@(Model.ClientId == c.ClientId)">@c.FullName (@c.DemoUcc)</option> }
+    </select>
+    <select class="form-select" name="kind" aria-label="Kind of event">
+        <option value="">All kinds</option>
+        @foreach (var (key, label, _) in ActivityFilter.Kinds) { <option value="@key" selected="@(Model.Kind == key)">@label</option> }
+    </select>
+    <div class="d-flex align-items-center gap-2"><label class="small text-muted-2" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
+    <div class="d-flex align-items-center gap-2"><label class="small text-muted-2" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
+    <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="views" name="views" value="true" checked="@Model.Views" />
+        <label class="form-check-label small" for="views">Include record views</label>
+    </div>
+    <noscript><button class="btn btn-primary" type="submit">Apply</button></noscript>
+    @if (filtered) { <a class="btn btn-ghost btn-sm ms-auto" href="/Admin/Activity"><i class="bi bi-x-circle"></i><span>Clear</span></a> }
+</form>
+
+<section class="panel" aria-label="Events">
+    @if (r.Rows.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyState("clock-history", "No activity matches", "Try another client, kind or date range.", "Clear filters", "/Admin/Activity")' />
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table table-app">
+                <thead><tr><th>When</th><th>Event</th><th>Client</th><th>Details</th><th>By</th></tr></thead>
+                <tbody>
+                    @foreach (var e in r.Rows)
+                    {
+                        var (icon, title, tone) = Ui.Activity(e);
+                        <tr>
+                            <td class="small text-nowrap">@Ui.When(e.CreatedAt)</td>
+                            <td><span class="d-inline-flex align-items-center gap-2"><span class="feed-icon sm @tone" aria-hidden="true"><i class="bi bi-@icon"></i></span><span class="fw-semibold">@title</span></span></td>
+                            <td>@if (e.ClientId is { } cid) { <a href="/Admin/Client/@cid" class="text-decoration-none">@e.ClientName</a><span class="sub-line num">@e.ClientUcc</span> } else { <span class="text-muted-2">—</span> }</td>
+                            <td class="small text-ink-2">@e.Remarks</td>
+                            <td class="small text-nowrap">@e.ActorName<span class="sub-line">@(e.ActorRole == EditorRoles.Admin ? "Operations" : "Client")</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" aria-label="Pages">
+            <span class="small text-muted-2">Showing @((r.PageNumber - 1) * r.PageSize + 1)–@Math.Min(r.PageNumber * r.PageSize, r.TotalCount) of @r.TotalCount</span>
+            @if (r.PageCount > 1)
+            {
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(r.PageNumber == 1 ? "disabled" : "")"><a class="page-link" href="/Admin/Activity?@Model.Query(r.PageNumber - 1)" aria-label="Previous page"><i class="bi bi-chevron-left"></i></a></li>
+                    @for (var n = Math.Max(1, r.PageNumber - 3); n <= Math.Min(r.PageCount, r.PageNumber + 3); n++)
+                    {
+                        <li class="page-item @(n == r.PageNumber ? "active" : "")"><a class="page-link" href="/Admin/Activity?@Model.Query(n)" aria-current="@(n == r.PageNumber ? "page" : null)">@n</a></li>
+                    }
+                    <li class="page-item @(r.PageNumber >= r.PageCount ? "disabled" : "")"><a class="page-link" href="/Admin/Activity?@Model.Query(r.PageNumber + 1)" aria-label="Next page"><i class="bi bi-chevron-right"></i></a></li>
+                </ul>
+            }
+        </nav>
+    }
+</section>

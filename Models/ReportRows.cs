@@ -76,6 +76,46 @@ public record SearchPage<T>(IReadOnlyList<T> Rows, int TotalCount, int PageNumbe
     public int PageCount => PageSize == 0 ? 0 : (TotalCount + PageSize - 1) / PageSize;
 }
 
+/// <summary>
+/// One line of the site-wide activity log: a workflow event (dbo.ClientVerificationHistory, Source "history") or an
+/// admin action (dbo.AdminActivityLog, Source "admin"). EventType is the history event or the admin action.
+/// </summary>
+public class ActivityRecord
+{
+    public string Source { get; set; } = "";
+    public long Id { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int? ClientId { get; set; }
+    public string? ClientName { get; set; }
+    public string? ClientUcc { get; set; }
+    public string EventType { get; set; } = "";
+    public string? SectionCode { get; set; }
+    public string? FromStatus { get; set; }
+    public string? ToStatus { get; set; }
+    /// <summary>The history remark, or the admin action's details.</summary>
+    public string? Remarks { get; set; }
+    public string ActorName { get; set; } = "";
+    public string ActorRole { get; set; } = "";
+}
+
+/// <summary>Activity log filters. Record views (opening a client or a document) are left out unless asked for.</summary>
+public record ActivityFilter(int? ClientId = null, string? Kind = null, DateTime? From = null, DateTime? To = null, bool IncludeViews = false, int PageNumber = 1, int PageSize = 25)
+{
+    public static readonly (string Key, string Label, string[] Types)[] Kinds =
+    [
+        ("status", "Status changes", [HistoryEvents.StatusChanged]),
+        ("review", "Section and document reviews", [HistoryEvents.SectionReviewed, HistoryEvents.DocumentReviewed]),
+        ("assist", "Assisted edits and client replies", [HistoryEvents.AssistedEdit, HistoryEvents.ClientConfirmed, HistoryEvents.ClientDisputed]),
+        ("note", "Notes", [AdminActions.Note]),
+        ("report", "Reports and AI summaries", [AdminActions.ExportedReport, AdminActions.AiSummary]),
+        ("view", "Record views", [AdminActions.ViewedClient, AdminActions.ViewedDocument]),
+    ];
+
+    /// <summary>The event types to show; null means every type.</summary>
+    public string[]? Types => Kinds.FirstOrDefault(k => k.Key == Kind).Types
+        ?? (IncludeViews ? null : Kinds.Where(k => k.Key != "view").SelectMany(k => k.Types).ToArray());
+}
+
 public record TransactionFilter(int ClientId, DateTime? From = null, DateTime? To = null, string? TransactionType = null, int Take = 500);
 
 /// <summary>One AI request (dbo.AIAnalysisLogs).</summary>

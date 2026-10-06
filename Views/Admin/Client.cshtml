@@ -26,6 +26,8 @@
     </div>
     <div class="text-end">
         <span class="pill @Ui.StatusTone(status)">@OnboardingStatuses.Label(status)</span>
+        @{ var unmet = r.Checks.Count(x => !x.Met); }
+        <span class="pill @(unmet == 0 ? "good" : "muted")" data-bs-toggle="tooltip" title="Investment readiness: the server-side checks before investing can be switched on">@(unmet == 0 ? "All readiness checks pass" : $"{unmet} readiness check{(unmet == 1 ? "" : "s")} open")</span>
         <div class="small text-muted-2 mt-1">@r.Score% complete · step @o.CurrentStep of 7</div>
         <div class="mt-2 d-flex gap-2 justify-content-end flex-wrap">
             @if (Model.CanAssist) { <a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@p.ClientId/Kyc">Assist client</a> }
@@ -147,6 +149,13 @@ else if (tab == "onboarding")
     {
         <div class="banner info mb-3"><span>Sections can be reviewed while the application is submitted, in review or waiting for changes. It is now '@OnboardingStatuses.Label(status)'.</span></div>
     }
+    <nav class="section-nav" aria-label="Jump to a section">
+        @foreach (var s in r.Sections.Where(s => s.Applies))
+        {
+            var icon = s.Review.ReviewStatus == ReviewStatuses.Verified ? "check-circle-fill" : s.Review.ReviewStatus == ReviewStatuses.ChangesRequired ? "exclamation-triangle-fill" : "circle";
+            <a href="#@s.Code"><i class="bi bi-@icon" aria-hidden="true"></i>@s.Label<span class="visually-hidden"> (@ReviewStatuses.Label(s.Review.ReviewStatus))</span></a>
+        }
+    </nav>
     <partial name="_ProfileSections" model="new SectionsView(p, r, SectionsMode.Admin, CanReview: Model.CanReviewSections, CanAssist: Model.CanAssist)" />
 }
 else if (tab == "history")

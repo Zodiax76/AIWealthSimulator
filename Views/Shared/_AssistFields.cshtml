@@ -2,7 +2,8 @@
 @* The reason box every assisted change needs (brief §9). Only shown when an admin is editing. *@
 @if (Model.IsAssist)
 {
-    <div class="assist-fields mt-3">
+    <div class="assist-fields mt-3" data-assist-fields>
+        <div class="assist-changes" data-assist-changes hidden aria-live="polite"></div>
         <label class="form-label small fw-semibold" for="assist-@ViewData["FormId"]">Reason for this change (shown to the client and kept in the audit log)</label>
         <textarea class="form-control form-control-sm" id="assist-@ViewData["FormId"]" name="Assist.Reason" rows="2" maxlength="500" required minlength="5"
                   placeholder="For example: the client emailed the corrected details on 25 Sep">@Model.Assist.Reason</textarea>

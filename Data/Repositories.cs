@@ -68,6 +68,8 @@ public interface IAdminRepository
     Task<DashboardCounts> GetDashboardCountsAsync(CancellationToken ct = default);
     Task AddActivityAsync(AdminActivity activity, CancellationToken ct = default);
     Task<List<AdminActivity>> GetActivityAsync(int clientId, int take = 50, CancellationToken ct = default);
+    /// <summary>The activity log across all clients (or one), newest first, one page at a time.</summary>
+    Task<SearchPage<ActivityRecord>> GetActivityFeedAsync(ActivityFilter filter, CancellationToken ct = default);
 }
 
 public interface IInvestmentRepository

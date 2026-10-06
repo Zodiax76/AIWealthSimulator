@@ -18,6 +18,9 @@ public class AdminController(IAdminService admin, IVerificationService verificat
 
     public async Task<IActionResult> Index() => View(await admin.GetDashboardAsync());
 
+    /// <summary>Everything that happened across clients: status changes, reviews, assisted edits, notes and exports.</summary>
+    public async Task<IActionResult> Activity([FromQuery] ActivityPageViewModel filter) => View(await admin.GetActivityPageAsync(filter));
+
     /// <summary>Client search. The filters are in the query string, so a search can be bookmarked or shared with a colleague.</summary>
     public async Task<IActionResult> Clients(ClientSearchViewModel search)
     {

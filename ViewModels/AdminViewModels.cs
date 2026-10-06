@@ -12,6 +12,33 @@ public class AdminDashboardViewModel
     /// <summary>The oldest applications waiting for review, so nobody waits too long.</summary>
     public List<ClientSearchRow> WaitingForReview { get; set; } = [];
     public List<ClientSearchRow> NeedingHelp { get; set; } = [];
+    /// <summary>The last few workflow events and admin actions across all clients (record views left out).</summary>
+    public List<ActivityRecord> RecentActivity { get; set; } = [];
+    public List<AumByAssetClassRow> Aum { get; set; } = [];
+    /// <summary>New registrations in each of the last six months, oldest first (India time).</summary>
+    public List<(string Month, int Count)> RegistrationsByMonth { get; set; } = [];
+    public decimal TotalAum => Aum.Sum(a => a.Aum);
+    public decimal TotalInvested => Aum.Sum(a => a.Invested);
+}
+
+/// <summary>The activity log page: filters from the query string, one page of events, and the clients for the filter.</summary>
+public class ActivityPageViewModel
+{
+    public int? ClientId { get; set; }
+    public string? Kind { get; set; }
+    [DataType(DataType.Date)] public DateTime? From { get; set; }
+    [DataType(DataType.Date)] public DateTime? To { get; set; }
+    public bool Views { get; set; }
+    public int Page { get; set; } = 1;
+    public SearchPage<ActivityRecord> Results { get; set; } = new([], 0, 1, 25);
+    public List<ClientSearchRow> Clients { get; set; } = [];
+
+    /// <summary>From and To are India dates; the log stores UTC.</summary>
+    public ActivityFilter ToFilter() => new(ClientId, ActivityFilter.Kinds.Any(k => k.Key == Kind) ? Kind : null,
+        From?.Date - Services.IndiaTime.Offset, To?.Date.AddDays(1) - Services.IndiaTime.Offset, Views, Math.Max(1, Page), 25);
+
+    public string Query(int page) =>
+        $"clientId={ClientId}&kind={Kind}&from={From:yyyy-MM-dd}&to={To:yyyy-MM-dd}&views={(Views ? "true" : "false")}&page={page}";
 }
 
 /// <summary>The admin search form (bound from the query string) and one page of results.</summary>

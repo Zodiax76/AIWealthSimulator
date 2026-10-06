@@ -47,6 +47,7 @@ public sealed class SearchService(IInvestmentRepository investments, IAdminRepos
         new("Awaiting review", "/Admin/Clients?status=" + OnboardingStatuses.SubmittedForVerification, "inbox", "queue submitted verification pending"),
         new("Changes requested", "/Admin/Clients?status=" + OnboardingStatuses.ChangesRequested, "arrow-counterclockwise", "corrections"),
         new("Investment ready", "/Admin/Clients?status=" + OnboardingStatuses.InvestmentReady, "check2-circle", "activated ready"),
+        new("Activity log", "/Admin/Activity", "clock-history", "audit history events notes reviews assisted"),
         new("Reports", "/Reports/Admin", "bar-chart-line", "aum funnel analytics"),
         new("Profile and settings", "/Account/Profile", "person-gear", "password theme dark mode account settings"),
     ];

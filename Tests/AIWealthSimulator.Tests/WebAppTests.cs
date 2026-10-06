@@ -538,6 +538,33 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task The_admin_dashboard_shows_activity_and_charts_and_the_activity_log_filters_across_clients()
+    {
+        var admin = await AdminAsync();
+        var anita = await ClientIdAsync(admin, "AIW100003");
+
+        var dashboard = await admin.GetAsync("/Admin");
+        var all = WebUtility.HtmlDecode(await admin.GetAsync("/Admin/Activity"));
+        var notes = WebUtility.HtmlDecode(await admin.GetAsync("/Admin/Activity?kind=note"));
+        var forAnita = WebUtility.HtmlDecode(await admin.GetAsync($"/Admin/Activity?clientId={anita}"));
+        var empty = WebUtility.HtmlDecode(await admin.GetAsync("/Admin/Activity?from=2001-01-01&to=2001-01-02"));
+        var detail = WebUtility.HtmlDecode(await admin.GetAsync($"/Admin/Client/{anita}?tab=onboarding"));
+
+        foreach (var heading in new[] { "Recent activity", "Verification status", "New registrations", "Portfolio statistics" }) Assert.Contains(heading, dashboard);
+        Assert.Contains("Status:", all);
+        Assert.Contains(" → ", all);          // the arrow survives (it was once garbled by a wrong-encoding round trip)
+        Assert.DoesNotContain("â", all);
+        Assert.Contains("Anita Desai", forAnita);
+        Assert.DoesNotContain("Rahul Kulkarni", forAnita[forAnita.IndexOf("<tbody>")..]);   // the filter list names everyone
+        Assert.DoesNotContain("Status:", notes);
+        Assert.Contains("No activity matches", empty);
+        Assert.Contains("section-nav", detail);
+        Assert.Contains("readiness check", detail);
+        var client = await ClientAsync();
+        Assert.Equal(HttpStatusCode.Redirect, (await client.Http.GetAsync("/Admin/Activity")).StatusCode);   // clients can't open it
+    }
+
+    [Fact]
     public async Task Gains_and_losses_keep_their_colour_inside_tables()
     {
         // Bootstrap colours every table cell with ".table > :not(caption) > * > *" (one class and one element), which

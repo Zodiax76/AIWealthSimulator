@@ -465,6 +465,38 @@ public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboard
         return Task.CompletedTask;
     }
 
+    public Task<SearchPage<ActivityRecord>> GetActivityFeedAsync(ActivityFilter filter, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var feed = _history.Select(h => new ActivityRecord
+                {
+                    Source = "history", Id = h.Event.HistoryId, CreatedAt = h.Event.CreatedAt, ClientId = h.Event.ClientId, EventType = h.Event.EventType,
+                    SectionCode = h.Event.SectionCode, FromStatus = h.Event.FromStatus, ToStatus = h.Event.ToStatus, Remarks = h.Event.Remarks,
+                    ActorName = NameOf(h.ActorUserId) ?? "", ActorRole = h.Event.ActorRole,
+                })
+                .Concat(_activity.Select(a => new ActivityRecord
+                {
+                    Source = "admin", Id = a.ActivityId, CreatedAt = a.CreatedAt, ClientId = a.ClientId, EventType = a.Action, Remarks = a.Details,
+                    ActorName = NameOf(a.AdminUserId) ?? "", ActorRole = EditorRoles.Admin,
+                }))
+                .Where(r => (filter.ClientId is null || r.ClientId == filter.ClientId)
+                            && (filter.From is null || r.CreatedAt >= filter.From)
+                            && (filter.To is null || r.CreatedAt < filter.To)
+                            && (filter.Types is not { } types || types.Contains(r.EventType)))
+                .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+                .ToList();
+            var page = feed.Skip((Math.Max(1, filter.PageNumber) - 1) * filter.PageSize).Take(filter.PageSize).ToList();
+            foreach (var r in page)
+            {
+                var client = _clients.FirstOrDefault(c => c.ClientId == r.ClientId);
+                r.ClientName = NameOf(client?.UserId);
+                r.ClientUcc = client?.DemoUcc;
+            }
+            return Task.FromResult(new SearchPage<ActivityRecord>(page, feed.Count, Math.Max(1, filter.PageNumber), filter.PageSize));
+        }
+    }
+
     public Task<List<AdminActivity>> GetActivityAsync(int clientId, int take = 50, CancellationToken ct = default)
     {
         lock (_gate)

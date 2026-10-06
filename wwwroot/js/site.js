@@ -316,6 +316,38 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     document.querySelectorAll("[data-goal-preset]").forEach(x => x.classList.toggle("active", x === b));
   }));
 
+  // Assisted edits: every field remembers what the client had. A changed field is highlighted with "Was: ..." under it,
+  // and the reason box lists the changes, so an admin edit never looks like an ordinary one.
+  document.querySelectorAll("[data-assist-fields]").forEach(box => {
+    const form = box.closest("form");
+    const list = box.querySelector("[data-assist-changes]");
+    const fields = [...form.querySelectorAll("input, select, textarea")].filter(f =>
+      f.name && !f.name.startsWith("Assist.") && f.name !== "__RequestVerificationToken" && !["hidden", "file", "submit", "button"].includes(f.type));
+    const text = f => f.type === "checkbox" || f.type === "radio" ? (f.checked ? "Yes" : "No")
+      : f.tagName === "SELECT" ? (f.selectedOptions[0]?.text ?? "") : f.value;
+    const mask = (f, v) => /AccountNumber/i.test(f.name) && v.length > 4 ? "••••" + v.slice(-4) : v;
+    const label = f => (form.querySelector(`label[for="${f.id}"]`)?.textContent || f.name).replace(/\s+/g, " ").trim();
+    fields.forEach(f => f.dataset.original = text(f));
+
+    const update = () => {
+      const changed = [];
+      fields.forEach(f => {
+        const now = text(f), was = f.dataset.original, differs = now !== was;
+        f.classList.toggle("assist-changed", differs);
+        let hint = f.parentElement.querySelector(":scope > .was-hint");
+        if (differs) {
+          if (!hint) { hint = document.createElement("div"); hint.className = "was-hint"; f.insertAdjacentElement("afterend", hint); }
+          hint.textContent = `Was: ${mask(f, was) || "(empty)"}`;
+          if (!/ConfirmAccountNumber/i.test(f.name)) changed.push(`<li><strong>${escapeHtml(label(f))}</strong>: ${escapeHtml(mask(f, was) || "(empty)")} → ${escapeHtml(mask(f, now) || "(empty)")}</li>`);
+        } else hint?.remove();
+      });
+      list.hidden = changed.length === 0;
+      list.innerHTML = `<p class="mb-1 fw-semibold"><i class="bi bi-pencil-square"></i> You are changing ${changed.length} field${changed.length === 1 ? "" : "s"} on the client's behalf</p><ul class="mb-0">${changed.join("")}</ul>`;
+    };
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+  });
+
   // Compare tray on the explorer: shows once something is ticked, allows at most three, compares from two.
   document.querySelectorAll("[data-compare-form]").forEach(form => {
     const tray = form.querySelector("[data-compare-tray]");

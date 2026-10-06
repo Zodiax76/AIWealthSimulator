@@ -9,6 +9,7 @@
                 new("Dashboard", "speedometer2", "/Admin", Is("Admin", "Index")),
                 new("Clients", "people", "/Admin/Clients", Is("Admin", "Clients", "Client") || Is("Assist")),
                 new("Awaiting review", "inbox", "/Admin/Clients?status=" + OnboardingStatuses.SubmittedForVerification, false),
+                new("Activity log", "clock-history", "/Admin/Activity", Is("Admin", "Activity")),
             ]),
             ("Insight",
             [

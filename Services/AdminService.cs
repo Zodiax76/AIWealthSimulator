@@ -8,6 +8,8 @@ public interface IAdminService
 {
     Task<AdminDashboardViewModel> GetDashboardAsync();
     Task<SearchPage<ClientSearchRow>> SearchAsync(ClientSearchCriteria criteria);
+    /// <summary>The site-wide activity log: workflow events and admin actions across clients.</summary>
+    Task<ActivityPageViewModel> GetActivityPageAsync(ActivityPageViewModel page);
     /// <summary>Everything the client detail page shows. Opening it is recorded in the admin activity log.</summary>
     Task<AdminClientDetailViewModel?> GetClientAsync(int clientId, int adminId, string tab);
     Task<DocumentFile?> GetDocumentAsync(int clientId, int documentId, int adminId);
@@ -40,7 +42,26 @@ public sealed class AdminService(
             ByType = await reports.GetClientsByTypeAndStatusAsync(),
             WaitingForReview = [.. waiting.Rows, .. inReview.Rows],
             NeedingHelp = [.. changes.Rows, .. inProgress.Rows],
+            RecentActivity = [.. (await admin.GetActivityFeedAsync(new ActivityFilter(PageSize: 8))).Rows],
+            Aum = await reports.GetAumByAssetClassAsync(),
+            RegistrationsByMonth = await RegistrationsByMonthAsync(),
         };
+    }
+
+    private async Task<List<(string Month, int Count)>> RegistrationsByMonthAsync()
+    {
+        var everyone = await admin.SearchClientsAsync(new ClientSearchCriteria(PageSize: 10_000));
+        var thisMonth = new DateTime(Today.Year, Today.Month, 1);
+        return Enumerable.Range(0, 6).Select(i => thisMonth.AddMonths(i - 5))
+            .Select(m => (m.ToString("MMM yy"), everyone.Rows.Count(c => { var d = c.CreatedAt.Add(IndiaTime.Offset); return d.Year == m.Year && d.Month == m.Month; })))
+            .ToList();
+    }
+
+    public async Task<ActivityPageViewModel> GetActivityPageAsync(ActivityPageViewModel page)
+    {
+        page.Results = await admin.GetActivityFeedAsync(page.ToFilter());
+        page.Clients = [.. (await admin.SearchClientsAsync(new ClientSearchCriteria(SortColumn: "name", SortDescending: false, PageSize: 10_000))).Rows];
+        return page;
     }
 
     public Task<SearchPage<ClientSearchRow>> SearchAsync(ClientSearchCriteria criteria) => admin.SearchClientsAsync(criteria);

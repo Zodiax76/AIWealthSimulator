@@ -53,7 +53,7 @@ public static class Ui
 
     public static string HistoryLabel(VerificationEvent e) => e.EventType switch
     {
-        HistoryEvents.StatusChanged => $"Status: {OnboardingStatuses.Label(e.FromStatus ?? "")} â†’ {OnboardingStatuses.Label(e.ToStatus ?? "")}",
+        HistoryEvents.StatusChanged => $"Status: {OnboardingStatuses.Label(e.FromStatus ?? "")} → {OnboardingStatuses.Label(e.ToStatus ?? "")}",
         HistoryEvents.SectionReviewed => $"{Sections.Label(e.SectionCode ?? "")}: {ReviewStatuses.Label(e.ToStatus ?? "")}",
         HistoryEvents.DocumentReviewed => $"Document {(e.ToStatus ?? "").ToLowerInvariant()}",
         HistoryEvents.AssistedEdit => $"{Sections.Label(e.SectionCode ?? "")} updated by operations",
@@ -61,6 +61,41 @@ public static class Ui
         HistoryEvents.ClientDisputed => $"Client disputed the change to {Sections.Label(e.SectionCode ?? "").ToLowerInvariant()}",
         _ => e.EventType,
     };
+
+    /// <summary>How an activity-log line reads: an icon, a short title and a tone, for workflow events and admin actions alike.</summary>
+    public static (string Icon, string Title, string Tone) Activity(ActivityRecord r)
+    {
+        if (r.Source == "history")
+        {
+            var title = HistoryLabel(new VerificationEvent { EventType = r.EventType, SectionCode = r.SectionCode, FromStatus = r.FromStatus, ToStatus = r.ToStatus });
+            return r.EventType switch
+            {
+                HistoryEvents.StatusChanged => ("arrow-right-circle", title, StatusTone(r.ToStatus)),
+                HistoryEvents.SectionReviewed => ("check2-square", title, StatusTone(r.ToStatus)),
+                HistoryEvents.DocumentReviewed => ("file-earmark-check", title, StatusTone(r.ToStatus)),
+                HistoryEvents.AssistedEdit => ("person-gear", title, "gold"),
+                HistoryEvents.ClientConfirmed => ("hand-thumbs-up", title, "good"),
+                HistoryEvents.ClientDisputed => ("hand-thumbs-down", title, "bad"),
+                _ => ("dot", title, "muted"),
+            };
+        }
+        return r.EventType switch
+        {
+            AdminActions.Note => ("sticky", "Note", "info"),
+            AdminActions.ExportedReport => ("file-earmark-arrow-down", "Exported a report", "muted"),
+            AdminActions.AiSummary => ("stars", "AI summary viewed", "accent"),
+            AdminActions.ViewedClient => ("eye", "Opened the client record", "muted"),
+            AdminActions.ViewedDocument => ("file-earmark", "Opened a document", "muted"),
+            _ => ("dot", r.EventType, "muted"),
+        };
+    }
+
+    /// <summary>"3 days ago", "today", for a UTC time.</summary>
+    public static string Ago(DateTime utc, DateTime nowUtc)
+    {
+        var days = (int)(nowUtc.Add(Services.IndiaTime.Offset).Date - utc.Add(Services.IndiaTime.Offset).Date).TotalDays;
+        return days <= 0 ? "today" : days == 1 ? "yesterday" : days < 60 ? $"{days} days ago" : $"{days / 30} months ago";
+    }
 
     /// <summary>Shows a UTC time from the database as India time.</summary>
     public static string When(DateTime utc) => utc.Add(Services.IndiaTime.Offset).ToString("dd MMM yyyy, HH:mm");

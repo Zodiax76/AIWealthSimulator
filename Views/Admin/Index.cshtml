@@ -1,25 +1,34 @@
 @model AdminDashboardViewModel
 @using System.Text.Json
+@inject TimeProvider Clock
 @{
     ViewData["Title"] = "Operations dashboard";
     ViewData["Charts"] = true;
     var c = Model.Counts;
-    var cards = new (string Label, int Value, string? Status, string Note)[]
+    var now = Clock.GetUtcNow().UtcDateTime;
+    var cards = new (string Label, int Value, string? Status, string Note, string Icon)[]
     {
-        ("Registered clients", c.TotalClients, null, "all demo accounts"),
-        ("Awaiting verification", c.AwaitingVerification, OnboardingStatuses.SubmittedForVerification, "submitted or in review"),
-        ("Incomplete onboarding", c.IncompleteOnboarding, OnboardingStatuses.InProgress, "not started or in progress"),
-        ("Changes requested", c.ChangesRequested, OnboardingStatuses.ChangesRequested, "waiting on the client"),
-        ("Verified", c.Verified, OnboardingStatuses.Verified, "ready to activate"),
-        ("Investment ready", c.InvestmentReady, OnboardingStatuses.InvestmentReady, "investing switched on"),
+        ("Registered clients", c.TotalClients, null, "all demo accounts", "people"),
+        ("Awaiting verification", c.AwaitingVerification, OnboardingStatuses.SubmittedForVerification, "submitted or in review", "inbox"),
+        ("Incomplete onboarding", c.IncompleteOnboarding, OnboardingStatuses.InProgress, "not started or in progress", "hourglass-split"),
+        ("Changes requested", c.ChangesRequested, OnboardingStatuses.ChangesRequested, "waiting on the client", "arrow-counterclockwise"),
+        ("Verified", c.Verified, OnboardingStatuses.Verified, "ready to activate", "patch-check"),
+        ("Investment ready", c.InvestmentReady, OnboardingStatuses.InvestmentReady, "investing switched on", "graph-up-arrow"),
     };
     var types = Model.ByType.GroupBy(r => r.ClientType).Select(g => (Type: ClientTypes.Label(g.Key == "NotChosen" ? null : g.Key), Count: g.Sum(r => r.Clients))).ToList();
+    var statuses = Model.ByType.GroupBy(r => r.Status).Select(g => (Status: g.Key, Count: g.Sum(r => r.Clients)))
+        .OrderBy(s => Array.IndexOf(OnboardingStatuses.All, s.Status)).ToList();
+    string StatusHex(string s) => Ui.StatusTone(s) switch { "good" => "#1baf7a", "info" => "#2a78d6", "warn" => "#eda100", "bad" => "#d9534f", _ => "#9aa5a0" };
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-    <div><p class="eyebrow mb-1">Operations</p><h1 class="h3 mb-0">Dashboard</h1></div>
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Operations</p>
+        <h1 class="page-title mb-0">Dashboard</h1>
+        <p class="lead">Applications waiting for you, clients who may need help, and what happened recently.</p>
+    </div>
     <form action="/Admin/Clients" method="get" class="d-flex gap-2" role="search">
         <label class="visually-hidden" for="q">Search clients</label>
-        <input class="form-control" id="q" name="q" placeholder="UCC, PAN, name, email or mobile" style="min-width: 18rem" />
+        <div class="input-icon"><i class="bi bi-search"></i><input class="form-control" id="q" name="q" placeholder="Search by name, UCC, PAN, email or mobile" style="min-width: 20rem" /></div>
         <button class="btn btn-primary" type="submit">Search</button>
     </form>
 </div>
@@ -28,69 +37,142 @@
     @foreach (var card in cards)
     {
         <a class="kpi" href="/Admin/Clients@(card.Status is null ? "" : "?status=" + card.Status)">
-            <div class="label">@card.Label</div>
+            <div class="label"><i class="bi bi-@card.Icon"></i> @card.Label</div>
             <div class="value">@card.Value</div>
             <div class="note">@card.Note</div>
         </a>
     }
 </div>
 
-<div class="row g-3">
-    <div class="col-lg-6">
-        <div class="panel h-100">
-            <div class="panel-head"><h2>Waiting for review</h2><span class="sub">Oldest first</span></div>
-            @if (Model.WaitingForReview.Count == 0) { <p class="empty mb-0">Nothing waiting. Well done.</p> }
+<div class="row g-3 mb-3">
+    <div class="col-xl-6">
+        <section class="panel h-100" aria-labelledby="waitTitle">
+            <div class="panel-head"><h2 id="waitTitle"><i class="bi bi-inbox text-accent"></i> Waiting for review</h2><span class="sub">Oldest first</span></div>
+            @if (Model.WaitingForReview.Count == 0)
+            {
+                <partial name="_EmptyState" model='new EmptyState("check2-all", "Nothing waiting", "Every submitted application has been reviewed.")' />
+            }
             else
             {
-                <table class="table table-app">
-                    <thead><tr><th>Client</th><th>Type</th><th>Status</th><th class="num">Verified</th></tr></thead>
-                    <tbody>
-                        @foreach (var r in Model.WaitingForReview)
-                        {
-                            <tr><td><a href="/Admin/Client/@r.ClientId?tab=onboarding">@r.FullName</a><div class="small text-muted-2 num">@r.DemoUcc</div></td>
-                                <td>@ClientTypes.Label(r.ClientType)</td><td><span class="pill @Ui.StatusTone(r.Status)">@OnboardingStatuses.Label(r.Status)</span></td>
-                                <td class="num">@r.SectionsVerified / @r.SectionsApplicable</td></tr>
-                        }
-                    </tbody>
-                </table>
+                <div class="table-scroll">
+                    <table class="table table-app">
+                        <thead><tr><th>Client</th><th>Type</th><th>Status</th><th class="num">Verified</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.WaitingForReview)
+                            {
+                                <tr><td><a href="/Admin/Client/@r.ClientId?tab=onboarding" class="fw-semibold text-decoration-none">@r.FullName</a><span class="sub-line num">@r.DemoUcc · registered @Ui.Ago(r.CreatedAt, now)</span></td>
+                                    <td>@ClientTypes.Label(r.ClientType)</td><td><span class="pill @Ui.StatusTone(r.Status)">@OnboardingStatuses.Label(r.Status)</span></td>
+                                    <td class="num">@r.SectionsVerified / @r.SectionsApplicable</td>
+                                    <td class="text-end"><a class="btn btn-sm btn-primary" href="/Admin/Client/@r.ClientId?tab=onboarding">Review</a></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             }
-        </div>
+        </section>
     </div>
-    <div class="col-lg-6">
-        <div class="panel h-100">
-            <div class="panel-head"><h2>May need help</h2><span class="sub">Stuck or asked for changes</span></div>
-            @if (Model.NeedingHelp.Count == 0) { <p class="empty mb-0">No one is stuck.</p> }
+    <div class="col-xl-6">
+        <section class="panel h-100" aria-labelledby="helpTitle">
+            <div class="panel-head"><h2 id="helpTitle"><i class="bi bi-life-preserver text-warning-emphasis"></i> May need help</h2><span class="sub">Stuck or asked for changes</span></div>
+            @if (Model.NeedingHelp.Count == 0)
+            {
+                <partial name="_EmptyState" model='new EmptyState("emoji-smile", "No one is stuck", "Clients in progress or with requested changes will show here.")' />
+            }
             else
             {
-                <table class="table table-app">
-                    <thead><tr><th>Client</th><th>Status</th><th>Step</th><th></th></tr></thead>
-                    <tbody>
-                        @foreach (var r in Model.NeedingHelp)
-                        {
-                            <tr><td><a href="/Admin/Client/@r.ClientId">@r.FullName</a><div class="small text-muted-2 num">@r.DemoUcc</div></td>
-                                <td><span class="pill @Ui.StatusTone(r.Status)">@OnboardingStatuses.Label(r.Status)</span></td>
-                                <td>@r.CurrentStep of 7</td>
-                                <td class="text-end"><a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@r.ClientId/Kyc">Assist</a></td></tr>
-                        }
-                    </tbody>
-                </table>
+                <div class="table-scroll">
+                    <table class="table table-app">
+                        <thead><tr><th>Client</th><th>Status</th><th>Step</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.NeedingHelp)
+                            {
+                                <tr><td><a href="/Admin/Client/@r.ClientId" class="fw-semibold text-decoration-none">@r.FullName</a><span class="sub-line num">@r.DemoUcc</span></td>
+                                    <td><span class="pill @Ui.StatusTone(r.Status)">@OnboardingStatuses.Label(r.Status)</span></td>
+                                    <td>@r.CurrentStep of 7</td>
+                                    <td class="text-end"><a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@r.ClientId/Kyc"><i class="bi bi-person-gear"></i><span>Assist</span></a></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             }
-        </div>
+        </section>
     </div>
-    <div class="col-lg-7">
-        <div class="panel">
-            <div class="panel-head"><h2>Onboarding funnel</h2><span class="sub">Clients who reached each stage</span></div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-xl-8">
+        <section class="panel h-100" aria-labelledby="funnelTitle">
+            <div class="panel-head"><h2 id="funnelTitle">Onboarding funnel</h2><span class="sub">Clients who reached each stage</span></div>
             <div class="chart-box"><canvas role="img" aria-label="Onboarding funnel"
-                data-chart='@JsonSerializer.Serialize(new { type = "bar", fromZero = true, labels = Model.Funnel.Select(f => f.Stage), series = new[] { new { label = "Clients", data = Model.Funnel.Select(f => f.Clients) } } })'></canvas></div>
+                data-chart='@JsonSerializer.Serialize(new { type = "bar", fromZero = true, labels = Model.Funnel.Select(f => f.Stage), series = new[] { new { label = "Clients", data = Model.Funnel.Select(f => f.Clients), colour = "accent" } } })'></canvas></div>
             <table class="table table-app visually-hidden"><caption>Funnel data</caption><tbody>@foreach (var f in Model.Funnel) { <tr><th>@f.Stage</th><td>@f.Clients</td></tr> }</tbody></table>
-        </div>
+        </section>
     </div>
-    <div class="col-lg-5">
-        <div class="panel">
-            <div class="panel-head"><h2>Clients by type</h2></div>
-            <div class="chart-box small"><canvas role="img" aria-label="Clients by type"
-                data-chart='@JsonSerializer.Serialize(new { type = "doughnut", labels = types.Select(t => t.Type), series = new[] { new { label = "Clients", data = types.Select(t => t.Count) } } })'></canvas></div>
-            <ul class="small mt-2 mb-0">@foreach (var t in types) { <li>@t.Type: @t.Count</li> }</ul>
-        </div>
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="statusTitle">
+            <div class="panel-head"><h2 id="statusTitle">Verification status</h2><span class="sub">Every client, right now</span></div>
+            <div class="chart-box small"><canvas role="img" aria-label="Clients by onboarding status"
+                data-chart='@JsonSerializer.Serialize(new { type = "doughnut", legendOff = true, labels = statuses.Select(s => OnboardingStatuses.Label(s.Status)), series = new[] { new { label = "Clients", data = statuses.Select(s => s.Count), colours = statuses.Select(s => StatusHex(s.Status)) } } })'></canvas></div>
+            <ul class="alloc-list mt-3">
+                @foreach (var s in statuses)
+                {
+                    <li><span><span class="swatch" style="background:@StatusHex(s.Status)"></span>@OnboardingStatuses.Label(s.Status)</span><span class="num">@s.Count</span><span></span></li>
+                }
+            </ul>
+        </section>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="regTitle">
+            <div class="panel-head"><h2 id="regTitle">New registrations</h2><span class="sub">Last six months</span></div>
+            <div class="chart-box small"><canvas role="img" aria-label="Registrations by month"
+                data-chart='@JsonSerializer.Serialize(new { type = "bar", fromZero = true, labels = Model.RegistrationsByMonth.Select(m => m.Month), series = new[] { new { label = "Registrations", data = Model.RegistrationsByMonth.Select(m => m.Count), colour = "accent" } } })'></canvas></div>
+            <h3 class="h6 mt-3 mb-2">Clients by type</h3>
+            <div class="d-flex flex-wrap gap-2">@foreach (var t in types) { <span class="pill muted no-dot">@t.Type <strong class="ms-1">@t.Count</strong></span> }</div>
+        </section>
+    </div>
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="aumTitle">
+            <div class="panel-head"><h2 id="aumTitle">Portfolio statistics</h2><a class="sub" href="/Reports/Admin">Reports <i class="bi bi-arrow-right"></i></a></div>
+            <dl class="stat-grid">
+                <div><dt>Assets (simulated)</dt><dd class="num">@Inr.Format(Model.TotalAum)</dd></div>
+                <div><dt>Invested</dt><dd class="num">@Inr.Format(Model.TotalInvested)</dd></div>
+                <div><dt>Unrealised gain</dt><dd class="num @(Model.TotalAum >= Model.TotalInvested ? "gain" : "loss")">@Inr.Format(Model.TotalAum - Model.TotalInvested)</dd></div>
+                <div><dt>Clients investing</dt><dd class="num">@c.InvestmentReady</dd></div>
+            </dl>
+            <ul class="alloc-list mt-3">
+                @foreach (var a in Model.Aum.OrderByDescending(a => a.Aum))
+                {
+                    <li><span><span class="swatch" style="background:@Ui.AssetColor(a.AssetClass)"></span>@a.AssetClass</span><span class="num">@(Model.TotalAum == 0 ? "0" : (a.Aum / Model.TotalAum * 100).ToString("0.0"))%</span><span class="num text-muted-2">@Inr.Compact(a.Aum)</span></li>
+                }
+            </ul>
+        </section>
+    </div>
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="actTitle">
+            <div class="panel-head"><h2 id="actTitle">Recent activity</h2><a class="sub" href="/Admin/Activity">Activity log <i class="bi bi-arrow-right"></i></a></div>
+            @if (Model.RecentActivity.Count == 0)
+            {
+                <partial name="_EmptyState" model='new EmptyState("clock-history", "No activity yet", "Status changes, reviews and notes appear here.")' />
+            }
+            else
+            {
+                <ul class="feed">
+                    @foreach (var e in Model.RecentActivity)
+                    {
+                        var (icon, title, tone) = Ui.Activity(e);
+                        <li>
+                            <span class="feed-icon @tone" aria-hidden="true"><i class="bi bi-@icon"></i></span>
+                            <span class="activity-main">
+                                <span class="title">@title</span>
+                                <span class="sub">@if (e.ClientId is { } cid) { <a href="/Admin/Client/@cid">@e.ClientName</a> <text>·</text> } @e.ActorName · @Ui.When(e.CreatedAt)</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
     </div>
 </div>

@@ -68,6 +68,60 @@ public sealed class AdminRepository(IDb db) : IAdminRepository
         await command.ExecuteNonQueryAsync(ct);
     }
 
+    public async Task<SearchPage<ActivityRecord>> GetActivityFeedAsync(ActivityFilter filter, CancellationToken ct = default)
+    {
+        var types = filter.Types;
+        var typeClause = types is null ? "" : $"AND f.EventType IN ({string.Join(", ", types.Select((_, i) => $"@T{i}"))})";
+        await using var connection = await db.OpenAsync(ct);
+        // Workflow events and admin actions in one list; each part reads its own table, and the paging runs on the union.
+        await using var command = connection.Command($"""
+            WITH feed AS (
+                SELECT CAST('history' AS VARCHAR(10)) AS Source, h.HistoryId AS Id, h.CreatedAt, h.ClientId, h.EventType, h.SectionCode,
+                       h.FromStatus, h.ToStatus, CAST(h.Remarks AS NVARCHAR(1000)) AS Remarks, u.FullName AS ActorName, h.ActorRole
+                FROM dbo.ClientVerificationHistory h
+                JOIN dbo.Users u ON u.UserId = h.ActorUserId
+                UNION ALL
+                SELECT 'admin', a.ActivityId, a.CreatedAt, a.ClientId, a.Action, NULL, NULL, NULL, a.Details, u.FullName, @AdminRole
+                FROM dbo.AdminActivityLog a
+                JOIN dbo.Users u ON u.UserId = a.AdminUserId
+            )
+            SELECT f.Source, f.Id, f.CreatedAt, f.ClientId, f.EventType, f.SectionCode, f.FromStatus, f.ToStatus, f.Remarks, f.ActorName, f.ActorRole,
+                   cu.FullName AS ClientName, c.DemoUcc AS ClientUcc, COUNT(*) OVER () AS TotalCount
+            FROM feed f
+            LEFT JOIN dbo.Clients c ON c.ClientId = f.ClientId
+            LEFT JOIN dbo.Users cu ON cu.UserId = c.UserId
+            WHERE (@ClientId IS NULL OR f.ClientId = @ClientId)
+              AND (@From IS NULL OR f.CreatedAt >= @From)
+              AND (@To IS NULL OR f.CreatedAt < @To)
+              {typeClause}
+            ORDER BY f.CreatedAt DESC, f.Id DESC
+            OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;
+            """);
+        command.AddParam("@AdminRole", SqlDbType.VarChar, EditorRoles.Admin, 10);
+        command.AddParam("@ClientId", SqlDbType.Int, filter.ClientId);
+        command.AddParam("@From", SqlDbType.DateTime2, filter.From);
+        command.AddParam("@To", SqlDbType.DateTime2, filter.To);
+        command.AddParam("@Skip", SqlDbType.Int, (Math.Max(1, filter.PageNumber) - 1) * filter.PageSize);
+        command.AddParam("@Take", SqlDbType.Int, filter.PageSize);
+        for (var i = 0; i < (types?.Length ?? 0); i++) command.AddParam($"@T{i}", SqlDbType.VarChar, types![i], 30);
+
+        await using var r = await command.ExecuteReaderAsync(ct);
+        var rows = new List<ActivityRecord>();
+        var total = 0;
+        while (await r.ReadAsync(ct))
+        {
+            total = r.Int("TotalCount");
+            rows.Add(new ActivityRecord
+            {
+                Source = r.Str("Source"), Id = r.Long("Id"), CreatedAt = r.Date("CreatedAt"), ClientId = r.IntOrNull("ClientId"),
+                EventType = r.Str("EventType"), SectionCode = r.StrOrNull("SectionCode"), FromStatus = r.StrOrNull("FromStatus"), ToStatus = r.StrOrNull("ToStatus"),
+                Remarks = r.StrOrNull("Remarks"), ActorName = r.Str("ActorName"), ActorRole = r.Str("ActorRole"),
+                ClientName = r.StrOrNull("ClientName"), ClientUcc = r.StrOrNull("ClientUcc"),
+            });
+        }
+        return new SearchPage<ActivityRecord>(rows, total, Math.Max(1, filter.PageNumber), filter.PageSize);
+    }
+
     public async Task<List<AdminActivity>> GetActivityAsync(int clientId, int take = 50, CancellationToken ct = default)
     {
         await using var connection = await db.OpenAsync(ct);
