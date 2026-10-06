@@ -1,0 +1,71 @@
+@model ProfilePageViewModel
+@{
+    ViewData["Title"] = "Profile and settings";
+    var u = Model.User;
+    var c = Model.Client;
+    var admin = u.RoleName == Roles.Admin;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Account</p>
+        <h1 class="page-title mb-0">Profile and settings</h1>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <section class="panel mb-3" aria-labelledby="who">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="avatar avatar-lg @(admin ? "admin" : "")" aria-hidden="true">@u.FullName[..1].ToUpperInvariant()</span>
+                <div>
+                    <h2 id="who" class="h5 mb-0">@u.FullName</h2>
+                    <span class="pill @(admin ? "gold" : "accent") mt-1">@(admin ? "Operations (admin)" : "Client")</span>
+                </div>
+            </div>
+            <dl class="facts">
+                <div><dt>Email</dt><dd>@u.Email</dd></div>
+                @if (u.Mobile is { } m) { <div><dt>Mobile</dt><dd class="num">@m</dd></div> }
+                @if (c is not null)
+                {
+                    <div><dt>Client code (UCC)</dt><dd class="num">@c.Client.DemoUcc</dd></div>
+                    <div><dt>Account type</dt><dd>@ClientTypes.Label(c.Client.ClientType)</dd></div>
+                    <div><dt>Status</dt><dd><span class="pill @Ui.StatusTone(c.Onboarding.Status)">@OnboardingStatuses.Label(c.Onboarding.Status)</span></dd></div>
+                    <div><dt>Risk profile</dt><dd>@(c.Client.RiskProfile ?? "Not answered yet")</dd></div>
+                }
+                <div><dt>Member since</dt><dd>@Ui.When(u.CreatedAt)</dd></div>
+                @if (u.LastLoginAt is { } last) { <div><dt>Last sign-in</dt><dd>@Ui.When(last)</dd></div> }
+            </dl>
+            @if (c is not null)
+            {
+                <div class="d-flex gap-2 flex-wrap mt-3">
+                    <a class="btn btn-sm btn-outline-secondary" href="/Onboarding/Review"><i class="bi bi-person-vcard"></i><span>View my application</span></a>
+                    <a class="btn btn-sm btn-outline-secondary" href="/Investment/RiskProfile"><i class="bi bi-speedometer"></i><span>Retake the risk questionnaire</span></a>
+                </div>
+            }
+        </section>
+
+        <section class="panel" aria-labelledby="look">
+            <div class="panel-head"><h2 id="look">Appearance and privacy</h2><span class="sub">Saved in this browser only</span></div>
+            <fieldset class="mb-3">
+                <legend class="form-label">Theme</legend>
+                <div class="d-flex gap-3 flex-wrap">
+                    <div class="form-check"><input class="form-check-input" type="radio" name="theme" id="themeLight" value="light" data-theme-choice /><label class="form-check-label" for="themeLight"><i class="bi bi-sun"></i> Light</label></div>
+                    <div class="form-check"><input class="form-check-input" type="radio" name="theme" id="themeDark" value="dark" data-theme-choice /><label class="form-check-label" for="themeDark"><i class="bi bi-moon-stars"></i> Dark</label></div>
+                    <div class="form-check"><input class="form-check-input" type="radio" name="theme" id="themeSystem" value="system" data-theme-choice /><label class="form-check-label" for="themeSystem"><i class="bi bi-display"></i> Same as this computer</label></div>
+                </div>
+            </fieldset>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="hideAmounts" data-hide-amounts-choice />
+                <label class="form-check-label" for="hideAmounts">Hide amounts (useful when presenting or sharing your screen)</label>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-7">
+        <section class="panel" aria-labelledby="pw">
+            <div class="panel-head"><h2 id="pw">Change password</h2><span class="sub">At least 8 characters, with a letter and a number</span></div>
+            <partial name="_ChangePassword" model="Model.Password" />
+        </section>
+    </div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

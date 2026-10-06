@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Security.Claims;
 using AIWealthSimulator.Data;
 using AIWealthSimulator.Models;
@@ -13,6 +14,13 @@ public interface IAuthService
     /// <summary>Checks the password for a login page that accepts only <paramref name="role"/> (Admin or Client).</summary>
     Task<AuthResult> SignInAsync(string email, string password, string role);
     ClaimsPrincipal CreatePrincipal(User user, int? clientId);
+    /// <summary>Changes the signed-in user's password; the current one must be right.</summary>
+    Task<ServiceResult> ChangePasswordAsync(int userId, string currentPassword, string newPassword);
+    /// <summary>
+    /// Operations resets a client's forgotten password (the simulator sends no email). Returns a one-time temporary
+    /// password to read out to the client, and logs the reset on the client's activity. Only client logins can be reset.
+    /// </summary>
+    Task<(ServiceResult Result, string? TemporaryPassword)> ResetClientPasswordAsync(int clientId, int adminUserId);
 }
 
 public record AuthResult(bool Succeeded, string? Error = null, User? User = null, int? ClientId = null);
@@ -35,7 +43,7 @@ public static class ClaimsPrincipalExtensions
 }
 
 /// <summary>Registration and password checks. The cookie itself is issued by AccountController.</summary>
-public sealed class AuthenticationService(IUserRepository users, IClientRepository clients, IPasswordHasher<User> hasher, TimeProvider clock) : IAuthService
+public sealed class AuthenticationService(IUserRepository users, IClientRepository clients, IAdminRepository admin, IPasswordHasher<User> hasher, TimeProvider clock) : IAuthService
 {
     public const int MaxFailedAttempts = 5;
     public static readonly TimeSpan LockoutPeriod = TimeSpan.FromMinutes(15);
@@ -94,6 +102,35 @@ public sealed class AuthenticationService(IUserRepository users, IClientReposito
 
         var clientId = user.RoleName == Roles.Client ? await clients.GetClientIdForUserAsync(user.UserId) : null;
         return new AuthResult(true, User: user, ClientId: clientId);
+    }
+
+    public async Task<ServiceResult> ChangePasswordAsync(int userId, string currentPassword, string newPassword)
+    {
+        var user = await users.GetByIdAsync(userId);
+        if (user is null) return ServiceResult.Fail("Your account could not be found. Sign in again.");
+        if (hasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword) == PasswordVerificationResult.Failed)
+            return ServiceResult.Fail("Your current password is incorrect.");
+        if (currentPassword == newPassword) return ServiceResult.Fail("Choose a new password that is different from the current one.");
+        await users.UpdatePasswordHashAsync(userId, hasher.HashPassword(user, newPassword));
+        return ServiceResult.Ok;
+    }
+
+    public async Task<(ServiceResult Result, string? TemporaryPassword)> ResetClientPasswordAsync(int clientId, int adminUserId)
+    {
+        var profile = await clients.GetProfileAsync(clientId);
+        var user = profile is null ? null : await users.GetByIdAsync(profile.Client.UserId);
+        if (user is null || user.RoleName != Roles.Client) return (ServiceResult.Fail("Client not found."), null);
+
+        // Easy to read out over the phone: a word, four digits and a symbol (it meets the password rules).
+        string[] words = ["Lotus", "Banyan", "Monsoon", "Saffron", "Peacock", "Harbour", "Summit", "Meadow"];
+        var temporary = $"{words[RandomNumberGenerator.GetInt32(words.Length)]}-{RandomNumberGenerator.GetInt32(1000, 10000)}!";
+        await users.UpdatePasswordHashAsync(user.UserId, hasher.HashPassword(user, temporary));
+        await admin.AddActivityAsync(new AdminActivity
+        {
+            AdminUserId = adminUserId, ClientId = clientId, Action = AdminActions.Note, CreatedAt = Now,
+            Details = "Reset the client's password and gave them a temporary one (the simulator sends no email).",
+        });
+        return (ServiceResult.Ok, temporary);
     }
 
     public ClaimsPrincipal CreatePrincipal(User user, int? clientId)

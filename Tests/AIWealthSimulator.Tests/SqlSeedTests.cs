@@ -93,7 +93,7 @@ public sealed class SqlSeedTests(SeededSqlDatabase database) : IClassFixture<See
         Skip.IfNot(SqlTestDatabase.Available, "SQL Server Express is not reachable.");
         var db = new SqlDb(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:WealthDb"] = database.ConnectionString }).Build());
-        var auth = new Services.AuthenticationService(new UserRepository(db), new ClientRepository(db), new PasswordHasher<User>(), FixedClock.Demo);
+        var auth = new Services.AuthenticationService(new UserRepository(db), new ClientRepository(db), new AdminRepository(db), new PasswordHasher<User>(), FixedClock.Demo);
 
         Assert.True((await auth.SignInAsync("admin@aiwealth.local", DemoSeeder.AdminPassword, Roles.Admin)).Succeeded);
         var priya = await auth.SignInAsync("demo@aiwealth.local", DemoSeeder.ClientPassword, Roles.Client);

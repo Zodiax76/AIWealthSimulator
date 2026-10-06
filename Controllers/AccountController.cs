@@ -1,3 +1,4 @@
+using AIWealthSimulator.Data;
 using AIWealthSimulator.Models;
 using AIWealthSimulator.Services;
 using AIWealthSimulator.ViewModels;
@@ -13,7 +14,7 @@ namespace AIWealthSimulator.Controllers;
 /// Sign-in (a separate page for clients and for admins, brief §4), registration (onboarding step 1) and sign-out.
 /// Passwords are checked by AuthenticationService; this controller only issues and clears the cookie.
 /// </summary>
-public class AccountController(IAuthService auth) : Controller
+public class AccountController(IAuthService auth, IUserRepository users, IClientRepository clients) : Controller
 {
     [HttpGet]
     public IActionResult Login(string? returnUrl = null) => RedirectToAction(nameof(ClientLogin), new { returnUrl });
@@ -77,6 +78,41 @@ public class AccountController(IAuthService auth) : Controller
 
     [HttpGet]
     public IActionResult AccessDenied() => View();
+
+    /// <summary>The simulator sends no email, so a forgotten password is reset by operations (Admin/ResetPassword).</summary>
+    [HttpGet]
+    public IActionResult ForgotPassword() => View();
+
+    /// <summary>Profile and settings: the account, the change-password form, and appearance and privacy choices (kept in the browser).</summary>
+    [HttpGet, Authorize]
+    public async Task<IActionResult> Profile() => await ProfileViewAsync(new ChangePasswordViewModel());
+
+    [HttpPost, Authorize, EnableRateLimiting("login")]
+    public async Task<IActionResult> ChangePassword([Bind(Prefix = "")] ChangePasswordViewModel model)
+    {
+        if (!ModelState.IsValid) return await ProfileViewAsync(model);
+        var result = await auth.ChangePasswordAsync(User.GetUserId(), model.CurrentPassword, model.NewPassword);
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(string.Empty, result.Error!);
+            return await ProfileViewAsync(model);
+        }
+        TempData["Success"] = "Password changed. Use the new one next time you sign in.";
+        return RedirectToAction(nameof(Profile));
+    }
+
+    private async Task<IActionResult> ProfileViewAsync(ChangePasswordViewModel password)
+    {
+        var user = await users.GetByIdAsync(User.GetUserId());
+        if (user is null) return NotFound();
+        var clientId = User.GetClientId();
+        return View("Profile", new ProfilePageViewModel
+        {
+            User = user,
+            Client = clientId is { } id ? await clients.GetProfileAsync(id) : null,
+            Password = new ChangePasswordViewModel { CurrentPassword = "", NewPassword = "", ConfirmNewPassword = "" },
+        });
+    }
 
     private Task SignInCookieAsync(AuthResult result, bool persistent) =>
         HttpContext.SignInAsync(

@@ -54,7 +54,7 @@ public sealed class TestWorld
     public OnboardingService Onboarding => new(S.Clients, S.Onboarding, Clock);
     public VerificationService Verification => new(S.Clients, S.Onboarding, S.Admin, Clock);
     public PortfolioService Portfolio => new(S.Investments, S.Clients, Simulation, Clock);
-    public AuthenticationService Auth => new(S.Users, S.Clients, Hasher, Clock);
+    public AuthenticationService Auth => new(S.Users, S.Clients, S.Admin, Hasher, Clock);
     public AdminService Admin => new(S.Admin, S.Clients, S.Onboarding, S.Reports, S.AiLog, Portfolio, Clock);
     public ReportService Reports => new(S.Clients, S.Onboarding, S.Reports, Portfolio, Clock);
 

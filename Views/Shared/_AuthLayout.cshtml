@@ -1,0 +1,43 @@
+@{
+    Layout = "_Layout";
+    var admin = ViewData["AuthRole"] as string == Roles.Admin;
+}
+@* Sign-in, registration and password help: the product story on the left, the form on the right (one column on phones). *@
+<div class="auth-shell @(admin ? "admin" : "")">
+    <aside class="auth-story" aria-label="About AI Wealth Simulator">
+        @if (admin)
+        {
+            <span class="role-tag admin"><i class="bi bi-shield-lock"></i> Operations console</span>
+            <h2>Verify with confidence. Every decision on the record.</h2>
+            <ul class="story-points">
+                <li><i class="bi bi-ui-checks"></i><span><strong>Section-by-section review</strong>KYC, details, nominees, bank and documents, each verified or sent back with a remark.</span></li>
+                <li><i class="bi bi-person-gear"></i><span><strong>Assisted onboarding</strong>Help a stuck client; every changed field, reason and time is logged.</span></li>
+                <li><i class="bi bi-check2-circle"></i><span><strong>Server-side readiness</strong>Investing opens only when every check passes.</span></li>
+            </ul>
+        }
+        else
+        {
+            <span class="role-tag"><i class="bi bi-stars"></i> Educational wealth platform</span>
+            <h2>Understand your wealth. Make smarter decisions.</h2>
+            <ul class="story-points">
+                <li><i class="bi bi-person-check"></i><span><strong>A realistic onboarding</strong>Seven steps, saved as you go, reviewed by operations.</span></li>
+                <li><i class="bi bi-graph-up-arrow"></i><span><strong>Funds, stocks and SIPs</strong>Invest on synthetic prices with real portfolio maths.</span></li>
+                <li><i class="bi bi-chat-square-text"></i><span><strong>An AI that explains</strong>Private, on this computer, and every figure is traceable.</span></li>
+            </ul>
+            <div class="mini-preview" aria-hidden="true">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div><div class="small opacity-75">Portfolio value</div><div class="fs-4 fw-bold num">₹8,42,650</div></div>
+                    <span class="mini-delta">+16.2%</span>
+                </div>
+                <svg viewBox="0 0 240 60" class="mini-spark"><path d="M0 48 L20 44 L40 46 L60 38 L80 40 L100 30 L120 33 L140 24 L160 26 L180 17 L200 19 L220 10 L240 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" /></svg>
+                <div class="alloc-bar"><span style="width:52%;background:#7aa7f0"></span><span style="width:30%;background:#5fd3a4"></span><span style="width:11%;background:#f6c25c"></span><span style="width:7%;background:#f3a3c4"></span></div>
+                <div class="small opacity-75 mt-2">Sample figures for illustration</div>
+            </div>
+        }
+        <p class="story-foot"><i class="bi bi-shield-check"></i> Simulation only: synthetic data, no real money, orders or KYC.</p>
+    </aside>
+    <section class="auth-form">
+        @RenderBody()
+    </section>
+</div>
+@section Scripts { @await RenderSectionAsync("Scripts", required: false) }

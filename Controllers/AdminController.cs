@@ -12,7 +12,7 @@ namespace AIWealthSimulator.Controllers;
 /// every rule is enforced in VerificationService; a disabled button only saves a click.
 /// </summary>
 [Authorize(Roles = Roles.Admin)]
-public class AdminController(IAdminService admin, IVerificationService verification) : Controller
+public class AdminController(IAdminService admin, IVerificationService verification, IAuthService auth) : Controller
 {
     private int AdminId => User.GetUserId();
 
@@ -76,6 +76,15 @@ public class AdminController(IAdminService admin, IVerificationService verificat
     [HttpPost]
     public async Task<IActionResult> AddNote(int id, string note) =>
         Back(id, await verification.AddNoteAsync(id, note, AdminId), "Note added.", "activity");
+
+    /// <summary>A client forgot their password: a one-time temporary password, shown to this admin once (TempData) and never stored in clear.</summary>
+    [HttpPost]
+    public async Task<IActionResult> ResetPassword(int id)
+    {
+        var (result, temporary) = await auth.ResetClientPasswordAsync(id, AdminId);
+        if (temporary is not null) TempData["TemporaryPassword"] = temporary;
+        return Back(id, result, "Password reset. The client's old password no longer works.", "overview");
+    }
 
     private IActionResult Back(int id, ServiceResult result, string success, string tab, string? anchor = null)
     {

@@ -29,10 +29,25 @@
         <div class="small text-muted-2 mt-1">@r.Score% complete · step @o.CurrentStep of 7</div>
         <div class="mt-2 d-flex gap-2 justify-content-end flex-wrap">
             @if (Model.CanAssist) { <a class="btn btn-sm btn-outline-warning" href="/Admin/Assist/@p.ClientId/Kyc">Assist client</a> }
-            <a class="btn btn-sm btn-outline-secondary" href="/Reports/Admin/@p.ClientId">Reports</a>
+            <a class="btn btn-sm btn-outline-secondary" href="/Reports/Admin/@p.ClientId"><i class="bi bi-file-earmark-bar-graph"></i><span>Reports</span></a>
+            <form action="/Admin/ResetPassword" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@p.ClientId" />
+                <button type="submit" class="btn btn-sm btn-outline-secondary" data-confirm="Reset @p.Client.FullName's password? Their current password stops working, and you'll see a temporary one to read out to them.">
+                    <i class="bi bi-key"></i><span>Reset password</span>
+                </button>
+            </form>
         </div>
     </div>
 </div>
+
+@if (TempData["TemporaryPassword"] is string temporary)
+{
+    <div class="banner warn mb-3" role="status">
+        <span><i class="bi bi-key-fill"></i> <strong>Temporary password for @p.Client.FullName:</strong> <code class="fs-6" data-temporary-password>@temporary</code>
+            <br /><span class="small">Read it out to the client now: it won't be shown again. Ask them to choose their own under Profile and settings.</span></span>
+    </div>
+}
 
 <nav class="tabs" aria-label="Client record">
     @foreach (var t in tabs)

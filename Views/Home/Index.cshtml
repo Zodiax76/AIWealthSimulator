@@ -1,65 +1,105 @@
 @{
-    ViewData["Title"] = "Welcome";
+    ViewData["Title"] = "Understand your wealth";
+    (string Icon, string Title, string Text)[] features =
+    [
+        ("pie-chart", "Portfolio intelligence", "Value, invested amount, returns, XIRR and allocation, worked out on the server from every dated transaction."),
+        ("stars", "AI insights", "A health check of your portfolio, your top contributors and what needs attention, in plain language."),
+        ("activity", "Risk analysis", "A riskometer for every fund, a risk questionnaire, and stress tests that replay a 2008-style crash on your holdings."),
+        ("bullseye", "Goal planning", "Monte Carlo projections over 2,000 market paths show your chance of reaching each goal, and the SIP that gets you to 80%."),
+        ("graph-up-arrow", "Mutual fund simulation", "Twelve fictional funds and fifteen fictional stocks with three years of synthetic prices. Buy, redeem and run SIPs."),
+        ("patch-check", "Explainable AI", "The assistant runs privately on this computer and only explains numbers the simulator calculated. You can open every source."),
+    ];
 }
-<section class="hero pb-3">
-    <p class="eyebrow">Educational mutual-fund simulator · synthetic data only</p>
-    <h1>Open an account, get verified, and learn to invest without risking a rupee.</h1>
-    <p class="lead mt-3">Go through a realistic seven-step onboarding for an Individual, Joint, NRE/NRO or Minor account. Operations reviews
-        every section, helps when you get stuck, and switches on investing once everything checks out. Then build a portfolio of
-        demo mutual funds, run SIPs and ask the private AI assistant to explain it all.</p>
-</section>
-
-<section class="portal-cards mb-4" aria-label="Sign in">
-    <div class="portal-card">
-        <span class="icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
-        </span>
-        <h2>Client</h2>
-        <p class="mb-1 text-muted-2">Open a demo account, complete onboarding, and use the simulated investment portal and AI assistant.</p>
-        <ul>
-            <li>Seven-step onboarding with your progress saved</li>
-            <li>See exactly what operations needs from you</li>
-            <li>Simulated buying, redeeming, SIPs and reports</li>
-        </ul>
-        <div class="d-flex gap-2 flex-wrap mt-2">
-            <a class="btn btn-primary" asp-controller="Account" asp-action="ClientLogin">Client login</a>
-            <a class="btn btn-outline-primary" asp-controller="Account" asp-action="Register">Open a demo account</a>
+<section class="landing-hero">
+    <div class="row g-5 align-items-center">
+        <div class="col-lg-6">
+            <span class="role-tag"><i class="bi bi-mortarboard"></i> Educational wealth simulator · synthetic data only</span>
+            <h1 class="display-title mt-3">Understand your wealth.<br /><span class="text-accent">Powered by explainable AI.</span></h1>
+            <p class="lead mt-3">Open an account, get verified by operations, and build a portfolio of funds and stocks, with an AI assistant
+                that explains every number. Everything is simulated, so you learn without risking a rupee.</p>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <a class="btn btn-primary btn-lg" href="#features">Explore the platform <i class="bi bi-arrow-down"></i></a>
+                <a class="btn btn-outline-secondary btn-lg" asp-controller="Account" asp-action="ClientLogin"><i class="bi bi-person"></i><span>Client login</span></a>
+                <a class="btn btn-outline-warning btn-lg" asp-controller="Account" asp-action="AdminLogin"><i class="bi bi-shield-lock"></i><span>Admin login</span></a>
+            </div>
+            <ul class="trust-row mt-4">
+                <li><i class="bi bi-shield-check"></i> No real money or orders</li>
+                <li><i class="bi bi-cpu"></i> Private AI on this computer</li>
+                <li><i class="bi bi-database-lock"></i> Synthetic data only</li>
+            </ul>
+        </div>
+        <div class="col-lg-6">
+            @* A preview drawn in HTML, with sample figures. *@
+            <div class="product-preview" aria-label="Preview of the client dashboard with sample figures" role="img">
+                <div class="pp-bar"><span></span><span></span><span></span><em>Dashboard preview · sample figures</em></div>
+                <div class="pp-body">
+                    <div class="pp-kpis">
+                        <div class="pp-kpi main"><small>Current value</small><strong>₹8,42,650</strong><span class="up">+₹1,17,650 · +16.2%</span></div>
+                        <div class="pp-kpi"><small>Invested</small><strong>₹7,25,000</strong><span>5 funds · 2 SIPs</span></div>
+                    </div>
+                    <svg viewBox="0 0 400 120" class="pp-chart" aria-hidden="true">
+                        <defs><linearGradient id="ppFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28" /><stop offset="1" stop-color="var(--accent)" stop-opacity="0" /></linearGradient></defs>
+                        <path d="M0 96 L30 92 L60 94 L90 82 L120 85 L150 70 L180 74 L210 60 L240 63 L270 48 L300 52 L330 36 L360 38 L400 22 L400 120 L0 120 Z" fill="url(#ppFill)" />
+                        <path d="M0 96 L30 92 L60 94 L90 82 L120 85 L150 70 L180 74 L210 60 L240 63 L270 48 L300 52 L330 36 L360 38 L400 22" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" />
+                        <path d="M0 98 L400 70" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4" fill="none" />
+                    </svg>
+                    <div class="alloc-bar"><span style="width:52%;background:var(--asset-equity)"></span><span style="width:30%;background:var(--asset-debt)"></span><span style="width:11%;background:var(--asset-gold)"></span><span style="width:7%;background:var(--asset-liquid)"></span></div>
+                    <div class="pp-insight"><span class="ai-mark"><i class="bi bi-stars"></i></span><p><strong>AI insight.</strong> Equity is 52% of this sample portfolio, and the Flexi Cap fund added the most to its returns. Every figure links to the calculation behind it.</p></div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="portal-card admin">
-        <span class="icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
-        </span>
-        <h2>Admin (operations)</h2>
-        <p class="mb-1 text-muted-2">Search clients, review each onboarding section, help clients who are stuck, and approve investment readiness.</p>
-        <ul>
-            <li>Dashboard of applications waiting for you</li>
-            <li>Assist clients, with every change logged</li>
-            <li>Server-side readiness checks before approval</li>
-        </ul>
-        <div class="mt-2"><a class="btn btn-outline-primary" asp-controller="Account" asp-action="AdminLogin">Admin login</a></div>
+</section>
+
+<section id="features" class="landing-section" aria-labelledby="featuresTitle">
+    <p class="eyebrow">What you can do</p>
+    <h2 id="featuresTitle" class="section-title">A complete wealth journey, explained at every step</h2>
+    <div class="feature-grid">
+        @foreach (var (icon, title, text) in features)
+        {
+            <article class="feature-card">
+                <span class="feature-icon"><i class="bi bi-@icon"></i></span>
+                <h3>@title</h3>
+                <p>@text</p>
+            </article>
+        }
     </div>
 </section>
 
-<section class="row g-4 mt-1">
-    <div class="col-md-6 col-lg-3 feature">
-        <span class="n">ONBOARDING</span>
-        <strong>Four client types, seven steps</strong>
-        <span class="text-muted-2">KYC, personal details, joint holders, NRI details or a guardian, nominees, bank and documents, each with its own rules.</span>
+<section class="landing-section" aria-labelledby="howTitle">
+    <p class="eyebrow">How it works</p>
+    <h2 id="howTitle" class="section-title">Three steps, like a real platform</h2>
+    <ol class="how-steps">
+        <li><span class="n">01</span><h3>Open an account</h3><p>Seven-step onboarding for an individual, joint, NRE/NRO or minor account, with your progress saved as you go.</p></li>
+        <li><span class="n">02</span><h3>Get verified</h3><p>Operations reviews each section, asks for corrections or helps you fill it in, and switches on investing when every check passes.</p></li>
+        <li><span class="n">03</span><h3>Invest and learn</h3><p>Buy funds and stocks, run SIPs, plan goals and stress-test your portfolio, with the AI explaining what it all means.</p></li>
+    </ol>
+</section>
+
+<section class="landing-section" aria-labelledby="doorsTitle">
+    <p class="eyebrow">Choose your door</p>
+    <h2 id="doorsTitle" class="section-title">Separate sign-in for clients and operations</h2>
+    <div class="portal-cards">
+        <div class="portal-card">
+            <span class="icon" aria-hidden="true"><i class="bi bi-person fs-5"></i></span>
+            <h3 class="h5 fw-bold mb-0">Client</h3>
+            <p class="mb-1 text-muted-2">Open a demo account, complete onboarding, and use the simulated investment portal and AI assistant.</p>
+            <div class="d-flex gap-2 flex-wrap mt-2">
+                <a class="btn btn-primary" asp-controller="Account" asp-action="ClientLogin">Client login</a>
+                <a class="btn btn-outline-primary" asp-controller="Account" asp-action="Register">Open a demo account</a>
+            </div>
+        </div>
+        <div class="portal-card admin">
+            <span class="icon" aria-hidden="true"><i class="bi bi-shield-lock fs-5"></i></span>
+            <h3 class="h5 fw-bold mb-0">Admin (operations)</h3>
+            <p class="mb-1 text-muted-2">Search clients, review each onboarding section, help clients who are stuck, and approve investment readiness.</p>
+            <div class="mt-2"><a class="btn btn-outline-warning" asp-controller="Account" asp-action="AdminLogin">Admin login</a></div>
+        </div>
     </div>
-    <div class="col-md-6 col-lg-3 feature">
-        <span class="n">VERIFICATION</span>
-        <strong>Every section reviewed</strong>
-        <span class="text-muted-2">Operations verifies or sends back each section with remarks, and nothing opens until the readiness check passes on the server.</span>
-    </div>
-    <div class="col-md-6 col-lg-3 feature">
-        <span class="n">SIMULATOR</span>
-        <strong>Synthetic NAVs, real maths</strong>
-        <span class="text-muted-2">Buy, redeem and run SIPs at each day's synthetic NAV, with average-cost P&amp;L, goal projections and stress tests.</span>
-    </div>
-    <div class="col-md-6 col-lg-3 feature">
-        <span class="n">PRIVATE AI</span>
-        <strong>Explains, never decides</strong>
-        <span class="text-muted-2">A local AI on this PC explains your figures using the simulator's own calculations. It can't place orders or approve anything.</span>
-    </div>
+</section>
+
+<section class="landing-disclaimer" role="note">
+    <i class="bi bi-info-circle"></i>
+    <p><strong>An educational simulation, not a financial service.</strong> AI Wealth Simulator uses synthetic people, funds and prices. It doesn't
+        execute real transactions, verify real identities or give investment advice. Past returns, especially synthetic ones, don't predict future ones.</p>
 </section>

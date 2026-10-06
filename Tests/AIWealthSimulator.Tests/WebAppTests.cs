@@ -372,6 +372,72 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Matches("class=\"toast show app-toast good\"[^>]*>\\s*<div class=\"toast-body\">.*Toast test goal", page.Replace("\r", "").Replace("\n", " "));
     }
 
+    private async Task<(Browser Client, string Email)> NewClientAsync(string password = "Demo@1234")
+    {
+        var email = $"pw{Guid.NewGuid():N}"[..14] + "@test.local";
+        var client = Browser.Open(app);
+        var registered = await client.PostAsync("/Account/Register", "/Account/Register", new()
+        {
+            ["FullName"] = "Kavya Iyer", ["Email"] = email, ["Mobile"] = "9876512345", ["Password"] = password, ["ConfirmPassword"] = password,
+        });
+        Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
+        return (client, email);
+    }
+
+    [Fact]
+    public async Task A_client_changes_their_password_on_the_profile_page_and_a_wrong_current_password_is_refused()
+    {
+        var (client, email) = await NewClientAsync();
+        var profile = await client.GetAsync("/Account/Profile");
+        Assert.Contains("Change password", profile);
+        Assert.Contains("data-theme-choice", profile);
+        Assert.Contains("data-hide-amounts-choice", profile);
+
+        var wrong = await client.PostAndFollowAsync("/Account/Profile", "/Account/ChangePassword", new()
+        {
+            ["CurrentPassword"] = "Wrong@1234", ["NewPassword"] = "Fresh@5678", ["ConfirmNewPassword"] = "Fresh@5678",
+        });
+        Assert.Contains("current password is incorrect", wrong);
+
+        var changed = await client.PostAndFollowAsync("/Account/Profile", "/Account/ChangePassword", new()
+        {
+            ["CurrentPassword"] = "Demo@1234", ["NewPassword"] = "Fresh@5678", ["ConfirmNewPassword"] = "Fresh@5678",
+        });
+        Ok(changed);
+        Assert.Contains("Password changed", changed);
+
+        await Browser.Open(app).SignInAsync(email, "Fresh@5678");
+        var old = await Browser.Open(app).PostAndFollowAsync("/Account/ClientLogin", "/Account/ClientLogin", new() { ["Email"] = email, ["Password"] = "Demo@1234" });
+        Assert.Contains("Email or password is incorrect", old);
+    }
+
+    [Fact]
+    public async Task An_admin_resets_a_clients_password_once_and_the_reset_is_logged()
+    {
+        var (_, email) = await NewClientAsync();
+        var admin = await AdminAsync();
+        var id = await ClientIdAsync(admin, email);
+
+        var page = WebUtility.HtmlDecode(await admin.PostAndFollowAsync($"/Admin/Client/{id}", "/Admin/ResetPassword", new() { ["id"] = $"{id}" }));
+        var temporary = TemporaryPassword().Match(page).Groups[1].Value;
+
+        Assert.False(string.IsNullOrEmpty(temporary), Browser.Excerpt(page));
+        await Browser.Open(app).SignInAsync(email, temporary);
+        Assert.Contains("Reset the client's password", WebUtility.HtmlDecode(await admin.GetAsync($"/Admin/Client/{id}?tab=activity")));
+        Assert.DoesNotContain(temporary, await admin.GetAsync($"/Admin/Client/{id}"));   // shown once, never again
+    }
+
+    [Fact]
+    public async Task Forgot_password_explains_how_to_get_back_in_without_sending_any_email()
+    {
+        var page = WebUtility.HtmlDecode(await Browser.Open(app).GetAsync("/Account/ForgotPassword"));
+        var login = await Browser.Open(app).GetAsync("/Account/ClientLogin");
+
+        Assert.Contains("doesn't send email", page);
+        Assert.Contains("operations", page);
+        Assert.Contains("/Account/ForgotPassword", login);
+    }
+
     [Fact]
     public async Task Gains_and_losses_keep_their_colour_inside_tables()
     {
@@ -683,6 +749,9 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
 
     [GeneratedRegex("name=\"batchId\" value=\"([0-9a-f-]+)\"")]
     private static partial Regex BatchId();
+
+    [GeneratedRegex("data-temporary-password>([^<]+)<")]
+    private static partial Regex TemporaryPassword();
 }
 
 /// <summary>The real app with the login rate limit at its configured strength, turned down to 3 a minute.</summary>
