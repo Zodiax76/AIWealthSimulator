@@ -262,7 +262,8 @@ risk, a crash, "What should I invest in?", SIP what-ifs, "What is ...?") and ans
 else gets the portfolio notes and a list of what it can answer. Every answer shows which mode produced it (R1.6, R12.6, [ADR-006](../decisions/ADR-006-private-local-model.md)).
 
 **Q42. Why 7B and not 3B?**
-I measured it. On an 80-question evaluation with known correct answers, 7B passed 72.5% and 3B 61.2%. 3B is about three
+I measured it. On an 80-question evaluation with known correct answers, 7B passed 72.5% and 3B 61.2%. (On the
+current 84 questions 7B passes 67.9%; see Q64.) 3B is about three
 times faster, so it's the option for a slow PC ([docs/ai-eval](../ai-eval/README.md)).
 
 **Q43. What is the scenario simulator?**
@@ -277,7 +278,7 @@ nothing else. Every AI call is logged in `AIAnalysisLogs` with the feature, the 
 ## 9. Testing
 
 **Q45. How did you test it?**
-438 automated xUnit tests, all passing. They fall into five layers:
+445 automated xUnit tests, all passing. They fall into five layers:
 - Rule tests: status machine, requirements matrix, readiness, trade maths, CSV, the suggestion rules, and (1.3) XIRR,
   the value chart, the health score, the fund perspective, goal cards and the SIP needed for a target.
 - Workflow contract tests: each scenario runs on both the in-memory store and a real SQL Server test database.
@@ -434,3 +435,14 @@ The brief rules out a SPA framework, and the existing Razor views, validation, a
 the HTML would all have had to be rewritten. Bootstrap 5.3 plus one token stylesheet gives the same look. Fonts
 and icons from a CDN would need exceptions in the CSP, wouldn't load offline from the exe, and would tell a third
 party who is using the app, so Inter and Bootstrap Icons are copied into `wwwroot/lib` with their licences (ADR-011).
+
+**Q64. Did the evaluation ever catch something going wrong?**
+Yes. On 7 Oct 2026 the 7B model scored 46 of 84, down from 58 of 80 two weeks before, and goal planning fell to 0 of
+12. The report showed why: since the evaluation moved to the seeded demo household, Priya's goals have ids 214 and
+215, and the model guessed an id instead of reading it from `get_portfolio`. The tool answered "Unknown goal_id" and
+the model asked the client to choose rather than trying again. I didn't change the prompt or the model. I made the
+tool forgiving: `project_goal` also finds a goal by words from its name ("retirement" finds "Retire at 55"), and
+every rupee figure it returns has a written-out twin, because the model had turned ₹4.28 Cr into ₹42.81 Cr. Each
+change has unit tests. The rerun passed 57 of 84 (67.9%), with goal planning at 75%. Both reports are kept, so the
+before and after can be compared.
+

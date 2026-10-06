@@ -199,11 +199,11 @@ place. The reasons, and the alternatives that were turned down, are in
 | Command | What it does |
 |---|---|
 | `dotnet build AIWealthSimulator.slnx` | Builds the app, launcher and tests. Warnings fail the build. |
-| `dotnet test AIWealthSimulator.slnx` | Runs 438 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
+| `dotnet test AIWealthSimulator.slnx` | Runs 445 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
 | `dotnet run` | Starts the site. |
 | `.\build-exe.ps1` | Runs the tests, then builds `dist\AIWealthSimulator.exe` and `dist\server\`. `-SkipTests` skips the tests. |
 | `.\LocalAI\start-ai.ps1` / `stop-ai.ps1` | Starts or stops AIWealth Advisor. |
-| `.\LocalAI\run-eval.ps1` | Scores the local models on 80 questions. Reports go to `docs\ai-eval\`. |
+| `.\LocalAI\run-eval.ps1` | Scores the local models on 84 questions. Reports go to `docs\ai-eval\`. |
 | `GET /health` · `GET /health/details` | Liveness check · data mode and local AI status. |
 
 ## Project structure

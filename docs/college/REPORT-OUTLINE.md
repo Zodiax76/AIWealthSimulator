@@ -120,7 +120,7 @@ Keep listings short (10–20 lines) and put full scripts in the appendix.
    ([TEST-CASES.md](TEST-CASES.md)).
 3. Results: 379 automated tests passing; the end-to-end workflow test (R16.1), which includes an assisted edit and
    an AI question.
-4. AI evaluation: 80 questions with known answers, 7B at 72.5% against 3B at 61.2%, and what the failures were
+4. AI evaluation: questions with known answers. 7B at 72.5% against 3B at 61.2% on 80 questions (26 Sep); 7B at 54.8%, then 67.9% after a tool fix, on 84 questions (7 Oct); and what the failures were
    ([docs/ai-eval](../ai-eval/README.md)).
 5. Security checks: access to another client's data by changing the URL, forms without an antiforgery token, uploads with a
    wrong file type.
