@@ -17,6 +17,15 @@
 
   if (read("aiw-hide-amounts") === "1") root.classList.add("hide-amounts");
 
+  // Another tab (or the Arthya demo page) changed a setting: follow it here too, so every open page stays in step.
+  window.addEventListener("storage", e => {
+    if (e.key === "aiw-theme" || e.key === null) { apply(); window.dispatchEvent(new Event("aiw:theme")); }
+    if (e.key === "aiw-hide-amounts" || e.key === null) {
+      root.classList.toggle("hide-amounts", read("aiw-hide-amounts") === "1");
+      window.dispatchEvent(new Event("aiw:amounts"));
+    }
+  });
+
   window.AIW = {
     theme: choice,
     setTheme(value) {

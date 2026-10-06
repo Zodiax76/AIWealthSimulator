@@ -20,7 +20,9 @@ CREATE OR ALTER PROCEDURE dbo.usp_SearchClients
     @SortDescending  BIT           = 1,
     @PageNumber      INT           = 1,
     @PageSize        INT           = 20,
-    @TotalCount      INT           OUTPUT
+    @TotalCount      INT           OUTPUT,
+    @CreatedFrom     DATETIME2(0)  = NULL,   -- registered on or after (UTC)
+    @CreatedBefore   DATETIME2(0)  = NULL    -- registered before (UTC)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -45,11 +47,15 @@ BEGIN
            OR EXISTS (SELECT 1 FROM dbo.ClientHolders h
                       WHERE h.ClientId = c.ClientId AND (h.PanDemo = UPPER(@SearchText) OR h.FullName LIKE @Like)))
       AND (@ClientType IS NULL OR c.ClientType = @ClientType)
-      AND (@Status IS NULL OR o.Status = @Status);
+      AND (@Status IS NULL OR o.Status = @Status
+           -- 'AwaitingReview' is a filter, not a status: submitted or in review, as the dashboard counts them
+           OR (@Status = 'AwaitingReview' AND o.Status IN ('SubmittedForVerification', 'VerificationInProgress')))
+      AND (@CreatedFrom IS NULL OR c.CreatedAt >= @CreatedFrom)
+      AND (@CreatedBefore IS NULL OR c.CreatedAt < @CreatedBefore);
 
     SET @TotalCount = @@ROWCOUNT;
 
-    SELECT c.ClientId, c.DemoUcc, u.FullName, u.Email, u.Mobile, c.ClientType, c.CreatedAt, o.Status, o.CurrentStep,
+    SELECT c.ClientId, c.DemoUcc, u.FullName, u.Email, u.Mobile, c.ClientType, c.CreatedAt, o.Status, o.CurrentStep, o.SubmittedAt,
            (SELECT TOP (1) h.PanDemo FROM dbo.ClientHolders h WHERE h.ClientId = c.ClientId AND h.HolderRole = 'Primary') AS PrimaryPan,
            r.SectionsVerified, r.SectionsApplicable, r.SectionsNeedingChanges,
            CAST(CASE WHEN o.Status = 'InvestmentReady' THEN 1 ELSE 0 END AS BIT) AS IsInvestmentReady

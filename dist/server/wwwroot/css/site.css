@@ -142,7 +142,26 @@ code { color: var(--accent); }
 }
 .btn-outline-danger {
   --bs-btn-color: var(--bad); --bs-btn-border-color: var(--bad); --bs-btn-bg: var(--surface);
-  --bs-btn-hover-bg: var(--bad); --bs-btn-hover-border-color: var(--bad); --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--bad); --bs-btn-hover-border-color: var(--bad); --bs-btn-hover-color: var(--surface);
+}
+/* Bootstrap's own status colours, mapped to the tokens so they follow the theme and keep 4.5:1 in light and dark */
+.text-danger { color: var(--bad) !important; }
+.text-success { color: var(--good) !important; }
+.text-warning-emphasis { color: var(--warn) !important; }
+.btn-success {
+  --bs-btn-bg: var(--good); --bs-btn-border-color: var(--good); --bs-btn-color: var(--surface);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--good) 85%, var(--ink)); --bs-btn-hover-border-color: var(--good); --bs-btn-hover-color: var(--surface);
+  --bs-btn-active-bg: color-mix(in srgb, var(--good) 80%, var(--ink)); --bs-btn-active-color: var(--surface);
+  --bs-btn-disabled-bg: var(--good); --bs-btn-disabled-color: var(--surface);
+}
+.btn-outline-success {
+  --bs-btn-color: var(--good); --bs-btn-border-color: var(--good); --bs-btn-bg: var(--surface);
+  --bs-btn-hover-bg: var(--good); --bs-btn-hover-border-color: var(--good); --bs-btn-hover-color: var(--surface);
+  --bs-btn-active-bg: var(--good); --bs-btn-active-color: var(--surface);
+}
+.btn-danger {
+  --bs-btn-bg: var(--bad); --bs-btn-border-color: var(--bad); --bs-btn-color: var(--surface);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--bad) 85%, var(--ink)); --bs-btn-hover-border-color: var(--bad); --bs-btn-hover-color: var(--surface);
 }
 .btn-link { --bs-btn-color: var(--accent); --bs-btn-hover-color: var(--accent-hover); font-weight: 600; text-decoration: none; }
 .btn-ghost { --bs-btn-color: var(--ink-2); --bs-btn-hover-bg: var(--surface-2); --bs-btn-hover-color: var(--ink); --bs-btn-active-bg: var(--surface-3); border: 0; }
@@ -231,15 +250,11 @@ a.kpi:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 .table-app > tbody > tr:hover > * { --bs-table-bg-state: var(--surface-2); }
 .table-app tfoot th, .table-app tfoot td { color: var(--ink); font-size: .86rem; }
 .table-app .sub-line { display: block; font-size: .78rem; color: var(--muted); }
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table-scroll.tall { max-height: 70vh; overflow-y: auto; }
 .table-scroll.tall thead th { position: sticky; top: 0; z-index: 2; box-shadow: inset 0 -1px 0 var(--line); }
 
 /* ---------------------------------------------------------------- readiness, banners */
-.readiness { display: grid; gap: .4rem; }
-.readiness li { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
-.check { width: 1.15rem; height: 1.15rem; border-radius: 50%; display: inline-grid; place-items: center; font-size: .7rem; font-weight: 700; border: 1.5px solid var(--line-strong); color: var(--muted); }
-.check.done { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .banner { border-radius: var(--radius); padding: .85rem 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border: 1px solid transparent; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 25%, transparent); }
 .banner.info { background: var(--info-bg); color: var(--info); border-color: color-mix(in srgb, var(--info) 22%, transparent); }
@@ -327,12 +342,6 @@ a.kpi:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 .thinking::after { content: "…"; animation: blink 1.2s infinite; }
 @keyframes blink { 50% { opacity: .2; } }
 
-/* ---------------------------------------------------------------- landing (refined in step 3) */
-.hero { padding: 3rem 0 2rem; }
-.hero h1 { font-size: clamp(2.1rem, 4.4vw, 3.3rem); font-weight: 780; max-width: 18ch; letter-spacing: -.035em; line-height: 1.05; }
-.hero .lead { max-width: 56ch; color: var(--ink-2); }
-.feature { display: grid; gap: .35rem; }
-.feature .n { font-size: .75rem; font-weight: 700; color: var(--accent); letter-spacing: .08em; }
 
 .footer { font-size: .84rem; background: var(--surface); border-top: 1px solid var(--line); padding: 1rem 0; color: var(--muted); }
 .footer a { color: var(--ink-2); }
@@ -559,7 +568,7 @@ kbd { background: var(--surface); color: var(--ink-2); border: 1px solid var(--l
 
 /* print: reports can be saved as PDF with the browser's own print dialog */
 @media print {
-  .app-nav, .footer, .no-print, .btn, form, .demo-banner, .copilot, .sidebar, .topbar, .toast-region { display: none !important; }
+  .footer, .no-print, .btn, form, .demo-banner, .copilot, .sidebar, .topbar, .toast-region { display: none !important; }
   body { background: #fff; margin: 0; }
   .panel, .section-card, .kpi { border-color: #bbb; box-shadow: none; break-inside: avoid; }
   .container { max-width: 100% !important; }
@@ -803,3 +812,16 @@ details.explain summary:hover { color: var(--accent); }
 .section-nav .bi-check-circle-fill { color: var(--good); }
 .section-nav .bi-exclamation-triangle-fill { color: var(--warn); }
 .section-nav .bi-circle { color: var(--muted); }
+
+/* ---------------------------------------------------------------- admin client list */
+.waiting { display: inline-flex; align-items: center; gap: .3rem; margin-top: .25rem; font-size: .74rem; font-weight: 650; color: var(--info); }
+.waiting.late { color: var(--warn); }
+.quick-filters .pill:hover { filter: brightness(.97); text-decoration: underline !important; }
+.section-nav a.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* A wide table scrolls inside its own box; positioning the box (here and on .table-scroll) keeps screen-reader-only labels (position: absolute) inside it too. */
+.table-responsive { position: relative; }
+/* The admin dashboard's search box: wide on a desktop, the full width of a phone. */
+.head-search .input-icon { flex: 1 1 auto; min-width: 0; }
+.head-search input { min-width: 20rem; }
+@media (max-width: 575.98px) { .head-search { width: 100%; } .head-search input { min-width: 0; } }

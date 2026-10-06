@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 :root{
-  --ground:#f1f4f1; --surface:#fcfdfb; --surface-2:#e8eee9; --ink:#15201d; --ink-2:#4a5752; --muted:#6f7c77;
+  --ground:#f1f4f1; --surface:#fcfdfb; --surface-2:#e8eee9; --ink:#15201d; --ink-2:#4a5752; --muted:#5a6762;
   --line:#d8dfda; --line-2:#c2ccc6; --accent:#0b6e69; --accent-ink:#ffffff; --accent-soft:#d6ece8;
   --good:#1b6f1b; --good-bg:#dff1dc; --warn:#855a00; --warn-bg:#fbefcf; --serious:#a4431c; --serious-bg:#f9e3d8; --critical:#ab2626; --critical-bg:#f7dcdc;
   --s-good:#0ca30c; --s-warn:#fab219; --s-serious:#ec835a; --s-critical:#d03b3b;
@@ -56,6 +56,8 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .asof{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.theme-btn{border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:8px;width:30px;height:30px;font-size:15px;line-height:1;cursor:pointer}
+.theme-btn:hover{color:var(--ink);border-color:var(--accent)}
 .tag{font-family:var(--f-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;padding:2px 7px;border:1px dashed var(--line-2);border-radius:4px;color:var(--ink-2)}
 
 /* layout */
@@ -263,9 +265,25 @@ details.assume summary{cursor:pointer;color:var(--ink-2);font-weight:500}
       Arthya <small>Advisor desk</small>
     </div>
     <div class="seg" id="clientSeg" role="group" aria-label="Client household"></div>
-    <div class="asof"><span class="tag">Sample data</span><span>NAVs as of 25 Sep 2026</span></div>
+    <div class="asof"><span class="tag">Sample data</span><span>NAVs as of 25 Sep 2026</span>
+      <button type="button" class="theme-btn" id="themeBtn" aria-label="Switch light or dark" title="Switch light or dark">◐</button></div>
   </div>
 </header>
+<script>
+// The same light/dark choice as the rest of AI Wealth Simulator (same site, same saved setting), kept in step across tabs.
+(() => {
+  const root = document.documentElement;
+  const read = () => { try { return localStorage.getItem("aiw-theme"); } catch { return null; } };
+  const apply = () => { const t = read(); if (t === "light" || t === "dark") root.setAttribute("data-theme", t); else root.removeAttribute("data-theme"); };
+  apply();
+  addEventListener("storage", e => { if (e.key === "aiw-theme" || e.key === null) apply(); });
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const dark = root.getAttribute("data-theme") === "dark" || (!root.hasAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+    try { localStorage.setItem("aiw-theme", dark ? "light" : "dark"); } catch { /* private window */ }
+    apply();
+  });
+})();
+</script>
 
 <main class="layout">
   <section class="work">
