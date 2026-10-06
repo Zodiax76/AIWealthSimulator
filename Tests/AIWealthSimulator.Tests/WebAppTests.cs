@@ -500,6 +500,44 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task The_calculator_answers_as_JSON_from_the_same_server_calculation_and_works_out_the_SIP_for_a_target()
+    {
+        var c = await ClientAsync();
+        var expected = ScenarioCalculator.Calculate(new ScenarioInput { MonthlySip = 10_000, Years = 15, AnnualReturnPercent = 12, TargetAmount = 1_00_00_000 });
+
+        var json = System.Text.Json.JsonDocument.Parse(await c.GetAsync("/Investment/CalculatorData?MonthlySip=10000&Years=15&AnnualReturnPercent=12&StepUpPercent=0&LumpSum=0&TargetAmount=10000000")).RootElement;
+        var bad = await c.Http.GetAsync("/Investment/CalculatorData?MonthlySip=5&Years=10&AnnualReturnPercent=12");
+        var page = WebUtility.HtmlDecode(await c.GetAsync("/Investment/Calculator?MonthlySip=10000&Years=15&AnnualReturnPercent=12&TargetAmount=10000000"));
+
+        Assert.Equal(expected.FinalValue, json.GetProperty("finalValue").GetDecimal());
+        Assert.Equal(expected.RequiredSip, json.GetProperty("requiredSip").GetDecimal());
+        Assert.Equal(15, json.GetProperty("years").GetArrayLength());
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Contains("Enter a monthly SIP between", await bad.Content.ReadAsStringAsync());
+        Assert.Contains("invest about", page);
+        Assert.Contains(Inr.Format(expected.RequiredSip!.Value), page);
+    }
+
+    [Fact]
+    public async Task Goals_are_cards_with_progress_chance_and_the_SIP_for_an_80_percent_chance_and_transactions_page()
+    {
+        var c = await ClientAsync();
+
+        var goals = WebUtility.HtmlDecode(await c.GetAsync("/Investment/Goals"));
+        var all = await c.GetAsync("/Investment/Transactions");
+        var page2 = await c.GetAsync("/Investment/Transactions?page=2");
+        var none = WebUtility.HtmlDecode(await c.GetAsync("/Investment/Transactions?from=2001-01-01&to=2001-01-31"));
+
+        Assert.Contains("goal-card", goals);
+        Assert.Contains("SIP for 80%", goals);
+        Assert.Contains("Retirement", goals);                   // "Retire at 55" is read as a retirement goal
+        Assert.Contains("data-goal-preset", goals);
+        Assert.Contains("aria-label=\"Pages\"", all);            // Priya has more than 25 transactions
+        Assert.Contains("aria-current=\"page\">2<", page2);
+        Assert.Contains("No transactions match", none);
+    }
+
+    [Fact]
     public async Task Gains_and_losses_keep_their_colour_inside_tables()
     {
         // Bootstrap colours every table cell with ".table > :not(caption) > * > *" (one class and one element), which

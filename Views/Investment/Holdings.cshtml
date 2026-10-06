@@ -99,7 +99,7 @@ else
                             <td class="num d-none d-xl-table-cell">@(h.RealizedGain != 0 ? Inr.Format(h.RealizedGain) : "—")</td>
                             <td class="text-end">
                                 <div class="dropdown">
-                                    <button class="btn btn-sm btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for @h.SchemeName"><i class="bi bi-three-dots"></i></button>
+                                    <button class="btn btn-sm btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for @h.SchemeName"><i class="bi bi-three-dots"></i></button>
                                     <ul class="dropdown-menu dropdown-menu-end">
                                         <li><a class="dropdown-item" href="/Investment/Scheme/@h.SchemeId"><i class="bi bi-graph-up"></i> View details</a></li>
                                         @if (canTrade)

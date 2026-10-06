@@ -1,57 +1,82 @@
 @model PortfolioViewModel
 @{
-    ViewData["Title"] = "Goal planner";
+    ViewData["Title"] = "Goals";
     var form = (GoalInput)ViewBag.Form;
+    var cards = ViewData["Cards"] as List<GoalCard> ?? [];
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+<div class="page-head">
     <div>
-        <h1 class="h3 mb-1">Goal planner</h1>
-        <p class="text-muted-2 mb-0">Each goal is projected across 2,000 simulated market paths. Open one to try what-ifs.</p>
+        <p class="eyebrow mb-1">Plan</p>
+        <h1 class="page-title mb-0">Your goals</h1>
+        <p class="lead">Each goal is projected across 2,000 simulated market paths. Open one to try what-ifs.</p>
     </div>
+    <a class="btn btn-outline-secondary" href="/Investment/Calculator"><i class="bi bi-calculator"></i><span>SIP calculator</span></a>
 </div>
-<div class="row g-4">
-    <div class="col-lg-7">
-        <div class="panel">
-            @if (Model.Goals.Count == 0)
-            {
-                <p class="mb-0 text-muted-2">No goals yet. Add your first one with the form.</p>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-app">
-                        <thead><tr><th>Goal</th><th class="num">Year</th><th class="num">Cost today</th><th class="num">SIP</th><th class="num">Corpus share</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var g in Model.Goals)
-                            {
-                                <tr>
-                                    <td><a asp-action="Planner" asp-route-id="@g.GoalId" class="fw-semibold">@g.Name</a></td>
-                                    <td class="num">@g.TargetYear</td>
-                                    <td class="num">@Inr.Compact(g.TargetAmountToday)</td>
-                                    <td class="num">@Inr.Format(g.MonthlySip)</td>
-                                    <td class="num">@g.EarmarkPercent.ToString("0")%</td>
-                                    <td class="text-end text-nowrap">
-                                        <a class="btn btn-sm btn-primary" asp-action="Planner" asp-route-id="@g.GoalId">Simulate</a>
-                                        <a class="btn btn-sm btn-outline-secondary" asp-action="Goals" asp-route-edit="@g.GoalId">Edit</a>
-                                        <form asp-action="DeleteGoal" asp-route-id="@g.GoalId" method="post" class="d-inline">
-                                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete @g.Name">Delete</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                @if (Model.Goals.Sum(g => g.EarmarkPercent) > 100)
+<div class="row g-3">
+    <div class="col-xl-8">
+        @if (cards.Count == 0)
+        {
+            <section class="panel"><partial name="_EmptyState" model='new EmptyState("bullseye", "No goals yet", "Add a goal, such as a home, education or retirement, to see the monthly SIP that gets you there.")' /></section>
+        }
+        else
+        {
+            <div class="goal-grid">
+                @foreach (var c in cards)
                 {
-                    <p class="small text-danger mb-0">Your goals set aside more than 100% of the portfolio in total, so the projections double-count money.</p>
+                    var g = c.Goal;
+                    <article class="goal-card" aria-labelledby="goal-@g.GoalId">
+                        <header>
+                            <span class="goal-icon" aria-hidden="true"><i class="bi bi-@c.Icon"></i></span>
+                            <div class="min-w-0">
+                                <h2 id="goal-@g.GoalId"><a href="/Investment/Planner/@g.GoalId">@g.Name</a></h2>
+                                <span class="sub">@c.Kind · by @g.TargetYear (@c.YearsLeft year@(c.YearsLeft == 1 ? "" : "s"))</span>
+                            </div>
+                            <span class="pill @c.Tone ms-auto">@c.Band</span>
+                        </header>
+                        <div class="goal-target">
+                            <div><span>Target today</span><strong class="num">@Inr.Format(g.TargetAmountToday)</strong></div>
+                            <div><span>In @g.TargetYear <small>@g.InflationPercent.ToString("0.#")% inflation</small></span><strong class="num">@Inr.Format(c.FutureTarget)</strong></div>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted-2">Set aside so far (@g.EarmarkPercent.ToString("0")% of portfolio)</span>
+                            <span class="fw-semibold num">@c.ProgressPercent.ToString("0.0")%</span>
+                        </div>
+                        <div class="progress-thin @c.Tone mb-2" role="progressbar" aria-valuenow="@c.ProgressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Progress towards @g.Name"><span style="width:@c.ProgressPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                        <dl class="goal-facts">
+                            <div><dt>Saved</dt><dd class="num">@Inr.Format(c.Earmarked)</dd></div>
+                            <div><dt>Your SIP</dt><dd class="num">@Inr.Format(g.MonthlySip)/mo</dd></div>
+                            <div><dt>Chance</dt><dd class="num">@(c.ChancePercent is { } ch ? ch.ToString("0") + "%" : "—")</dd></div>
+                            <div><dt>SIP for 80%</dt><dd class="num">@(c.RequiredSip is { } req ? (req <= g.MonthlySip ? "on track" : Inr.Format(req) + "/mo") : "—")</dd></div>
+                        </dl>
+                        <footer>
+                            <a class="btn btn-sm btn-primary" href="/Investment/Planner/@g.GoalId"><i class="bi bi-graph-up"></i><span>Simulate</span></a>
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="Goals" asp-route-edit="@g.GoalId">Edit</a>
+                            <form asp-action="DeleteGoal" asp-route-id="@g.GoalId" method="post" class="d-inline ms-auto">
+                                <button class="btn btn-sm btn-ghost text-danger" type="submit" aria-label="Delete @g.Name" data-confirm="Delete the goal &quot;@g.Name&quot;? Its plan and what-ifs go with it."><i class="bi bi-trash"></i></button>
+                            </form>
+                        </footer>
+                    </article>
                 }
+            </div>
+            @if (Model.Goals.Sum(g => g.EarmarkPercent) > 100)
+            {
+                <div class="banner warn mt-3"><span><i class="bi bi-exclamation-triangle"></i> Your goals set aside more than 100% of the portfolio in total, so the projections double-count money.</span></div>
             }
-        </div>
+            <p class="synthetic-note mt-3"><i class="bi bi-info-circle"></i> "Saved" is the goal's share of your current portfolio. The chance and the SIP for an 80% chance come from the Monte Carlo goal planner.</p>
+        }
     </div>
-    <div class="col-lg-5">
-        <form asp-action="SaveGoal" method="post" class="panel">
+    <div class="col-xl-4">
+        <form asp-action="SaveGoal" method="post" class="panel" id="goalForm">
             <div class="panel-head"><h2>@(form.GoalId == 0 ? "Add a goal" : "Edit goal")</h2>@if (form.GoalId != 0) { <a class="small" asp-action="Goals">Cancel</a> }</div>
+            @if (form.GoalId == 0)
+            {
+                <div class="goal-presets mb-3" role="group" aria-label="Goal type">
+                    @foreach (var (kind, icon, example) in GoalKinds.Presets)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-goal-preset="@example"><i class="bi bi-@icon"></i><span>@kind</span></button>
+                    }
+                </div>
+            }
             <input type="hidden" name="GoalId" value="@form.GoalId" />
             <div class="mb-2">
                 <label class="form-label" for="Name">Goal name</label>
@@ -70,7 +95,7 @@
                 <div class="col-5"><label class="form-label" for="InflationPercent">Inflation %</label><input class="form-control num" id="InflationPercent" name="InflationPercent" type="number" min="0" max="20" step="0.5" value="@form.InflationPercent.ToString("0.#")" /></div>
             </div>
             <p class="small text-muted-2">Education costs in India have risen about 8–10% a year; general inflation about 5–6%.</p>
-            <button class="btn btn-primary w-100" type="submit">Save goal</button>
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check2"></i><span>Save goal</span></button>
         </form>
     </div>
 </div>

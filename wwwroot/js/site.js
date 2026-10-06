@@ -307,6 +307,15 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
   if (!document.getElementById("copilot"))
     document.querySelectorAll("[data-ask-ai], [data-ask-ai-insights]").forEach(b => b.hidden = true);
 
+  // Goal presets fill in the name, ready to edit.
+  document.querySelectorAll("[data-goal-preset]").forEach(b => b.addEventListener("click", () => {
+    const name = document.getElementById("Name");
+    if (!name) return;
+    name.value = b.dataset.goalPreset;
+    name.focus();
+    document.querySelectorAll("[data-goal-preset]").forEach(x => x.classList.toggle("active", x === b));
+  }));
+
   // Compare tray on the explorer: shows once something is ticked, allows at most three, compares from two.
   document.querySelectorAll("[data-compare-form]").forEach(form => {
     const tray = form.querySelector("[data-compare-tray]");
@@ -360,7 +369,7 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
       data: {
         labels: spec.labels.slice(start),
         datasets: spec.series.map((s, i) => {
-          const colour = s.colour || palette[i % palette.length];
+          const colour = s.colour === "accent" ? palette[0] : s.colour || palette[i % palette.length];
           return {
             label: s.label,
             data: s.data.slice(start),
@@ -432,6 +441,82 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
   window.addEventListener("aiw:theme", () => [...charts].forEach(c => rebuild(c.canvas)));
   window.addEventListener("aiw:amounts", () => charts.forEach(c => c.chart.update("none")));
   AIW.rebuildChart = rebuild;
+})();
+
+// ------------------------------------------------------------------ live SIP calculator
+// The page works as a plain form; with JavaScript, every change asks the server (the same C# calculation) again.
+(() => {
+  const form = document.querySelector("form[data-live-calc]");
+  if (!form) return;
+  const rupees = v => "₹" + Math.round(Number(v)).toLocaleString("en-IN");
+  form.querySelectorAll(".js-hide").forEach(b => b.hidden = true);
+
+  // Each slider mirrors its number box, both ways.
+  form.querySelectorAll("input[type=range][data-sync]").forEach(range => {
+    const box = document.getElementById(range.dataset.sync);
+    range.addEventListener("input", () => { box.value = range.value; box.dispatchEvent(new Event("input", { bubbles: true })); });
+    box.addEventListener("input", () => { if (box.value !== "") range.value = box.value; });
+  });
+
+  const set = (key, text) => form.ownerDocument.querySelectorAll(`[data-calc="${key}"]`).forEach(el => el.textContent = text);
+  const errors = document.querySelector("[data-calc-errors]");
+  let timer = 0, seq = 0;
+
+  async function recalc() {
+    const mine = ++seq;
+    const params = new URLSearchParams(new FormData(form));
+    for (const [k, v] of [...params]) if (v === "") params.delete(k);
+    let res;
+    try { res = await fetch(`${form.dataset.liveCalc}?${params}`, { headers: { Accept: "application/json" } }); } catch { return; }
+    if (mine !== seq) return;
+    const data = await res.json();
+    if (!res.ok) {
+      errors.innerHTML = (data.errors || ["Check the inputs."]).map(e => `<div>${escapeHtml(e)}</div>`).join("");
+      errors.classList.remove("d-none");
+      return;
+    }
+    errors.classList.add("d-none");
+    form.querySelector(".validation-summary-errors")?.classList.add("d-none");
+    history.replaceState(null, "", `${form.action}?${params}`);
+
+    const years = form.querySelector("[name=Years]").value;
+    set("totalInvested", rupees(data.totalInvested));
+    set("gain", rupees(data.gain));
+    set("finalValue", rupees(data.finalValue));
+    set("years", years); set("years2", years);
+    set("monthlyRatePercent", data.monthlyRatePercent);
+    set("principalPercent", `${Number(data.principalPercent).toFixed(1)}%`);
+    set("growthPercent", `${(100 - Number(data.principalPercent)).toFixed(1)}%`);
+    document.querySelectorAll('[data-calc-width="principal"]').forEach(el => el.style.width = `${data.principalPercent}%`);
+
+    const target = document.querySelector("[data-calc-target]");
+    if (target) {
+      target.classList.toggle("d-none", data.requiredSip == null);
+      if (data.requiredSip != null) {
+        set("target", rupees(form.querySelector("[name=TargetAmount]").value));
+        set("requiredSip", rupees(data.requiredSip));
+        set("targetNote", data.targetReachedInYear ? `Your current plan reaches it in year ${data.targetReachedInYear}.` : "Your current plan doesn't reach it within the period.");
+      }
+    }
+
+    const rows = document.querySelector("[data-calc-rows]");
+    if (rows) rows.innerHTML = data.years.map(y =>
+      `<tr><td>${y.year}</td><td class="num">${rupees(y.monthlySip)}</td><td class="num">${rupees(y.invested)}</td><td class="num">${rupees(y.value)}</td><td class="num">${rupees(y.gain)}</td></tr>`).join("");
+
+    const canvas = document.getElementById("calcChart");
+    if (canvas && AIW.rebuildChart) {
+      const spec = JSON.parse(canvas.dataset.chart);
+      spec.labels = data.years.map(y => `Year ${y.year}`);
+      spec.series[0].data = data.years.map(y => y.invested);
+      spec.series[1].data = data.years.map(y => Math.max(0, y.gain));
+      canvas.dataset.chart = JSON.stringify(spec);
+      AIW.rebuildChart(canvas);
+    }
+    document.dispatchEvent(new Event("aiw:content"));
+  }
+
+  form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(recalc, 200); });
+  form.addEventListener("submit", e => { e.preventDefault(); recalc(); });
 })();
 
 // ------------------------------------------------------------------ admin: "Summarise with AI" (read-only)

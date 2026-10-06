@@ -2,53 +2,79 @@
 @{
     ViewData["Title"] = "Transactions";
     var query = $"from={Model.From:yyyy-MM-dd}&to={Model.To:yyyy-MM-dd}&type={Model.Type}";
+    var filtered = Model.From is not null || Model.To is not null || !string.IsNullOrEmpty(Model.Type);
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-    <div><p class="eyebrow mb-1">Simulated ledger</p><h1 class="h3 mb-0">Transactions</h1></div>
-    <a class="btn btn-outline-secondary btn-sm" href="/Reports/Export?report=transactions&@query">Export CSV</a>
-</div>
-<form action="/Investment/Transactions" method="get" class="panel mb-3">
-    <div class="row g-2 align-items-end">
-        <div class="col-md-3"><label class="form-label small" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
-        <div class="col-md-3"><label class="form-label small" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
-        <div class="col-md-3">
-            <label class="form-label small" for="type">Type</label>
-            <select class="form-select" id="type" name="type">
-                <option value="">All</option>
-                @foreach (var t in TransactionTypes.All) { <option value="@t" selected="@(Model.Type == t)">@(t == TransactionTypes.Sip ? "SIP instalment" : t)</option> }
-            </select>
-        </div>
-        <div class="col-md-3 d-flex gap-2"><button class="btn btn-primary flex-grow-1" type="submit" data-no-busy>Filter</button><a class="btn btn-outline-secondary" href="/Investment/Transactions">Reset</a></div>
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Portfolio</p>
+        <h1 class="page-title mb-0">Transactions</h1>
+        <p class="lead">Every simulated purchase, redemption and SIP instalment, at its own day's NAV.</p>
     </div>
+    <a class="btn btn-outline-secondary" href="/Reports/Export?report=transactions&@query"><i class="bi bi-filetype-csv"></i><span>Export CSV</span></a>
+</div>
+<form action="/Investment/Transactions" method="get" class="filter-bar" data-auto-submit aria-label="Filter transactions">
+    <div class="d-flex align-items-center gap-2"><label class="small text-muted-2 text-nowrap" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
+    <div class="d-flex align-items-center gap-2"><label class="small text-muted-2" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
+    <select class="form-select" id="type" name="type" aria-label="Type">
+        <option value="">All types</option>
+        @foreach (var t in TransactionTypes.All) { <option value="@t" selected="@(Model.Type == t)">@(t == TransactionTypes.Sip ? "SIP instalment" : t)</option> }
+    </select>
+    <noscript><button class="btn btn-primary" type="submit">Filter</button></noscript>
+    @if (filtered) { <a class="btn btn-ghost btn-sm ms-auto" href="/Investment/Transactions"><i class="bi bi-x-circle"></i><span>Clear</span></a> }
 </form>
 <div class="kpi-row mb-3">
     <div class="kpi"><div class="label">Transactions</div><div class="value">@Model.Transactions.Count</div></div>
-    <div class="kpi"><div class="label">Bought (incl. SIPs)</div><div class="value">@Inr.Compact(Model.TotalBought)</div></div>
-    <div class="kpi"><div class="label">Redeemed</div><div class="value">@Inr.Compact(Model.TotalRedeemed)</div></div>
-    <div class="kpi"><div class="label">Realised gain</div><div class="value @(Model.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Compact(Model.RealizedGain)</div></div>
+    <div class="kpi"><div class="label">Bought (incl. SIPs)</div><div class="value">@Inr.Format(Model.TotalBought)</div></div>
+    <div class="kpi"><div class="label">Redeemed</div><div class="value">@Inr.Format(Model.TotalRedeemed)</div></div>
+    <div class="kpi"><div class="label">Realised gain</div><div class="value @(Model.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Format(Model.RealizedGain)</div></div>
 </div>
-<div class="panel">
-    @if (Model.Transactions.Count == 0) { <p class="empty mb-0">No transactions match.</p> }
+<section class="panel" aria-label="Transactions">
+    @if (Model.Transactions.Count == 0)
+    {
+        @if (filtered)
+        {
+            <partial name="_EmptyState" model='new EmptyState("funnel", "No transactions match", "Try a wider date range or another type.", "Clear filters", "/Investment/Transactions")' />
+        }
+        else
+        {
+            <partial name="_EmptyState" model='new EmptyState("receipt", "No transactions yet", "Your purchases, redemptions and SIP instalments will appear here.", "Explore funds", "/Investment/Schemes")' />
+        }
+    }
     else
     {
-        <div class="table-responsive">
+        <div class="table-scroll">
             <table class="table table-app">
-                <thead><tr><th>Date</th><th>Scheme</th><th>Type</th><th class="num">Amount</th><th class="num">Units</th><th class="num">NAV (date)</th><th class="num">Realised gain</th></tr></thead>
+                <thead><tr><th>Date</th><th>Fund or stock</th><th>Type</th><th class="num">Amount</th><th class="num">Units</th><th class="num">NAV (date)</th><th class="num">Realised gain</th></tr></thead>
                 <tbody>
-                    @foreach (var t in Model.Transactions)
+                    @foreach (var t in Model.PageRows)
                     {
+                        var sell = t.TransactionType == TransactionTypes.Redemption;
                         <tr>
-                            <td class="small">@Ui.Day(t.TransactionDate)</td>
-                            <td>@t.SchemeName</td>
-                            <td><span class="pill @(t.TransactionType == TransactionTypes.Redemption ? "warn" : t.TransactionType == TransactionTypes.Sip ? "info" : "good")">@(t.TransactionType == TransactionTypes.Sip ? "SIP" : t.TransactionType)</span></td>
-                            <td class="num">@Inr.Format(t.Amount)</td>
+                            <td class="small text-nowrap">@Ui.Day(t.TransactionDate)</td>
+                            <td class="fw-semibold">@t.SchemeName</td>
+                            <td><span class="pill @(sell ? "warn" : t.TransactionType == TransactionTypes.Sip ? "info" : "good")">@(t.TransactionType == TransactionTypes.Sip ? "SIP" : t.TransactionType)</span></td>
+                            <td class="num">@(sell ? "+" : "−")@Inr.Format(t.Amount)</td>
                             <td class="num">@t.Units.ToString("N4")</td>
-                            <td class="num">@t.Nav.ToString("N4")<div class="small text-muted-2">@Ui.Day(t.NavDate)</div></td>
-                            <td class="num @(t.RealizedGain >= 0 ? "gain" : "loss")">@(t.RealizedGain is { } g ? Inr.Format(g) : "")</td>
+                            <td class="num">@t.Nav.ToString("N4")<span class="sub-line">@Ui.Day(t.NavDate)</span></td>
+                            <td class="num @(t.RealizedGain >= 0 ? "gain" : "loss")">@(t.RealizedGain is { } g ? (g >= 0 ? "+" : "") + Inr.Format(g) : "")</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
+        @if (Model.PageCount > 1)
+        {
+            <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" aria-label="Pages">
+                <span class="small text-muted-2">Showing @((Model.Page - 1) * TransactionListViewModel.PageSize + 1)–@Math.Min(Model.Page * TransactionListViewModel.PageSize, Model.Transactions.Count) of @Model.Transactions.Count</span>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page == 1 ? "disabled" : "")"><a class="page-link" href="/Investment/Transactions?@query&page=@(Model.Page - 1)" aria-label="Previous page"><i class="bi bi-chevron-left"></i></a></li>
+                    @for (var n = 1; n <= Model.PageCount; n++)
+                    {
+                        <li class="page-item @(n == Model.Page ? "active" : "")"><a class="page-link" href="/Investment/Transactions?@query&page=@n" aria-current="@(n == Model.Page ? "page" : null)">@n</a></li>
+                    }
+                    <li class="page-item @(Model.Page == Model.PageCount ? "disabled" : "")"><a class="page-link" href="/Investment/Transactions?@query&page=@(Model.Page + 1)" aria-label="Next page"><i class="bi bi-chevron-right"></i></a></li>
+                </ul>
+            </nav>
+        }
     }
-</div>
+</section>

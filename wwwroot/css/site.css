@@ -740,3 +740,36 @@ details.explain summary:hover { color: var(--accent); }
 .perspective-item h3 .bi { color: var(--accent); }
 .perspective-item p { font-size: .9rem; color: var(--ink-2); margin: 0; }
 .perspective-item.limit h3 .bi { color: var(--warn); }
+
+/* ---------------------------------------------------------------- SIP calculator */
+.calc-form { display: grid; gap: 1.1rem; }
+.calc-value { display: flex; align-items: center; gap: .35rem; }
+.calc-value .form-control { width: 8.5rem; text-align: right; font-weight: 650; }
+.form-range { accent-color: var(--accent); }
+.form-range::-webkit-slider-thumb { background: var(--accent); }
+.form-range::-moz-range-thumb { background: var(--accent); }
+.form-range::-webkit-slider-runnable-track { background: var(--surface-3); }
+.calc-field.target { border-top: 1px dashed var(--line-strong); padding-top: 1rem; }
+.split-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--accent); }
+.split-bar .principal { background: #8a94a6; transition: width .3s var(--ease); }
+.target-panel { border-left: 4px solid var(--accent); }
+
+/* ---------------------------------------------------------------- goals */
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.goal-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.15rem; display: flex; flex-direction: column; gap: .7rem; box-shadow: var(--shadow-sm); }
+.goal-card header { display: flex; gap: .75rem; align-items: flex-start; }
+.goal-card h2 { font-size: 1.02rem; font-weight: 700; margin: 0; }
+.goal-card h2 a { color: var(--ink); text-decoration: none; }
+.goal-card h2 a:hover { color: var(--accent); }
+.goal-card .sub { font-size: .78rem; color: var(--muted); }
+.goal-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 1.2rem; flex: none; }
+.goal-target { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; background: var(--surface-2); border-radius: 10px; padding: .6rem .75rem; }
+.goal-target > div > span { display: block; font-size: .72rem; color: var(--muted); font-weight: 600; }
+.goal-target small { font-weight: 500; }
+.goal-target strong { font-size: 1.05rem; }
+.goal-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: 0; }
+.goal-facts dt { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; }
+.goal-facts dd { margin: 0; font-size: .86rem; font-weight: 650; }
+.goal-card footer { display: flex; gap: .5rem; align-items: center; border-top: 1px solid var(--line); padding-top: .7rem; margin-top: auto; }
+.goal-presets { display: flex; flex-wrap: wrap; gap: .35rem; }
+.goal-presets .btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }

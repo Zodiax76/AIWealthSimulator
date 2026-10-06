@@ -19,12 +19,22 @@ public class ScenarioInput
 
     [Range(0, 100_000_000, ErrorMessage = "Enter a lump sum up to ₹10 crore."), Display(Name = "Lump sum today (₹)")]
     public decimal LumpSum { get; set; }
+
+    /// <summary>Optional: the amount wanted at the end. The calculator then also works out the SIP needed to reach it.</summary>
+    [Range(0, 1_000_000_000, ErrorMessage = "Enter a target up to ₹100 crore."), Display(Name = "Target amount (₹, optional)")]
+    public decimal? TargetAmount { get; set; }
 }
 
 public record ScenarioYear(int Year, decimal MonthlySip, decimal InvestedToDate, decimal Value, decimal Gain);
 
 public record ScenarioResult(ScenarioInput Input, IReadOnlyList<ScenarioYear> Years, decimal TotalInvested, decimal FinalValue, decimal Gain, decimal MonthlyRatePercent)
 {
+    /// <summary>The monthly SIP that reaches <see cref="ScenarioInput.TargetAmount"/> (rounded up to ₹100); null without a target.</summary>
+    public decimal? RequiredSip { get; init; }
+    /// <summary>The first year the value reaches the target, or null if it doesn't within the period.</summary>
+    public int? TargetReachedInYear { get; init; }
+    public decimal PrincipalPercent => FinalValue <= 0 ? 0 : Math.Round(TotalInvested / FinalValue * 100, 1);
+
     public const string Disclaimer =
         "Illustration only, based on the return you assumed. Real returns go up and down, and this is not a guarantee or a recommendation.";
 }
@@ -52,7 +62,41 @@ public static class ScenarioCalculator
             sip *= 1 + (double)input.StepUpPercent / 100;
         }
         var last = years[^1];
-        return new ScenarioResult(input, years, last.InvestedToDate, last.Value, last.Gain, Math.Round((decimal)monthlyRate * 100, 4));
+        return new ScenarioResult(input, years, last.InvestedToDate, last.Value, last.Gain, Math.Round((decimal)monthlyRate * 100, 4))
+        {
+            RequiredSip = RequiredSip(input),
+            TargetReachedInYear = input.TargetAmount is { } target and > 0 ? years.FirstOrDefault(y => y.Value >= target)?.Year : null,
+        };
+    }
+
+    /// <summary>
+    /// The monthly SIP (with the same step-up, return and lump sum) whose value reaches the target, rounded up to ₹100.
+    /// The end value is a straight line in the starting SIP, so two runs give it exactly: one with no SIP (the lump sum
+    /// alone) and one with ₹1 a month. Null without a target; zero when the lump sum alone gets there.
+    /// </summary>
+    public static decimal? RequiredSip(ScenarioInput input)
+    {
+        if (input.TargetAmount is not { } target || target <= 0) return null;
+        double Run(double sip, double lump)
+        {
+            var rate = Math.Pow(1 + (double)input.AnnualReturnPercent / 100, 1.0 / 12) - 1;
+            double value = lump, monthly = sip;
+            for (var year = 0; year < input.Years; year++)
+            {
+                for (var month = 0; month < 12; month++) value = (value + monthly) * (1 + rate);
+                monthly *= 1 + (double)input.StepUpPercent / 100;
+            }
+            return value;
+        }
+        var fromLump = Run(0, (double)input.LumpSum);
+        var perRupee = Run(1, 0);
+        if (fromLump >= (double)target) return 0;
+        var needed = ((double)target - fromLump) / perRupee;
+        var rounded = (decimal)Math.Ceiling(needed / 100) * 100;
+        // Rounding inside Calculate can leave the value a few paise short; step up until it really reaches the target.
+        while (Calculate(new ScenarioInput { MonthlySip = rounded, Years = input.Years, AnnualReturnPercent = input.AnnualReturnPercent, StepUpPercent = input.StepUpPercent, LumpSum = input.LumpSum }).FinalValue < target)
+            rounded += 100;
+        return rounded;
     }
 
     private static decimal Money(double v) => Math.Round((decimal)v, 2);

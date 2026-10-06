@@ -9,16 +9,17 @@
     var filter = $"from={t.From:yyyy-MM-dd}&to={t.To:yyyy-MM-dd}&type={t.Type}";
     var csv = Model.Report switch { "profile" or "investments" => null, "holdings" => "holdings", _ => Model.Report };
     var pf = Model.Portfolio;
+    ViewData["Charts"] = Model.Report == "investments" && pf is { Allocation.Count: > 0 };
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+<div class="page-head">
     <div>
         <p class="eyebrow mb-1">@(Model.IsAdminView ? "Client reports (admin view)" : "My reports") · @p.Client.FullName · <span class="num">@p.Client.DemoUcc</span></p>
-        <h1 class="h3 mb-0">@title</h1>
+        <h1 class="page-title mb-0">@title</h1>
     </div>
-    <div class="d-flex gap-2 no-print">
-        @if (Model.IsAdminView) { <a class="btn btn-sm btn-outline-secondary" href="/Admin/Client/@p.ClientId">Client record</a> }
-        @if (csv is not null) { <a class="btn btn-sm btn-outline-secondary" href="@exportPath?report=@csv&@filter">Export CSV</a> }
-        <button type="button" class="btn btn-sm btn-outline-primary" data-print>Print / Save as PDF</button>
+    <div class="d-flex gap-2 no-print flex-wrap">
+        @if (Model.IsAdminView) { <a class="btn btn-outline-secondary" href="/Admin/Client/@p.ClientId"><i class="bi bi-person-vcard"></i><span>Client record</span></a> }
+        @if (csv is not null) { <a class="btn btn-outline-secondary" href="@exportPath?report=@csv&@filter"><i class="bi bi-filetype-csv"></i><span>Export CSV</span></a> }
+        <button type="button" class="btn btn-primary" data-print><i class="bi bi-printer"></i><span>Print / Save as PDF</span></button>
     </div>
 </div>
 <p class="print-only small">Printed @Ui.When(DateTime.UtcNow) from AI Wealth Simulator, an educational simulator with synthetic data.</p>
@@ -69,20 +70,31 @@
         break;
 
     case "investments":
-        if (pf is null || pf.Holdings.Count == 0 && pf.RecentTransactions.Count == 0) { <div class="panel"><p class="empty mb-0">No simulated investments yet.</p></div> break; }
+        if (pf is null || pf.Holdings.Count == 0 && pf.RecentTransactions.Count == 0) { <div class="panel"><partial name="_EmptyState" model='new EmptyState("wallet2", "No simulated investments yet", "This report fills in after the first purchase.")' /></div> break; }
         <div class="kpi-row mb-3">
-            <div class="kpi"><div class="label">Current value</div><div class="value">@Inr.Compact(pf.CurrentValue)</div></div>
-            <div class="kpi"><div class="label">Invested (cost of units held)</div><div class="value">@Inr.Compact(pf.TotalInvested)</div></div>
-            <div class="kpi"><div class="label">Unrealised profit/loss</div><div class="value @(pf.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(pf.Gain)</div><div class="note">@pf.GainPercent.ToString("0.00")%</div></div>
-            <div class="kpi"><div class="label">Realised profit/loss</div><div class="value">@Inr.Compact(pf.RealizedGain)</div></div>
+            <div class="kpi kpi-primary"><div class="label">Current value</div><div class="value">@Inr.Format(pf.CurrentValue)</div><div class="note">@(pf.NavDate is { } vd ? "at the NAV of " + Ui.Day(vd) : "")</div></div>
+            <div class="kpi"><div class="label">Invested (cost of units held)</div><div class="value">@Inr.Format(pf.TotalInvested)</div><div class="note">@pf.Holdings.Count holdings</div></div>
+            <div class="kpi"><div class="label">Unrealised profit/loss</div><div class="value @(pf.Gain >= 0 ? "gain" : "loss")">@(pf.Gain >= 0 ? "+" : "")@Inr.Format(pf.Gain)</div><div class="note">@(pf.GainPercent >= 0 ? "+" : "")@pf.GainPercent.ToString("0.00")% on cost</div></div>
+            <div class="kpi"><div class="label">Realised profit/loss</div><div class="value @(pf.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Format(pf.RealizedGain)</div><div class="note">booked by redemptions</div></div>
         </div>
-        <div class="panel">
-            <h2 class="h6">Allocation</h2>
-            <ul>@foreach (var a in pf.Allocation) { <li>@a.AssetClass: @a.Percent.ToString("0.0")% (@Inr.Compact(a.Value))</li> }</ul>
-            <h2 class="h6">SIPs</h2>
-            <p>@pf.SipPlans.Count(s => s.Status == SipStatuses.Active) active, @Inr.Format(pf.MonthlySipTotal) a month.</p>
-            <h2 class="h6">Goals</h2>
-            <ul class="mb-0">@foreach (var g in pf.Goals) { <li>@g.Name: @Inr.Compact(g.TargetAmountToday) in today's money by @g.TargetYear</li> }</ul>
+        <div class="row g-3">
+            <div class="col-lg-5">
+                <section class="panel h-100" aria-labelledby="rAlloc">
+                    <div class="panel-head"><h2 id="rAlloc">Allocation</h2></div>
+                    <div class="chart-box small"><canvas role="img" aria-label="Allocation by asset class" data-chart='@System.Text.Json.JsonSerializer.Serialize(new { type = "doughnut", money = true, legendOff = true, labels = pf.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = pf.Allocation.Select(a => a.Value), colours = pf.Allocation.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div>
+                    <ul class="alloc-list mt-3">@foreach (var a in pf.Allocation) { <li><span><span class="swatch" style="background:@Ui.AssetColor(a.AssetClass)"></span>@a.AssetClass</span><span class="num">@a.Percent.ToString("0.0")%</span><span class="num text-muted-2">@Inr.Compact(a.Value)</span></li> }</ul>
+                </section>
+            </div>
+            <div class="col-lg-7">
+                <section class="panel mb-3" aria-labelledby="rSip">
+                    <div class="panel-head"><h2 id="rSip">SIPs</h2><span class="sub">@pf.SipPlans.Count(s => s.Status == SipStatuses.Active) active · @Inr.Format(pf.MonthlySipTotal) a month</span></div>
+                    <ul class="activity-list">@foreach (var s in pf.SipPlans) { <li><span class="activity-icon" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span><span class="activity-main"><span class="title">@s.SchemeName</span><span class="sub">@s.Status · @s.InstalmentsPaid paid · next @Ui.Day(s.NextInstalmentDate)</span></span><span class="num fw-semibold">@Inr.Format(s.MonthlyAmount)</span></li> }</ul>
+                </section>
+                <section class="panel" aria-labelledby="rGoals">
+                    <div class="panel-head"><h2 id="rGoals">Goals</h2></div>
+                    <ul class="activity-list mb-0">@foreach (var g in pf.Goals) { var k = GoalKinds.Infer(g.Name); <li><span class="activity-icon" aria-hidden="true"><i class="bi bi-@k.Icon"></i></span><span class="activity-main"><span class="title">@g.Name</span><span class="sub">@k.Kind · by @g.TargetYear · in today's money</span></span><span class="num fw-semibold">@Inr.Format(g.TargetAmountToday)</span></li> }</ul>
+                </section>
+            </div>
         </div>
         break;
 

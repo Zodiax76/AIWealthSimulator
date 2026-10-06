@@ -220,6 +220,12 @@ public class TransactionListViewModel
     public decimal TotalBought => Transactions.Where(t => t.TransactionType != TransactionTypes.Redemption).Sum(t => t.Amount);
     public decimal TotalRedeemed => Transactions.Where(t => t.TransactionType == TransactionTypes.Redemption).Sum(t => t.Amount);
     public decimal RealizedGain => Transactions.Sum(t => t.RealizedGain ?? 0);
+
+    public const int PageSize = 25;
+    public int Page { get; set; } = 1;
+    public int PageCount => Math.Max(1, (Transactions.Count + PageSize - 1) / PageSize);
+    /// <summary>The rows on the current page; the totals above use every matching transaction.</summary>
+    public IEnumerable<Transaction> PageRows => Transactions.Skip((Math.Clamp(Page, 1, PageCount) - 1) * PageSize).Take(PageSize);
 }
 
 /// <summary>The five-question risk questionnaire. Each answer scores 1 (cautious) to 4 (adventurous).</summary>

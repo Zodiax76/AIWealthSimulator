@@ -1,48 +1,117 @@
 @model AIWealthSimulator.Controllers.CalculatorViewModel
 @using System.Text.Json
+@using System.Globalization
 @{
     ViewData["Title"] = "SIP calculator";
-    ViewData["Charts"] = Model.Result is not null;
+    ViewData["Charts"] = true;
     var i = Model.Input;
     var r = Model.Result;
+    string Num(decimal v) => v.ToString(CultureInfo.InvariantCulture);
+    object ChartSpec(ScenarioResult x) => new
+    {
+        type = "bar", money = true, stacked = true, fromZero = true,
+        labels = x.Years.Select(y => "Year " + y.Year),
+        series = new object[]
+        {
+            new { label = "Invested", data = x.Years.Select(y => y.InvestedToDate), colour = "#8a94a6" },
+            new { label = "Estimated growth", data = x.Years.Select(y => Math.Max(0, y.Gain)), colour = "accent" },
+        },
+    };
+    (string Name, string Label, decimal Value, decimal Min, decimal Max, decimal Step, string Suffix)[] fields =
+    [
+        ("MonthlySip", "Monthly SIP", i.MonthlySip, 500, 200_000, 500, "₹"),
+        ("Years", "Investment period", i.Years, 1, 40, 1, "years"),
+        ("AnnualReturnPercent", "Expected return", i.AnnualReturnPercent, 1, 20, 0.5m, "% a year"),
+        ("StepUpPercent", "Yearly step-up", i.StepUpPercent, 0, 25, 1, "%"),
+        ("LumpSum", "Lump sum today", i.LumpSum, 0, 5_000_000, 10_000, "₹"),
+    ];
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-    <div><p class="eyebrow mb-1">Scenario simulator</p><h1 class="h3 mb-0">SIP calculator</h1></div>
-    <a class="btn btn-outline-secondary btn-sm" href="/Investment/Goals">Goal planner (Monte Carlo)</a>
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Plan</p>
+        <h1 class="page-title mb-0">SIP calculator</h1>
+        <p class="lead">See how a monthly investment could grow at a return you assume, or what you'd need for a target.</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="/Investment/Goals"><i class="bi bi-bullseye"></i><span>Goal planner (Monte Carlo)</span></a>
 </div>
+
 <div class="row g-3">
-    <div class="col-lg-4">
-        <form action="/Investment/Calculator" method="get" class="panel" novalidate>
+    <div class="col-lg-5 col-xl-4">
+        <form action="/Investment/Calculator" method="get" class="panel calc-form" novalidate data-live-calc="/Investment/CalculatorData">
             <div asp-validation-summary="All" class="alert alert-danger py-2" role="alert"></div>
-            <div class="mb-3"><label asp-for="Input.MonthlySip" class="form-label"></label><input class="form-control" id="Input_MonthlySip" name="MonthlySip" type="number" min="100" step="500" value="@i.MonthlySip" /></div>
-            <div class="mb-3"><label asp-for="Input.Years" class="form-label"></label><input class="form-control" id="Input_Years" name="Years" type="number" min="1" max="40" value="@i.Years" /></div>
-            <div class="mb-3"><label asp-for="Input.AnnualReturnPercent" class="form-label"></label><input class="form-control" id="Input_AnnualReturnPercent" name="AnnualReturnPercent" type="number" min="-10" max="30" step="0.5" value="@i.AnnualReturnPercent" /></div>
-            <div class="mb-3"><label asp-for="Input.StepUpPercent" class="form-label"></label><input class="form-control" id="Input_StepUpPercent" name="StepUpPercent" type="number" min="0" max="25" step="1" value="@i.StepUpPercent" /></div>
-            <div class="mb-3"><label asp-for="Input.LumpSum" class="form-label"></label><input class="form-control" id="Input_LumpSum" name="LumpSum" type="number" min="0" step="1000" value="@i.LumpSum" /></div>
-            <button class="btn btn-primary w-100" type="submit" data-no-busy>Calculate</button>
+            <div class="alert alert-danger py-2 d-none" role="alert" data-calc-errors></div>
+            @foreach (var f in fields)
+            {
+                <div class="calc-field">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label mb-0" for="Input_@f.Name">@f.Label</label>
+                        <div class="calc-value">
+                            @if (f.Suffix == "₹") { <span class="text-muted-2">₹</span> }
+                            <input class="form-control form-control-sm num" id="Input_@f.Name" name="@f.Name" type="number" min="@(f.Name == "AnnualReturnPercent" ? "-10" : Num(f.Name == "MonthlySip" ? 100 : f.Min))" step="@Num(f.Step)" value="@Num(f.Value)" />
+                            @if (f.Suffix != "₹") { <span class="text-muted-2">@f.Suffix</span> }
+                        </div>
+                    </div>
+                    <input class="form-range" type="range" min="@Num(f.Min)" max="@Num(f.Max)" step="@Num(f.Step)" value="@Num(Math.Clamp(f.Value, f.Min, f.Max))" data-sync="Input_@f.Name" aria-label="@f.Label slider" />
+                </div>
+            }
+            <div class="calc-field target">
+                <label class="form-label" for="Input_TargetAmount"><i class="bi bi-flag"></i> Target amount (optional)</label>
+                <div class="input-group">
+                    <span class="input-group-text">₹</span>
+                    <input class="form-control num" id="Input_TargetAmount" name="TargetAmount" type="number" min="0" step="100000" value="@(i.TargetAmount is { } t ? Num(t) : "")" placeholder="for example 50,00,000" />
+                </div>
+                <div class="form-text">We'll work out the monthly SIP that gets you there at your assumed return.</div>
+            </div>
+            <noscript><button class="btn btn-primary w-100 mt-2" type="submit">Calculate</button></noscript>
+            <button class="btn btn-primary w-100 mt-2 js-hide" type="submit" data-no-busy>Calculate</button>
         </form>
     </div>
-    <div class="col-lg-8">
+    <div class="col-lg-7 col-xl-8">
         @if (r is not null)
         {
-            <div class="kpi-row mb-3" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
-                <div class="kpi"><div class="label">You invest</div><div class="value">@Inr.Compact(r.TotalInvested)</div></div>
-                <div class="kpi"><div class="label">Estimated value</div><div class="value">@Inr.Compact(r.FinalValue)</div><div class="note">after @i.Years years</div></div>
-                <div class="kpi"><div class="label">Estimated gain</div><div class="value @(r.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(r.Gain)</div></div>
+            <div class="kpi-row three mb-3">
+                <div class="kpi"><div class="label">You invest</div><div class="value" data-calc="totalInvested">@Inr.Format(r.TotalInvested)</div><div class="note">principal</div></div>
+                <div class="kpi"><div class="label">Estimated gain</div><div class="value gain" data-calc="gain">@Inr.Format(r.Gain)</div><div class="note">growth on top</div></div>
+                <div class="kpi kpi-primary"><div class="label">Estimated value</div><div class="value" data-calc="finalValue">@Inr.Format(r.FinalValue)</div><div class="note">after <span data-calc="years">@i.Years</span> years</div></div>
             </div>
-            <div class="banner warn mb-3" role="note"><span><strong>Assumption-based illustration.</strong> @ScenarioResult.Disclaimer</span></div>
-            <div class="panel">
-                <div class="chart-box"><canvas role="img" aria-label="Invested and estimated value by year"
-                    data-chart='@JsonSerializer.Serialize(new { type = "line", money = true, fromZero = true, labels = r.Years.Select(y => "Year " + y.Year), series = new object[] { new { label = "Estimated value", data = r.Years.Select(y => y.Value), fill = true }, new { label = "Invested", data = r.Years.Select(y => y.InvestedToDate), dashed = true, colour = "#6f7c77" } } })'></canvas></div>
-                <details class="mt-2">
-                    <summary class="small">Year-by-year table and the formula</summary>
-                    <p class="small mt-2">Each month the SIP is added, then the whole amount grows by the monthly rate that compounds to @i.AnnualReturnPercent% a year: (1 + @(i.AnnualReturnPercent / 100m))<sup>1/12</sup> − 1 = @r.MonthlyRatePercent% a month. Worked out in C# on the server, with no AI and no randomness.</p>
+
+            <div class="panel mb-3 target-panel @(r.RequiredSip is null ? "d-none" : "")" data-calc-target>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <span class="feature-icon" aria-hidden="true"><i class="bi bi-flag"></i></span>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">To reach <span data-calc="target">@(i.TargetAmount is { } tt ? Inr.Format(tt) : "")</span> in <span data-calc="years2">@i.Years</span> years, invest about <span class="text-accent" data-calc="requiredSip">@(r.RequiredSip is { } rs ? Inr.Format(rs) : "")</span> a month.</div>
+                        <div class="small text-muted-2" data-calc="targetNote">@(r.TargetReachedInYear is { } yr ? $"Your current plan reaches it in year {yr}." : "Your current plan doesn't reach it within the period.")</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel mb-3">
+                <div class="panel-head"><h2>Principal and growth, year by year</h2><span class="sub">Stacked: what you put in, and what it earned</span></div>
+                <div class="split-bar mb-3" aria-label="Share of the final value">
+                    <span class="principal" style="width:@Num(r.PrincipalPercent)%" data-calc-width="principal"></span><span class="growth"></span>
+                </div>
+                <div class="d-flex justify-content-between small mb-3">
+                    <span><span class="swatch" style="background:#8a94a6"></span>Principal <strong data-calc="principalPercent">@r.PrincipalPercent.ToString("0.0")%</strong></span>
+                    <span><span class="swatch" style="background:var(--accent)"></span>Growth <strong data-calc="growthPercent">@((100 - r.PrincipalPercent).ToString("0.0"))%</strong></span>
+                </div>
+                <div class="chart-box tall"><canvas id="calcChart" role="img" aria-label="Invested and estimated growth by year" data-chart='@JsonSerializer.Serialize(ChartSpec(r))'></canvas></div>
+            </div>
+            <div class="banner warn mb-3" role="note"><span><i class="bi bi-exclamation-triangle"></i> <strong>Hypothetical illustration.</strong> @ScenarioResult.Disclaimer</span></div>
+            <details class="panel explain">
+                <summary>Year-by-year table and the formula</summary>
+                <p class="small mt-2">Each month the SIP is added, then the whole amount grows by the monthly rate that compounds to the yearly return: (1 + R)<sup>1/12</sup> − 1
+                    = <span data-calc="monthlyRatePercent">@r.MonthlyRatePercent</span>% a month. Worked out in C# on the server, with no AI and no randomness.</p>
+                <div class="table-scroll">
                     <table class="table table-app">
                         <thead><tr><th>Year</th><th class="num">Monthly SIP</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Gain</th></tr></thead>
-                        <tbody>@foreach (var y in r.Years) { <tr><td>@y.Year</td><td class="num">@Inr.Format(y.MonthlySip)</td><td class="num">@Inr.Format(y.InvestedToDate)</td><td class="num">@Inr.Format(y.Value)</td><td class="num">@Inr.Format(y.Gain)</td></tr> }</tbody>
+                        <tbody data-calc-rows>@foreach (var y in r.Years) { <tr><td>@y.Year</td><td class="num">@Inr.Format(y.MonthlySip)</td><td class="num">@Inr.Format(y.InvestedToDate)</td><td class="num">@Inr.Format(y.Value)</td><td class="num">@Inr.Format(y.Gain)</td></tr> }</tbody>
                     </table>
-                </details>
-            </div>
+                </div>
+            </details>
+        }
+        else
+        {
+            <section class="panel"><partial name="_EmptyState" model='new EmptyState("calculator", "Check the inputs", "Fix the highlighted values on the left to see the projection.")' /></section>
         }
     </div>
 </div>

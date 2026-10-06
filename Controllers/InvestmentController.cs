@@ -87,8 +87,12 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
         return View(portfolio);
     }
 
-    public async Task<IActionResult> Transactions(DateTime? from, DateTime? to, string? type) =>
-        View(await portfolios.GetTransactionsAsync(ClientId, from, to, type));
+    public async Task<IActionResult> Transactions(DateTime? from, DateTime? to, string? type, int page = 1)
+    {
+        var model = await portfolios.GetTransactionsAsync(ClientId, from, to, type);
+        model.Page = Math.Clamp(page, 1, model.PageCount);
+        return View(model);
+    }
 
     // ---------------- SIPs ----------------
 
@@ -154,6 +158,13 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
                 GoalId = goal.GoalId, Name = goal.Name, TargetAmountToday = goal.TargetAmountToday, TargetYear = goal.TargetYear,
                 InflationPercent = goal.InflationPercent, MonthlySip = goal.MonthlySip, StepUpPercent = goal.StepUpPercent, EarmarkPercent = goal.EarmarkPercent,
             };
+        // The chance and the SIP for an 80% chance come from the same Monte Carlo runs as the AI suggestions.
+        IReadOnlyList<SipSuggestion> sips = portfolio.Goals.Count == 0 ? [] : (await portfolios.GetSuggestionsAsync(ClientId)).Sips;
+        ViewData["Cards"] = portfolio.Goals.Select(g =>
+        {
+            var s = sips.FirstOrDefault(x => x.GoalId == g.GoalId);
+            return GoalCards.Build(g, portfolio.CurrentValue, IndiaTime.Today(clock).Year, s?.ProbabilityPercent, s?.RequiredSip);
+        }).ToList();
         return View(portfolio);
     }
 
@@ -203,6 +214,20 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
         input ??= new ScenarioInput();
         if (!ModelState.IsValid) return View(new CalculatorViewModel(input, null));
         return View(new CalculatorViewModel(input, ScenarioCalculator.Calculate(input)));
+    }
+
+    /// <summary>The same calculation as JSON, so the calculator page can update as the inputs change. Still worked out here, on the server.</summary>
+    [HttpGet]
+    public IActionResult CalculatorData(ScenarioInput input)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(new { errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct() });
+        var r = ScenarioCalculator.Calculate(input);
+        return Json(new
+        {
+            r.TotalInvested, r.FinalValue, r.Gain, r.RequiredSip, r.TargetReachedInYear, r.PrincipalPercent, r.MonthlyRatePercent,
+            years = r.Years.Select(y => new { y.Year, y.MonthlySip, invested = y.InvestedToDate, y.Value, y.Gain }),
+        });
     }
 }
 
