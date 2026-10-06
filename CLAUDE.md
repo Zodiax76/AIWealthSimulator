@@ -8,13 +8,15 @@ the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 - Build: `dotnet build AIWealthSimulator.slnx` (TreatWarningsAsErrors is on)
 - Test: `dotnet test AIWealthSimulator.slnx` (SQL tests use a throwaway `AIWealthSimulatorDB_Tests` on `.\SQLEXPRESS` and skip without it)
 - Local AI: `.\LocalAI\start-ai.ps1`, `.\LocalAI\stop-ai.ps1`, `.\LocalAI\ai.ps1 list`
-- AI evaluation: `.\LocalAI\run-eval.ps1` (80 questions; reports in `docs/ai-eval/`). Quick check without a model: `dotnet run --project Tests/AIWealthSimulator.Eval -- --check`
+- AI evaluation: `.\LocalAI\run-eval.ps1` (84 questions; reports in `docs/ai-eval/`). Quick check without a model: `dotnet run --project Tests/AIWealthSimulator.Eval -- --check`
+- Browser checks (app running on the seed data at `http://127.0.0.1:5098`, Development): `tools/check_ui.py` (the JavaScript behaviour, TC-164 to TC-172 and TC-175) and `tools/check_contrast.py` (WCAG AA text contrast on 63 pages in both themes; `--shots` saves dark screenshots). Both use Playwright with Edge from the venv in `..\AIWealthSimulator-env`
 - Exe: `.\build-exe.ps1` builds `dist\AIWealthSimulator.exe`, `dist\server\` and the two macOS packages in `dist-macos\` (ADR-007, ADR-010). `AIWealthSimulator --setup` creates the database (if SQL Server is there) and the AI models
 
 ## Conventions
 - Business rules live in `Services/` and return `ServiceResult` with messages written for end users. Controllers only bind, validate and redirect.
 - Anything that needs the date takes `TimeProvider`. Never call `DateTime.Now` in services. India dates come from `IndiaTime`.
 - Money is `decimal` and shown with `Inr.Format` / `Inr.Compact`. Simulation maths is `double` inside `SimulationService` only.
+- A change to a stored procedure's parameters must also move the check in `SqlProbe.ProceduresAreCurrent` to the new parameter, so existing databases get script 04 rerun at start-up. Script 04 must stay `CREATE OR ALTER` only, never data.
 - Status, type and section strings must match the SQL CHECK constraints. Use the constants in `Models/Constants.cs`.
 - All data access is ADO.NET through `Data/Db.cs` helpers: parameters with explicit types, `await using`, `SqlTransaction` for multi-step writes (ADR-008). No EF, no Dapper.
 - Repositories throw `BusinessRuleException` / `DuplicateValueException` / `ConcurrencyException`, never `SqlException`, to services.

@@ -7,7 +7,7 @@ Status: ☐ not started · ◐ in progress · ☑ done and verified · ✎ chang
 
 Brief sections 19 and 20 set the way of working, not features. They are covered by the phase plan in [DESIGN.md](../DESIGN.md).
 
-Last audited 30 Sep 2026 against commit `5a32899`: `dotnet test AIWealthSimulator.slnx` passed 378 of 378, none skipped, with SQL Server Express running. After the version 1.3 redesign (6 Oct 2026) it passed 429 of 429; every test named below still passes.
+Last audited 30 Sep 2026 against commit `5a32899`: `dotnet test AIWealthSimulator.slnx` passed 378 of 378, none skipped, with SQL Server Express running. After the version 1.3 redesign (6 Oct 2026) it passed 429 of 429, and after 1.3.1 (7 Oct 2026) 434 of 434; every test named below still passes.
 Test names are `Class.Method`. `WorkflowContractTests.*` are written once and run twice, as `InMemoryWorkflowTests` and
 `SqlWorkflowTests` (ADO.NET on a throwaway SQL Server database). `StatusMachineTests`, `RequirementsMatrixTests`,
 `DocumentValidatorTests`, `ScenarioCalculatorTests`, `NavGeneratorTests` and `DemoSeederTests` are in `RulesTests.cs`.
@@ -224,20 +224,20 @@ before any page changed, and one commit per step.
 | 13 | Interactive SIP simulator with a target | `Views/Investment/Calculator.cshtml`, `/Investment/CalculatorData`, `ScenarioCalculator.RequiredSip`, principal and growth chart, labelled hypothetical |
 | 14 | Goal cards | `Views/Investment/Goals.cshtml`, `GoalCards`, presets for the six goal types |
 | 15 | Admin dashboard | `Views/Admin/Index.cshtml`: counts, funnel, verification status, registrations, recent activity, portfolio statistics |
-| 16 | Admin client management | Search, filters, sorting, paging, status badges and next-decision actions as in 1.0–1.2. No date filter (needs a stored-procedure change; the activity log has one instead) |
-| 17 | Admin client detail | `Views/Admin/Client.cshtml`: readiness pill, section jump bar with ✓ / ⚠ / ○ icons, the existing tabs, Reset password |
+| 16 | Admin client management | Search, filters, sorting, paging, status badges and next-decision actions as in 1.0–1.2. From 1.3.1: a registration-date filter, quick-filter pills, a "waiting N days" chip on submitted applications, and the number awaiting review in the sidebar |
+| 17 | Admin client detail | `Views/Admin/Client.cshtml`: readiness pill, section tabs with ✓ / ⚠ / ○ icons (one section at a time, or all; 1.3.1), the existing tabs, Reset password |
 | 18 | Onboarding stepper with states | `_Stepper.cshtml`: done, current, pending, changes required |
 | 19 | Obvious admin assistance, old and new values | The existing banner and audit log, plus "Was: …" on each changed field and a list of changes (`site.js`) |
 | 20 | Presentation-ready reports | `Views/Reports/Client.cshtml`: summary cards and an allocation chart; CSV and print as before |
 | 21–22 | Split sign-in, landing page | `_AuthLayout.cshtml`, `Views/Account/Login.cshtml` (remember me, forgot password), `Views/Home/Index.cshtml` |
-| 23 | Responsive | Offcanvas sidebar below 992px, responsive grids and scrolling tables; manual TC-170 |
+| 23 | Responsive | Offcanvas sidebar below 992px, responsive grids and scrolling tables; TC-170, checked in Edge by `tools/check_ui.py` |
 | 24, 30 | Subtle motion, toasts, skeletons | 120–200 ms transitions (off under reduced motion), toasts, skeletons while AI answers load |
 | 25 | One icon system | Bootstrap Icons only, self-hosted; no emoji |
 | 26–27, 31 | Tables, charts and number conventions | Right-aligned tabular numbers, signed and coloured gains and losses, pagination; Chart.js on the tokens (ADR-009) |
 | 28–29 | Empty and error states | `_EmptyState`; `/Home/Status/{code}` and `/Home/Error` with no technical detail |
 | 32 | Accessibility | Contrast, focus ring, skip link, labels, reduced motion, colour never alone; DESIGN §15.5 |
 | 33 | Security UX | "Simulation" badge, demo-data banner, AI labels and disclaimers |
-| 39, 41 | Review the result as a product designer | Screenshots in `docs/screenshots/` (24 onwards for the new pages; the earlier ones retaken in the new design); manual cases TC-164 to TC-172 |
+| 39, 41 | Review the result as a product designer | Screenshots in `docs/screenshots/` (24 onwards for the new pages; the earlier ones retaken in the new design); browser checks TC-164 to TC-172 and TC-175 (`tools/check_ui.py`) |
 
 ## Decisions
 
@@ -257,7 +257,8 @@ Changes to the brief, with reasons. The owner asked for these calls to be made w
 | 2026-09-30 | R17.1: stocks are a second `InstrumentType` in `MutualFundSchemes`, not a new table | A stock needs everything a fund already has (daily synthetic prices, holdings, the ledger, P&L, stress tests, NAV top-up, seed parity). One table reuses all of it, and the ER diagram gains only one column. The table keeps its name, so every foreign key to it stays as it was |
 | 2026-09-30 | R17.2: suggestions are fixed rules in `SuggestionEngine`, labelled "educational, not investment advice", and the model only explains them | So R12.1 still holds: the AI never does the calculations and never approves. The same inputs always give the same suggestions, each with its reason, and a suggested order goes through the same server checks (readiness, minimums, holdings, the risk tick) as any other |
 | 2026-10-06 | R17.3: the redesign changes no table, column or constraint. The admin password reset is logged as an `AdminActivityLog` "Note"; theme and hide-amounts choices are kept in the browser | A schema change would force every existing database to be rebuilt. The CHECK constraint on `AdminActivityLog.Action` stays as it is |
-| 2026-10-06 | R17.3: no date filter on the admin client list; the new activity log has date filters instead | The filter needs a change to `usp_SearchClients`, which existing databases would only get from a rebuild |
+| 2026-10-06 | R17.3: no date filter on the admin client list; the new activity log has date filters instead | The filter needs a change to `usp_SearchClients`, which existing databases would only get from a rebuild. **Reversed 2026-10-07 (1.3.1)**, see below |
+| 2026-10-07 | R17.3: the admin client list gets its date filter after all; the app updates an existing database's stored procedures at start-up | Script 04 is all `CREATE OR ALTER` and holds no data, so rerunning it is safe. The app reruns it only when `usp_SearchClients` lacks `@CreatedFrom`, and logs that no data changed. No table changes |
 | 2026-10-06 | R17.3: AUM, fund launch date, ratings and benchmark indices are not shown | The data doesn't exist, and the redesign brief says to show only data that does |
 | 2026-10-06 | R17.3: the CSP stays `script-src 'self'`; the early theme script is a file (`theme.js`), and fonts and icons are self-hosted | No CSP exceptions, and the app still works offline (ADR-011) |
 | 2026-10-06 | R17.3: success messages are toasts; errors stay as an inline `alert alert-danger` | An error shouldn't disappear before it is read |

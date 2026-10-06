@@ -433,6 +433,12 @@ bar offers Light, Dark and "Same as this computer"; Profile and settings offers 
 than an inline script, because the Content Security Policy is `script-src 'self'`. Charts read their colours from the
 tokens and are redrawn when the theme changes (the `aiw:theme` event).
 
+The choice is kept in step everywhere (1.3.1). `theme.js` listens for the browser's `storage` event, so a change in
+one tab reaches every other open tab at once, and hide-amounts works the same way. The standalone presentation page,
+`/demo/arthya.html`, reads and writes the same `aiw-theme` setting (it is on the same site) and has its own ◐ button,
+so it follows the app and the app follows it. `tools/check_ui.py` checks this in Edge (TC-175), and
+`tools/check_contrast.py` reads every visible text on 63 pages in both themes against WCAG AA (TC-177).
+
 ### 15.2 Type
 
 Inter, a variable font, is stored in `wwwroot/lib/inter` with its OFL licence: the latin file and the latin-ext file
@@ -556,8 +562,6 @@ All on the server, in pure static classes with unit tests; the AI only explains 
 
 - **No database change.** The admin password reset is logged as an `AdminActivityLog` row with the action `Note`, so
   the CHECK constraint on `Action` is unchanged and existing databases need no rebuild.
-- **No date filter on the admin client list.** It would need a change to `usp_SearchClients`, which existing
-  databases would only get by being rebuilt. The activity log has date filters instead.
 - **No AUM, fund launch date, ratings or benchmark indices.** The data doesn't exist, and the brief says to show only
   data that does.
 - **No SPA framework, component library or CDN.** See ADR-011.

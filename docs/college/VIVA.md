@@ -277,7 +277,7 @@ nothing else. Every AI call is logged in `AIAnalysisLogs` with the feature, the 
 ## 9. Testing
 
 **Q45. How did you test it?**
-429 automated xUnit tests, all passing. They fall into five layers:
+434 automated xUnit tests, all passing. They fall into five layers:
 - Rule tests: status machine, requirements matrix, readiness, trade maths, CSV, the suggestion rules, and (1.3) XIRR,
   the value chart, the health score, the fund perspective, goal cards and the SIP needed for a target.
 - Workflow contract tests: each scenario runs on both the in-memory store and a real SQL Server test database.
@@ -420,9 +420,14 @@ The brief said not to change the database for UI work, and a schema change would
 be rebuilt, losing its data. So the redesign reuses what is there. The activity log reads the two existing audit
 tables, `ClientVerificationHistory` and `AdminActivityLog`, with one `UNION ALL` query and paging. The admin password
 reset is recorded as an `AdminActivityLog` row with the existing action `Note`, so the CHECK constraint on that column
-didn't need a new value. Theme and hide-amounts choices are kept in the browser. For the same reason the admin client
-list didn't get a date filter: that needs a change to the `usp_SearchClients` stored procedure, which existing
-databases would only get from a rebuild, so the activity log got the date filters instead.
+didn't need a new value. Theme and hide-amounts choices are kept in the browser.
+
+Version 1.3.1 then gave the admin client list a registration-date filter after all. That needed two new optional
+parameters on the `usp_SearchClients` stored procedure, but a stored procedure isn't data: script 04 is all
+`CREATE OR ALTER`, so it can be run again on a database that already has clients. At start-up the app asks SQL Server
+whether the procedure has the new `@CreatedFrom` parameter (`SqlProbe.ProceduresAreCurrent`) and, if not, reruns
+script 04 (`DatabaseSetup.RefreshProceduresAsync`). The tables and their rows are untouched, so an existing database
+gets the filter without a rebuild.
 
 **Q63. Why not React, or fonts from Google Fonts?**
 The brief rules out a SPA framework, and the existing Razor views, validation, antiforgery and the web tests that read

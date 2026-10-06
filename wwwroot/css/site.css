@@ -250,7 +250,7 @@ a.kpi:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 .table-app > tbody > tr:hover > * { --bs-table-bg-state: var(--surface-2); }
 .table-app tfoot th, .table-app tfoot td { color: var(--ink); font-size: .86rem; }
 .table-app .sub-line { display: block; font-size: .78rem; color: var(--muted); }
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table-scroll.tall { max-height: 70vh; overflow-y: auto; }
 .table-scroll.tall thead th { position: sticky; top: 0; z-index: 2; box-shadow: inset 0 -1px 0 var(--line); }
 
@@ -818,3 +818,10 @@ details.explain summary:hover { color: var(--accent); }
 .waiting.late { color: var(--warn); }
 .quick-filters .pill:hover { filter: brightness(.97); text-decoration: underline !important; }
 .section-nav a.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* A wide table scrolls inside its own box; positioning the box (here and on .table-scroll) keeps screen-reader-only labels (position: absolute) inside it too. */
+.table-responsive { position: relative; }
+/* The admin dashboard's search box: wide on a desktop, the full width of a phone. */
+.head-search .input-icon { flex: 1 1 auto; min-width: 0; }
+.head-search input { min-width: 20rem; }
+@media (max-width: 575.98px) { .head-search { width: 100%; } .head-search input { min-width: 0; } }

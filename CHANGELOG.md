@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.3.1] - 2026-10-07
+
+The parts of the 1.3 brief that were left for later, one theme on every page, and a browser check for what the
+JavaScript does. No table, column or constraint changes.
+
+### Added
+- **Admin client list:** a "Registered from / to" date filter (India dates, both ends included; sort and page links
+  keep it), quick filters (Awaiting review, Changes requested, Verified, Investment ready, registered in the last 30
+  days), an empty state, and a "waiting N days" chip on each submitted application, amber from 3 days.
+- **Admin sidebar:** "Awaiting review" shows how many applications are waiting.
+- **Client detail:** the onboarding tab has a tab per section (All sections, then KYC, Personal, Bank and so on, each
+  with its verified, changes or pending icon). A section shows on its own (`?section=Bank`), and a section review
+  comes back to that section.
+- **Existing databases get this version's stored procedures.** `usp_SearchClients` has two new optional parameters,
+  `@CreatedFrom` and `@CreatedBefore`, and returns when each application was submitted. At start-up in SQL mode, and
+  in `--setup-database` for a database that is already there, the app reruns script 04 when the procedure lacks
+  `@CreatedFrom` (`SqlProbe.ProceduresAreCurrent`, `DatabaseSetup.RefreshProceduresAsync`). Script 04 only does
+  `CREATE OR ALTER`, so no data changes, and the log says so.
+- **One theme everywhere.** `theme.js` follows a change made in another tab at once (the `storage` event), for the
+  theme and for hide-amounts. The standalone presentation page, `/demo/arthya.html`, uses the same saved choice and
+  has its own ◐ switch, so it follows the app and the app follows it.
+- **Browser checks in Edge** (Playwright, outside `dotnet test`): `tools/check_ui.py` runs one check per JavaScript
+  test case (TC-164 to TC-172 and TC-175) and `tools/check_contrast.py` reads every visible text on 63 pages, as each
+  role, in light and dark, against WCAG AA. Both pass.
+- Test cases TC-173 to TC-177, and four AI evaluation questions on suggestions (84 in all).
+- 434 tests (5 new): the date filter and the submitted date on both stores, the procedure refresh keeping the data,
+  the client list page, and the section tabs with the sidebar count.
+
+### Fixed
+- Text contrast in dark mode: Bootstrap's `text-danger`, `text-success`, `text-warning-emphasis`, `btn-success`,
+  `btn-outline-success` and `btn-danger` now use the design tokens, and the Arthya page's muted text was darkened.
+  Every checked text now meets 4.5:1 (3:1 when large).
+- Lists of every client (the registrations chart, the activity log's client filter) asked the search for 10,000 rows,
+  but the procedure allows at most 100 a page and falls back to 20, so only the newest 20 clients were counted. They
+  now page through 100 at a time.
+- At phone width (390px) Holdings and the admin dashboard scrolled sideways: a screen-reader-only label escaped the
+  table's scroll box, and the dashboard's search box had a fixed minimum width. Both found by `tools/check_ui.py`.
+
+### Removed
+- CSS for the pre-1.3 landing page and navigation that no page uses any more (`.hero`, `.feature`, `.readiness`,
+  `.check`, `.app-nav`).
+
 ## [1.3.0] - 2026-10-06
 
 A UI/UX redesign from the owner's brief, `Road map to built for the AiWealthSimulator.docx`. The stack, the business
@@ -86,7 +128,8 @@ and the reasons are in [ADR-011](docs/decisions/ADR-011-design-system-and-sideba
   `Action` is unchanged and existing databases need no rebuild.
 - Left out of the brief on purpose: a date-range filter on the admin client list (it needs a change to
   `usp_SearchClients`, which existing databases would only get from a rebuild; the activity log has date filters
-  instead), and AUM, fund launch date, ratings and benchmark indices (the data doesn't exist).
+  instead; added in 1.3.1 after all), and AUM, fund launch date, ratings and benchmark indices (the data doesn't
+  exist).
 
 ### Fixed
 - Gains and losses showed black inside tables, because Bootstrap's table cell colour beat `.gain` and `.loss`.
