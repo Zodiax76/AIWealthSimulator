@@ -22,8 +22,8 @@ If the session was interrupted, carry on from **Next step**. The work is on git 
 Everything is committed and pushed to `origin/college-brief` (2b263b4), including `dist\` and the database backup. `main` was fast-forwarded to it on 29 Sep 2026, so GitHub's front page shows the finished project.
 
 Still open, for the owner to decide or do:
-- Run the four manual test cases in `docs/college/TEST-CASES.md` (TC-37, TC-59, TC-83, TC-90) and record the results.
-- Optional: re-run the 80-question AI evaluation (`LocalAI\run-eval.ps1`) on the new data; the last scores (7B 72.5%, 3B 61.2%) were measured on the 0.3.0 data.
+- Run the six manual test cases in `docs/college/TEST-CASES.md` (TC-37, TC-59, TC-83, TC-90, TC-127 on a Mac, TC-142) and the screen-reader part of TC-172, and record the results.
+- Optional: re-run the 3B model on the 84-question evaluation. 7B was re-run on 7 Oct 2026: 46 of 84, then 57 of 84 (67.9%) after `project_goal` learned to find goals by name (`docs/ai-eval/README.md`).
 - `Database/AIWealthSimulatorDB.bak` was taken before the latest code changes; the schema is unchanged, so it still restores correctly.
 
 ## Log
