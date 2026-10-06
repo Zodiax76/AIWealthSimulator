@@ -518,6 +518,25 @@ public abstract class WorkflowContract
     }
 
     [SkippableFact]
+    public async Task Awaiting_review_lists_applications_submitted_or_in_review_as_the_dashboard_counts_them()
+    {
+        var w = World();
+        var surname = "Queue" + Next();
+        var (_, submitted) = await w.SubmittedAsync(name: $"Kavya {surname}");
+        var (_, inReview) = await w.SubmittedAsync(name: $"Rohit {surname}");
+        Ok(await w.Verification.StartReviewAsync(inReview, w.AdminId));
+        var (_, notYet) = await w.RegisterAsync($"Isha {surname}");
+
+        var mine = await w.Admin.SearchAsync(new ClientSearchCriteria(SearchText: surname, Status: ClientSearchCriteria.AwaitingReview));
+        var everyone = await w.Admin.SearchAsync(new ClientSearchCriteria(Status: ClientSearchCriteria.AwaitingReview, PageSize: 100));
+        var counts = await w.S.Admin.GetDashboardCountsAsync();
+
+        Assert.Equal(new[] { submitted, inReview }.Order(), mine.Rows.Select(r => r.ClientId).Order());
+        Assert.DoesNotContain(mine.Rows, r => r.ClientId == notYet);
+        Assert.Equal(counts.AwaitingVerification, everyone.TotalCount);   // the sidebar badge and the list it opens agree
+    }
+
+    [SkippableFact]
     public async Task The_dashboard_counts_clients_in_each_state()
     {
         var w = World();

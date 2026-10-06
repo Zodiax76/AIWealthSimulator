@@ -47,7 +47,9 @@ BEGIN
            OR EXISTS (SELECT 1 FROM dbo.ClientHolders h
                       WHERE h.ClientId = c.ClientId AND (h.PanDemo = UPPER(@SearchText) OR h.FullName LIKE @Like)))
       AND (@ClientType IS NULL OR c.ClientType = @ClientType)
-      AND (@Status IS NULL OR o.Status = @Status)
+      AND (@Status IS NULL OR o.Status = @Status
+           -- 'AwaitingReview' is a filter, not a status: submitted or in review, as the dashboard counts them
+           OR (@Status = 'AwaitingReview' AND o.Status IN ('SubmittedForVerification', 'VerificationInProgress')))
       AND (@CreatedFrom IS NULL OR c.CreatedAt >= @CreatedFrom)
       AND (@CreatedBefore IS NULL OR c.CreatedAt < @CreatedBefore);
 

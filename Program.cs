@@ -169,7 +169,7 @@ if (!dataMode.IsDemo && SqlScriptRunner.FindScriptsFolder(AppContext.BaseDirecto
 {
     try
     {
-        if (await DatabaseSetup.RefreshProceduresAsync(builder.Configuration.GetConnectionString("WealthDb")!, scripts))
+        if (await DatabaseSetup.RefreshConfiguredDatabaseAsync(builder.Configuration.GetConnectionString("WealthDb")!, scripts))
             app.Logger.LogInformation("Updated the database's stored procedures to this version (script 04; no data changed).");
     }
     catch (Exception ex)

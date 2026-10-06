@@ -174,8 +174,9 @@ At start-up `DataModes.Resolve` reads `Data:Mode`:
 Any other value stops start-up with an error. The chosen mode is logged and shown in `/health/details`.
 
 In SQL mode the app also checks, at start-up, that the database has this version's stored procedures
-(`SqlProbe.ProceduresAreCurrent` looks for the newest parameter, `@CreatedFrom` on `usp_SearchClients`). If not, it
-reruns `SQL Scripts/04_StoredProcedures.sql` (`DatabaseSetup.RefreshProceduresAsync`) and logs "Updated the
+(`SqlProbe.ProceduresAreCurrent` looks in the definition of `usp_SearchClients` for the newest change: the
+`@CreatedFrom` parameter and the `'AwaitingReview'` filter). If not, it reruns `SQL Scripts/04_StoredProcedures.sql`
+in the database the `WealthDb` connection string names (`DatabaseSetup.RefreshConfiguredDatabaseAsync`) and logs "Updated the
 database's stored procedures to this version (script 04; no data changed)". Script 04 is all `CREATE OR ALTER`, so
 this never touches a table or a row; `--setup-database` does the same for a database that is already there. A failure
 is logged as a warning and the app carries on. In demo mode

@@ -573,12 +573,14 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         var future = WebUtility.HtmlDecode(await admin.GetAsync("/Admin/Clients?from=2099-01-01"));
         var submitted = await admin.GetAsync("/Admin/Clients?status=SubmittedForVerification&from=2000-01-01&to=2099-12-31");
         var sorted = await admin.GetAsync("/Admin/Clients?from=2000-01-01&sort=name&dir=asc");
+        var extreme = await admin.GetAsync("/Admin/Clients?from=0001-01-01&to=9999-12-31");   // dates at the ends of the calendar are no error
 
         Assert.Contains("Registered from", all);
         Assert.Contains("No clients match", future);
         Assert.Contains("Rahul Kulkarni", submitted);
         Assert.Contains("waiting", submitted);                         // Rahul's application has a submitted date
         Assert.Contains("from=2000-01-01", sorted);                     // sort and page links keep the date filter
+        Assert.Contains("Rahul Kulkarni", extreme);
     }
 
     [Fact]
@@ -590,12 +592,22 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         var all = await admin.GetAsync($"/Admin/Client/{vikram}?tab=onboarding");
         var bank = await admin.GetAsync($"/Admin/Client/{vikram}?tab=onboarding&section={Sections.Bank}");
         var junk = await admin.GetAsync($"/Admin/Client/{vikram}?tab=onboarding&section=Nonsense");
+        var rahul = await ClientIdAsync(admin, "AIW100002");          // an individual: joint holders don't apply to him
+        var notHis = await admin.GetAsync($"/Admin/Client/{rahul}?tab=onboarding&section={Sections.JointHolders}");
+        var awaiting = await admin.GetAsync("/Admin/Clients?status=" + ClientSearchCriteria.AwaitingReview);
 
         Assert.Contains($"id=\"{Sections.Kyc}\"", all);
         Assert.Contains($"id=\"{Sections.Bank}\"", bank);
         Assert.DoesNotContain($"id=\"{Sections.Kyc}\"", bank);
         Assert.Contains($"id=\"{Sections.Kyc}\"", junk);          // an unknown section shows them all
-        Assert.Matches(@"Awaiting review</span>\s*<span class=""badge-count""[^>]*>\d+<", all);
+        Assert.Contains($"id=\"{Sections.Kyc}\"", notHis);       // a section that doesn't apply shows them all, not a blank tab
+        var badge = Regex.Match(all, @"Awaiting review</span>\s*<span class=""badge-count""[^>]*>(\d+)<");
+        Assert.True(badge.Success, "no count next to Awaiting review");
+        Assert.Contains("/Admin/Clients?status=" + ClientSearchCriteria.AwaitingReview, all);
+        Assert.Contains("Rahul Kulkarni", awaiting);                    // submitted
+        Assert.Contains("Vikram Mehta", awaiting);                      // in review: still awaiting a decision
+        Assert.DoesNotContain("Anita Desai", awaiting);
+        Assert.Contains($"{badge.Groups[1].Value} match", awaiting);   // the badge and the list it opens agree
     }
 
     [Fact]

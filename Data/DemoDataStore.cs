@@ -417,7 +417,8 @@ public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboard
             .Where(r => text is null || Has(r.FullName) || Has(r.Email) || Has(r.Mobile) || Has(r.DemoUcc)
                 || _holders.Any(h => h.ClientId == r.ClientId && (h.PanDemo == text.ToUpperInvariant() || Has(h.FullName))))
             .Where(r => string.IsNullOrWhiteSpace(c.ClientType) || r.ClientType == c.ClientType)
-            .Where(r => string.IsNullOrWhiteSpace(c.Status) || r.Status == c.Status)
+            .Where(r => string.IsNullOrWhiteSpace(c.Status) || r.Status == c.Status
+                || (c.Status == ClientSearchCriteria.AwaitingReview && r.Status is OnboardingStatuses.SubmittedForVerification or OnboardingStatuses.VerificationInProgress))
             .Where(r => (c.CreatedFrom is null || r.CreatedAt >= c.CreatedFrom) && (c.CreatedBefore is null || r.CreatedAt < c.CreatedBefore))
             .ToList();
 

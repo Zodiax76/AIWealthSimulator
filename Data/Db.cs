@@ -110,8 +110,9 @@ public static class SqlProbe
     }
 
     /// <summary>
-    /// True when the stored procedures are this version's: usp_SearchClients takes @CreatedFrom (added in 1.3). An
-    /// older database still works once script 04 is run again, because it only re-creates procedures. Never throws.
+    /// True when the stored procedures are this version's: usp_SearchClients takes @CreatedFrom and knows the
+    /// 'AwaitingReview' filter (both 1.3.1). Move this check to the newest procedure change each time script 04 changes.
+    /// An older database still works once script 04 is run again, because it only re-creates procedures. Never throws.
     /// </summary>
     public static bool ProceduresAreCurrent(string? connectionString)
     {
@@ -121,7 +122,8 @@ public static class SqlProbe
             using var connection = new SqlConnection(new SqlConnectionStringBuilder(connectionString) { ConnectTimeout = 5, ConnectRetryCount = 0 }.ConnectionString);
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT COUNT(*) FROM sys.parameters WHERE object_id = OBJECT_ID('dbo.usp_SearchClients') AND name = '@CreatedFrom';";
+            command.CommandText = "SELECT CASE WHEN OBJECT_DEFINITION(OBJECT_ID('dbo.usp_SearchClients')) LIKE '%@CreatedFrom%' " +
+                                  "AND OBJECT_DEFINITION(OBJECT_ID('dbo.usp_SearchClients')) LIKE '%''AwaitingReview''%' THEN 1 ELSE 0 END;";
             return Convert.ToInt32(command.ExecuteScalar()) == 1;
         }
         catch (Exception)

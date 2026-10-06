@@ -9,7 +9,7 @@
     var cards = new (string Label, int Value, string? Status, string Note, string Icon)[]
     {
         ("Registered clients", c.TotalClients, null, "all demo accounts", "people"),
-        ("Awaiting verification", c.AwaitingVerification, OnboardingStatuses.SubmittedForVerification, "submitted or in review", "inbox"),
+        ("Awaiting verification", c.AwaitingVerification, ClientSearchCriteria.AwaitingReview, "submitted or in review", "inbox"),
         ("Incomplete onboarding", c.IncompleteOnboarding, OnboardingStatuses.InProgress, "not started or in progress", "hourglass-split"),
         ("Changes requested", c.ChangesRequested, OnboardingStatuses.ChangesRequested, "waiting on the client", "arrow-counterclockwise"),
         ("Verified", c.Verified, OnboardingStatuses.Verified, "ready to activate", "patch-check"),

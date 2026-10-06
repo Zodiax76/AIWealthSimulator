@@ -87,6 +87,26 @@ public sealed class DatabaseSetupTests : IAsyncLifetime
         Assert.False(await DatabaseSetup.RefreshProceduresAsync(SqlTestDatabase.Server, _scripts, Name));   // nothing to do a second time
     }
 
+    [SkippableFact]
+    public async Task At_start_up_the_procedures_are_refreshed_in_the_database_the_connection_string_names()
+    {
+        Skip.IfNot(SqlTestDatabase.Available, "SQL Server Express (.\\SQLEXPRESS) is not reachable.");
+        await DatabaseSetup.EnsureAsync(SqlTestDatabase.Server, _scripts, Name);
+        var db = new SqlConnectionStringBuilder(SqlTestDatabase.Server) { InitialCatalog = Name }.ConnectionString;
+        await using (var c = new SqlConnection(db))
+        {
+            await c.OpenAsync();
+            await using var cmd = c.CreateCommand();
+            cmd.CommandText = "DROP PROCEDURE dbo.usp_SearchClients;";
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // The app's connection string names its own database (here not AIWealthSimulatorDB); that one is refreshed.
+        Assert.True(await DatabaseSetup.RefreshConfiguredDatabaseAsync(db, _scripts));
+        Assert.True(SqlProbe.ProceduresAreCurrent(db));
+        Assert.False(await DatabaseSetup.RefreshConfiguredDatabaseAsync(db, _scripts));
+    }
+
     [Fact]
     public async Task No_SQL_Server_is_reported_quickly_and_nothing_is_attempted()
     {

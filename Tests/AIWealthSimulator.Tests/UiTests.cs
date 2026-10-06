@@ -45,4 +45,12 @@ public class UiTests
         Assert.Equal("Submitted for verification", Ui.StatusLabel("SubmittedForVerification"));
         Assert.Equal("Changes required", Ui.StatusLabel("ChangesRequired"));
     }
+
+    [Fact]
+    public void A_stored_time_is_shown_as_its_day_in_India()
+    {
+        // 20:00 UTC on 6 Oct is 01:30 on 7 Oct in India, the day the admin list's date filter counts it under.
+        Assert.Equal("07 Oct 2026", Ui.IndiaDay(new DateTime(2026, 10, 6, 20, 0, 0)));
+        Assert.Equal("06 Oct 2026", Ui.IndiaDay(new DateTime(2026, 10, 6, 18, 29, 0)));
+    }
 }

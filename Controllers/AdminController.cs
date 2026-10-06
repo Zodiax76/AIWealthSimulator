@@ -33,7 +33,7 @@ public class AdminController(IAdminService admin, IVerificationService verificat
     {
         var model = await admin.GetClientAsync(id, AdminId, tab);
         if (model is null) return NotFound();
-        ViewData["Section"] = section is not null && model.Readiness.Sections.Any(s => s.Code == section) ? section : null;
+        ViewData["Section"] = section is not null && model.Readiness.Sections.Any(s => s.Code == section && s.Applies) ? section : null;
         return View(model);
     }
 

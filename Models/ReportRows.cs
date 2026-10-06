@@ -46,13 +46,18 @@ public class DashboardCounts
 }
 
 /// <summary>Admin search filters. <see cref="SortColumn"/> must be one of name, ucc, type, registered, status.
-/// <see cref="CreatedFrom"/> and <see cref="CreatedBefore"/> are UTC: registered on or after, and before.</summary>
+/// <see cref="CreatedFrom"/> and <see cref="CreatedBefore"/> are UTC: registered on or after, and before.
+/// <see cref="Status"/> is one onboarding status, or <see cref="AwaitingReview"/> for submitted or in review.</summary>
 public record ClientSearchCriteria(
     string? SearchText = null, string? ClientType = null, string? Status = null,
     string SortColumn = "registered", bool SortDescending = true, int PageNumber = 1, int PageSize = 20,
     DateTime? CreatedFrom = null, DateTime? CreatedBefore = null)
 {
     public static readonly string[] SortColumns = ["name", "ucc", "type", "registered", "status"];
+
+    /// <summary>A search filter, not a status: SubmittedForVerification or VerificationInProgress, the applications
+    /// the dashboard counts as awaiting verification.</summary>
+    public const string AwaitingReview = "AwaitingReview";
 }
 
 public class ClientSearchRow

@@ -16,7 +16,7 @@ the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 - Business rules live in `Services/` and return `ServiceResult` with messages written for end users. Controllers only bind, validate and redirect.
 - Anything that needs the date takes `TimeProvider`. Never call `DateTime.Now` in services. India dates come from `IndiaTime`.
 - Money is `decimal` and shown with `Inr.Format` / `Inr.Compact`. Simulation maths is `double` inside `SimulationService` only.
-- A change to a stored procedure's parameters must also move the check in `SqlProbe.ProceduresAreCurrent` to the new parameter, so existing databases get script 04 rerun at start-up. Script 04 must stay `CREATE OR ALTER` only, never data.
+- A change to a stored procedure must also move the check in `SqlProbe.ProceduresAreCurrent` to text only the new version has, so existing databases get script 04 rerun at start-up. Script 04 must stay `CREATE OR ALTER` only, never data.
 - Status, type and section strings must match the SQL CHECK constraints. Use the constants in `Models/Constants.cs`.
 - All data access is ADO.NET through `Data/Db.cs` helpers: parameters with explicit types, `await using`, `SqlTransaction` for multi-step writes (ADR-008). No EF, no Dapper.
 - Repositories throw `BusinessRuleException` / `DuplicateValueException` / `ConcurrencyException`, never `SqlException`, to services.

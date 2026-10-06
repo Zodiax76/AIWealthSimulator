@@ -9,15 +9,18 @@ JavaScript does. No table, column or constraint changes.
 - **Admin client list:** a "Registered from / to" date filter (India dates, both ends included; sort and page links
   keep it), quick filters (Awaiting review, Changes requested, Verified, Investment ready, registered in the last 30
   days), an empty state, and a "waiting N days" chip on each submitted application, amber from 3 days.
-- **Admin sidebar:** "Awaiting review" shows how many applications are waiting.
+- **Admin sidebar:** "Awaiting review" shows how many applications are waiting, submitted or in review. The badge,
+  the dashboard's "Awaiting verification" card and the quick filter all open the same list, through a new search
+  filter, `status=AwaitingReview` (a filter, not a status), so the count and the list agree.
 - **Client detail:** the onboarding tab has a tab per section (All sections, then KYC, Personal, Bank and so on, each
   with its verified, changes or pending icon). A section shows on its own (`?section=Bank`), and a section review
   comes back to that section.
 - **Existing databases get this version's stored procedures.** `usp_SearchClients` has two new optional parameters,
   `@CreatedFrom` and `@CreatedBefore`, and returns when each application was submitted. At start-up in SQL mode, and
   in `--setup-database` for a database that is already there, the app reruns script 04 when the procedure lacks
-  `@CreatedFrom` (`SqlProbe.ProceduresAreCurrent`, `DatabaseSetup.RefreshProceduresAsync`). Script 04 only does
-  `CREATE OR ALTER`, so no data changes, and the log says so.
+  this version's changes (`SqlProbe.ProceduresAreCurrent`, `DatabaseSetup.RefreshConfiguredDatabaseAsync`). It
+  refreshes the database the app's own connection string names. Script 04 only does `CREATE OR ALTER`, so no data
+  changes, and the log says so.
 - **One theme everywhere.** `theme.js` follows a change made in another tab at once (the `storage` event), for the
   theme and for hide-amounts. The standalone presentation page, `/demo/arthya.html`, uses the same saved choice and
   has its own ◐ switch, so it follows the app and the app follows it.
@@ -25,8 +28,9 @@ JavaScript does. No table, column or constraint changes.
   test case (TC-164 to TC-172 and TC-175) and `tools/check_contrast.py` reads every visible text on 63 pages, as each
   role, in light and dark, against WCAG AA. Both pass.
 - Test cases TC-173 to TC-177, and four AI evaluation questions on suggestions (84 in all).
-- 434 tests (5 new): the date filter and the submitted date on both stores, the procedure refresh keeping the data,
-  the client list page, and the section tabs with the sidebar count.
+- 438 tests (9 new): the date filter, the submitted date and the awaiting-review filter on both stores, the procedure
+  refresh keeping the data and finding the configured database, the client list page (including dates at the ends
+  of the calendar), the section tabs with the sidebar count, and showing a stored time as its day in India.
 
 ### Fixed
 - Text contrast in dark mode: Bootstrap's `text-danger`, `text-success`, `text-warning-emphasis`, `btn-success`,
@@ -37,6 +41,18 @@ JavaScript does. No table, column or constraint changes.
   now page through 100 at a time.
 - At phone width (390px) Holdings and the admin dashboard scrolled sideways: a screen-reader-only label escaped the
   table's scroll box, and the dashboard's search box had a fixed minimum width. Both found by `tools/check_ui.py`.
+
+- Found by a code review of 1.3.1 before release:
+  - the start-up refresh looked at `AIWealthSimulatorDB` even when the connection string named another database;
+  - the "Awaiting review" badge counted applications in review but opened a list of submitted ones only (the
+    dashboard card had the same mismatch since 1.0);
+  - `?from=0001-01-01` or `?to=9999-12-31` on the client list gave a 500; a date at either end now sets no limit;
+  - a section that doesn't apply to the client (`?section=JointHolders` for an individual) gave a blank tab; it now
+    shows every section;
+  - the list showed the registration day in UTC while the filter works in India time; it shows the India day now
+    (`Ui.IndiaDay`);
+  - "waiting N days" counted 24-hour periods, and "Registered in the last 30 days" covered 31; both use India calendar
+    days.
 
 ### Removed
 - CSS for the pre-1.3 landing page and navigation that no page uses any more (`.hero`, `.feature`, `.readiness`,

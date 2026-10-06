@@ -68,9 +68,17 @@ public class ClientSearchViewModel
     public SearchPage<ClientSearchRow> Results { get; set; } = new([], 0, 1, 20);
 
     public ClientSearchCriteria ToCriteria() => new(
-        Q, ClientTypes.All.Contains(Type) ? Type : null, OnboardingStatuses.All.Contains(Status) ? Status : null,
+        Q, ClientTypes.All.Contains(Type) ? Type : null,
+        OnboardingStatuses.All.Contains(Status) || Status == ClientSearchCriteria.AwaitingReview ? Status : null,
         ClientSearchCriteria.SortColumns.Contains(Sort) ? Sort : "registered", Dir != "asc", Math.Max(1, Page), 20,
-        From?.Date - IndiaTime.Offset, To?.Date.AddDays(1) - IndiaTime.Offset);
+        StartOfIndiaDayUtc(From), StartOfIndiaDayUtc(To, plusDays: 1));
+
+    /// <summary>Midnight in India on <paramref name="day"/> (plus some days), in UTC. A day at either end of the
+    /// calendar, where that sum would overflow, sets no limit at all.</summary>
+    private static DateTime? StartOfIndiaDayUtc(DateTime? day, int plusDays = 0) =>
+        day is { } d && d.Date > DateTime.MinValue.AddDays(1) && d.Date < DateTime.MaxValue.AddDays(-2)
+            ? d.Date.AddDays(plusDays) - IndiaTime.Offset
+            : null;
 
     /// <summary>Query-string values for a link that keeps the current filters but changes one thing.</summary>
     public Dictionary<string, string?> Route(string? sort = null, int? page = null)

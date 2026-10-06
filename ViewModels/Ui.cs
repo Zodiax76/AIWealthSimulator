@@ -101,6 +101,9 @@ public static class Ui
     public static string When(DateTime utc) => utc.Add(Services.IndiaTime.Offset).ToString("dd MMM yyyy, HH:mm");
 
     public static string Day(DateTime date) => date.ToString("dd MMM yyyy");
+
+    /// <summary>The day in India of a stored UTC time (such as when a client registered).</summary>
+    public static string IndiaDay(DateTime utc) => Day(utc.Add(Services.IndiaTime.Offset));
 }
 
 /// <summary>Which sidebar link is the current page.</summary>

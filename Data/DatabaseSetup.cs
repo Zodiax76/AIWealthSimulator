@@ -63,6 +63,16 @@ public static class DatabaseSetup
         return true;
     }
 
+    /// <summary>
+    /// The start-up check: refreshes the procedures of the database the app's own connection string names (which need
+    /// not be AIWealthSimulatorDB), so the app and its data-mode check always look at the same database.
+    /// </summary>
+    public static Task<bool> RefreshConfiguredDatabaseAsync(string connectionString, string scriptsFolder, CancellationToken ct = default)
+    {
+        var catalog = new SqlConnectionStringBuilder(connectionString).InitialCatalog;
+        return RefreshProceduresAsync(connectionString, scriptsFolder, string.IsNullOrWhiteSpace(catalog) ? SqlScriptRunner.DatabaseName : catalog, ct);
+    }
+
     private static async Task<object?> ScalarAsync(SqlConnection connection, string sql, string name, CancellationToken ct)
     {
         await using var command = connection.CreateCommand();
