@@ -57,6 +57,51 @@ public class AdvisorToolboxTests
         Assert.Contains("11", call.Output);
     }
 
+    // Small models often guess a goal_id instead of reading it from get_portfolio (the 7 Oct 2026 evaluation lost most
+    // goal questions that way), so project_goal also finds a goal by words from its name.
+    private AdvisorToolbox TwoGoals()
+    {
+        var p = Portfolio();
+        p.Goals.Add(new() { GoalId = 12, Name = "Daughter's engineering degree", TargetAmountToday = 2_500_000, TargetYear = 2034, InflationPercent = 8, MonthlySip = 15_000, EarmarkPercent = 30 });
+        return new(p, [], _simulation, 2026);
+    }
+
+    private static string GoalOf(ToolCallRecord call) => JsonDocument.Parse(call.Output).RootElement.GetProperty("goal").GetString()!;
+
+    [Theory]
+    [InlineData("""{"goal_name": "retirement"}""", "Retire at 55")]
+    [InlineData("""{"goal_name": "engineering college"}""", "Daughter's engineering degree")]
+    [InlineData("""{"goal_id": 1, "goal_name": "daughter's education"}""", "Daughter's engineering degree")]   // a guessed id loses to the name
+    [InlineData("""{"goal_id": 12, "goal_name": "retire"}""", "Daughter's engineering degree")]              // a real id wins
+    public void project_goal_finds_a_goal_by_words_from_its_name(string input, string expected)
+    {
+        var call = TwoGoals().Execute("project_goal", input);
+
+        Assert.False(call.IsError, call.Output);
+        Assert.Equal(expected, GoalOf(call));
+    }
+
+    [Fact]
+    public void project_goal_with_no_way_to_tell_the_goals_apart_names_each_one_and_asks_for_another_call()
+    {
+        var call = TwoGoals().Execute("project_goal", """{"goal_id": 1}""");
+
+        Assert.True(call.IsError);
+        var error = JsonDocument.Parse(call.Output).RootElement.GetProperty("error").GetString();
+        Assert.Contains("goal_id 11 = Retire at 55", error);
+        Assert.Contains("goal_id 12 = Daughter's engineering degree", error);
+        Assert.Contains("Call project_goal again", error);
+    }
+
+    [Fact]
+    public void project_goal_without_an_id_uses_the_only_goal()
+    {
+        var call = Sut().Execute("project_goal", "{}");
+
+        Assert.False(call.IsError, call.Output);
+        Assert.Equal("Retire at 55", GoalOf(call));
+    }
+
     [Fact]
     public void stress_test_reports_the_rupee_impact()
     {

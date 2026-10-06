@@ -111,10 +111,11 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
             """
             {"type":"object","properties":{
               "goal_id":{"type":"integer","description":"goal_id from get_portfolio"},
+              "goal_name":{"type":"string","description":"Words from the goal's name as the client said them, such as \"retirement\" or \"daughter's engineering\". Use it when you don't have the goal_id."},
               "extra_monthly_sip":{"type":"number","description":"Rupees added to the goal's monthly SIP. Default 0."},
               "return_haircut_percent":{"type":"number","description":"Percentage points taken off the expected annual return, for a pessimistic case. Default 0."},
               "use_model_allocation":{"type":"boolean","description":"Use the model mix for the risk profile instead of current holdings. Default false."}
-            },"required":["goal_id"]}
+            },"required":[]}
             """),
         new("simulate_sip",
             "What-if simulator for any SIP or lump sum without a saved goal, using the simulator's own return assumptions: total invested and the likely range of the final value after N years.",
@@ -470,12 +471,41 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
         };
     }
 
+    /// <summary>
+    /// The goal a project_goal call means: its goal_id if that is real, otherwise the one goal whose name shares words
+    /// with goal_name, otherwise the client's only goal. Small models often guess an id instead of reading it from
+    /// get_portfolio, so a wrong id is not the end of the call.
+    /// </summary>
+    private Goal FindGoal(JsonElement input)
+    {
+        if (input.TryGetProperty("goal_id", out var idElement) && idElement.TryGetInt32(out var goalId)
+            && portfolio.Goals.FirstOrDefault(g => g.GoalId == goalId) is { } byId)
+            return byId;
+
+        if (input.TryGetProperty("goal_name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String)
+        {
+            var asked = Words(nameElement.GetString());
+            var scored = portfolio.Goals.Select(g => (Goal: g, Score: Words(g.Name).Count(w => asked.Any(a => a.StartsWith(w) || w.StartsWith(a)))))
+                                        .Where(x => x.Score > 0).OrderByDescending(x => x.Score).ToList();
+            if (scored.Count == 1 || scored.Count > 1 && scored[0].Score > scored[1].Score) return scored[0].Goal;
+        }
+
+        if (portfolio.Goals.Count == 1 && !input.TryGetProperty("goal_id", out _)) return portfolio.Goals[0];
+
+        throw new ArgumentException(portfolio.Goals.Count == 0
+            ? "This client has no saved goals."
+            : $"Which goal? {string.Join("; ", portfolio.Goals.Select(g => $"goal_id {g.GoalId} = {g.Name}"))}. "
+              + "Call project_goal again with the goal_id of the goal the client asked about.");
+
+        // Lower-case words of four letters or more, without "'s", so "retirement" meets "Retire" and "daughter's" meets "Daughter".
+        static List<string> Words(string? text) =>
+            [.. System.Text.RegularExpressions.Regex.Split((text ?? "").ToLowerInvariant().Replace("'s", ""), "[^a-z]+")
+                .Where(w => w.Length >= 4 && w is not ("goal" or "goals" or "plan" or "fund"))];
+    }
+
     private object ProjectGoal(JsonElement input)
     {
-        if (!input.TryGetProperty("goal_id", out var idElement) || !idElement.TryGetInt32(out var goalId))
-            throw new ArgumentException("goal_id is required.");
-        var goal = portfolio.Goals.FirstOrDefault(g => g.GoalId == goalId)
-            ?? throw new ArgumentException($"Unknown goal_id {goalId}. Valid goal_id values: {string.Join(", ", portfolio.Goals.Select(g => g.GoalId))}.");
+        var goal = FindGoal(input);
 
         // Same limits as the planner page, so the AI can't ask for what the UI can't show.
         decimal extra = 0;
@@ -751,7 +781,7 @@ public sealed class AIService(
            - onboarding, "is anything pending", what to do next: get_onboarding_status
            - "what if I invest X a month for N years at Y% return" (the client gives a return): sip_calculator
            - "what if I invest X a month for N years" (no return given): simulate_sip
-           - chance of reaching a saved goal, or the SIP it needs: project_goal (take goal_id from get_portfolio)
+           - chance of reaching a saved goal, or the SIP it needs: project_goal (goal_id from get_portfolio, or goal_name with the client's words for the goal)
            - risk, volatility, concentration, category exposure: risk_metrics
            - a market crash or shock: stress_test
            - comparing two or three schemes: compare_funds
