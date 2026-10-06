@@ -21,14 +21,20 @@ public class ClientController(IClientRepository clients, IOnboardingRepository o
         if (profile is null) return NotFound();
         var today = IndiaTime.Today(clock);
         var readiness = ReadinessService.Evaluate(profile, today);
+        var investing = readiness.IsReadyToInvest || profile.Onboarding.InvestmentReadyAt is not null;
+        var insights = investing ? await portfolios.GetInsightsAsync(clientId) : null;
+        var hour = clock.GetUtcNow().UtcDateTime.Add(IndiaTime.Offset).Hour;
         return View(new ClientDashboardViewModel
         {
+            Greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening",
+            Performance = insights?.Performance ?? PortfolioPerformance.Empty,
+            Health = insights?.Health,
             Profile = profile,
             Readiness = readiness,
             Steps = OnboardingRequirements.Steps(profile, today),
             History = (await onboarding.GetHistoryAsync(clientId, ct)).Take(8).ToList(),
             PendingConfirmations = OnboardingPageBuilder.PendingConfirmations(await onboarding.GetAssistanceAsync(clientId, ct)),
-            Portfolio = readiness.IsReadyToInvest || profile.Onboarding.InvestmentReadyAt is not null ? await portfolios.GetPortfolioAsync(clientId) : null,
+            Portfolio = insights?.Portfolio,
             AiAvailable = await ai.IsAvailableAsync(ct),
         });
     }

@@ -7,59 +7,83 @@
     // Keep the chart light: at most about 260 points, evenly spaced.
     var step = Math.Max(1, Model.History.Count / 260);
     var points = Model.History.Where((p, i) => i % step == 0 || i == Model.History.Count - 1).ToList();
+    var change = points.Count > 1 ? (points[^1].Nav / points[0].Nav - 1) * 100 : (decimal?)null;
+    var noun = s.IsStock ? "stock" : "fund";
 }
-<p class="eyebrow mb-1">@if (s.IsStock) { <a href="/Investment/Stocks">Stocks</a> } else { <a href="/Investment/Schemes">Mutual funds</a> } · @s.Category · @s.SchemeCode</p>
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-    <h1 class="h3 mb-0">@s.SchemeName</h1>
-    @if (Model.CanInvest)
-    {
-        <div class="d-flex gap-2">
-            <a class="btn btn-primary" href="/Investment/Trade?schemeId=@s.SchemeId">Buy</a>
-            @if (Model.HeldUnits > 0) { <a class="btn btn-outline-secondary" href="/Investment/Trade?schemeId=@s.SchemeId&type=Redemption">@(s.IsStock ? "Sell" : "Redeem")</a> }
-            @if (!s.IsStock) { <a class="btn btn-outline-primary" href="/Investment/Sip">Start a SIP</a> }
+<nav aria-label="Breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">@if (s.IsStock) { <a href="/Investment/Stocks">Stocks</a> } else { <a href="/Investment/Schemes">Explore funds</a> }</li>
+        <li class="breadcrumb-item active" aria-current="page">@s.SchemeName</li>
+    </ol>
+</nav>
+<div class="page-head">
+    <div class="d-flex gap-3 align-items-center">
+        <span class="fund-avatar lg" style="background:@Ui.AssetColor(s.AssetClass)" aria-hidden="true">@s.SchemeName[..1]</span>
+        <div>
+            <h1 class="page-title mb-1">@s.SchemeName</h1>
+            <div class="d-flex flex-wrap gap-2 align-items-center small text-muted-2">
+                <span class="pill @(Model.IsSuitable ? "good" : "warn")">@s.RiskLevel risk</span>
+                <span>@s.AssetClass · @s.Category</span><span>·</span><span>@s.FundHouse</span><span>·</span><span class="num">@s.SchemeCode</span>
+            </div>
         </div>
-    }
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary" href="/Investment/Compare?ids=@s.SchemeId"><i class="bi bi-layout-split"></i><span>Compare</span></a>
+        @if (Model.CanInvest)
+        {
+            @if (Model.HeldUnits > 0) { <a class="btn btn-outline-secondary" href="/Investment/Trade?schemeId=@s.SchemeId&type=Redemption">@(s.IsStock ? "Sell" : "Redeem")</a> }
+            @if (!s.IsStock) { <a class="btn btn-outline-primary" href="/Investment/Sip"><i class="bi bi-arrow-repeat"></i><span>Start a SIP</span></a> }
+            <a class="btn btn-primary" href="/Investment/Trade?schemeId=@s.SchemeId"><i class="bi bi-plus-lg"></i><span>Buy</span></a>
+        }
+    </div>
 </div>
+
 <div class="kpi-row mb-3">
-    <div class="kpi"><div class="label">@(s.IsStock ? "Share price" : "NAV")</div><div class="value num">@(s.IsStock ? Inr.Format(s.Nav) : s.Nav.ToString("N4"))</div><div class="note">@Ui.Day(s.NavDate) (synthetic)</div></div>
-    <div class="kpi"><div class="label">Riskometer</div><div class="value" style="font-size:1.1rem">@s.RiskLevel</div><div class="note">@(Model.IsSuitable ? "within your profile" : Model.RiskProfile is null ? "take the risk questionnaire" : "above your " + Model.RiskProfile + " profile")</div></div>
+    <div class="kpi kpi-primary">
+        <div class="label">@(s.IsStock ? "Share price" : "NAV")</div>
+        <div class="value num">₹@s.Nav.ToString(s.IsStock ? "N2" : "N4")</div>
+        <div class="note">@Ui.Day(s.NavDate) · synthetic</div>
+    </div>
+    <div class="kpi"><div class="label">1-year return</div>@{ var oneY = Model.Returns.FirstOrDefault(r => r.Period == "1 year").ReturnPercent; }
+        <div class="value @(oneY >= 0 ? "gain" : "loss")">@(oneY is { } o ? (o >= 0 ? "+" : "") + o.ToString("0.0") + "%" : "—")</div><div class="note">point to point</div></div>
     @if (s.IsStock)
     {
-        <div class="kpi"><div class="label">Volatility</div><div class="value">@s.SimulatedVolatilityPercent.ToString("0")%</div><div class="note">sector: @s.Category</div></div>
+        <div class="kpi"><div class="label">Volatility</div><div class="value">@s.SimulatedVolatilityPercent.ToString("0")%</div><div class="note">a year · sector @s.Category</div></div>
     }
     else
     {
-        <div class="kpi"><div class="label">Expense ratio</div><div class="value">@s.ExpenseRatio.ToString("0.00")%</div><div class="note">exit load: @s.ExitLoad</div></div>
+        <div class="kpi"><div class="label">Expense ratio</div><div class="value">@s.ExpenseRatio.ToString("0.00")%</div><div class="note">a year · exit load @s.ExitLoad</div></div>
     }
-    <div class="kpi"><div class="label">You hold</div><div class="value">@(Model.HeldValue > 0 ? Inr.Compact(Model.HeldValue) : "—")</div><div class="note">@(Model.HeldUnits > 0 ? (s.IsStock ? Model.HeldUnits.ToString("0") + " shares" : Model.HeldUnits.ToString("N4") + " units") : s.IsStock ? "no shares" : "no units")</div></div>
+    <div class="kpi"><div class="label">You hold</div><div class="value">@(Model.HeldValue > 0 ? Inr.Format(Model.HeldValue) : "—")</div><div class="note">@(Model.HeldUnits > 0 ? (s.IsStock ? Model.HeldUnits.ToString("0") + " shares" : Model.HeldUnits.ToString("N4") + " units") : s.IsStock ? "no shares" : "no units")</div></div>
 </div>
-<div class="row g-3">
-    <div class="col-lg-8">
-        <div class="panel">
+
+<div class="row g-3 mb-3">
+    <div class="col-xl-8">
+        <section class="panel h-100" aria-labelledby="histTitle">
             <div class="panel-head">
-                <h2>@(s.IsStock ? "Price history" : "NAV history")</h2>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Period">
+                <h2 id="histTitle">@(s.IsStock ? "Price history" : "NAV history") @if (change is { } c) { <span class="delta @(c >= 0 ? "gain" : "loss") fs-6 ms-2">@(c >= 0 ? "+" : "")@c.ToString("0.0")% in @Model.Range</span> }</h2>
+                <nav class="seg" aria-label="Period">
                     @foreach (var r in new[] { "1M", "6M", "1Y", "3Y", "Max" })
                     {
-                        <a class="btn @(Model.Range == r ? "btn-primary" : "btn-outline-secondary")" href="/Investment/Scheme/@s.SchemeId?range=@r" aria-current="@(Model.Range == r ? "true" : null)">@r</a>
+                        <a href="/Investment/Scheme/@s.SchemeId?range=@r" aria-current="@(Model.Range == r ? "page" : null)">@r</a>
                     }
-                </div>
+                </nav>
             </div>
-            <div class="chart-box"><canvas role="img" aria-label="NAV history of @s.SchemeName"
+            <div class="chart-box tall"><canvas role="img" aria-label="@(s.IsStock ? "Price" : "NAV") history of @s.SchemeName"
                 data-chart='@JsonSerializer.Serialize(new { type = "line", labels = points.Select(p => p.NavDate.ToString("dd MMM yy")), series = new[] { new { label = s.IsStock ? "Price" : "NAV", data = points.Select(p => p.Nav), fill = true } } })'></canvas></div>
-            <p class="synthetic-note mt-2 mb-0">Synthetic @(s.IsStock ? "prices" : "NAVs"), generated by a fixed formula with this @(s.IsStock ? "company" : "scheme")'s growth and volatility settings. They are practice data and predict nothing.</p>
-        </div>
+            <p class="synthetic-note mt-2 mb-0"><i class="bi bi-info-circle"></i> Synthetic @(s.IsStock ? "prices" : "NAVs"), generated by a fixed formula with this @noun's growth and volatility settings. Practice data that predicts nothing.</p>
+        </section>
     </div>
-    <div class="col-lg-4">
-        <div class="panel">
-            <h2 class="h6">Point-to-point returns</h2>
-            <table class="table table-app">
-                <tbody>@foreach (var (period, value) in Model.Returns) { <tr><th>@period</th><td class="num @(value >= 0 ? "gain" : "loss")">@(value is { } v ? v.ToString("0.00") + "%" : "—")</td></tr> }</tbody>
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="factsTitle">
+            <div class="panel-head"><h2 id="factsTitle">Key information</h2></div>
+            <table class="table table-app mb-3">
+                <tbody>@foreach (var (period, value) in Model.Returns) { <tr><th class="text-ink-2 text-transform-none">@period</th><td class="num @(value >= 0 ? "gain" : "loss")">@(value is { } v ? (v >= 0 ? "+" : "") + v.ToString("0.00") + "%" : "—")</td></tr> }</tbody>
             </table>
-            <p class="small text-muted-2">@s.Description</p>
             <dl class="facts">
                 <div><dt>@(s.IsStock ? "Listed on" : "Fund house")</dt><dd>@s.FundHouse</dd></div>
                 <div><dt>Asset class</dt><dd>@s.AssetClass</dd></div>
+                <div><dt>Category</dt><dd>@s.Category</dd></div>
                 @if (s.IsStock)
                 {
                     <div><dt>Minimum purchase</dt><dd>1 share</dd></div>
@@ -68,8 +92,30 @@
                 {
                     <div><dt>Minimum purchase</dt><dd>@Inr.Format(s.MinInvestment)</dd></div>
                     <div><dt>Minimum SIP</dt><dd>@Inr.Format(s.MinSipAmount)</dd></div>
+                    <div><dt>Exit load</dt><dd>@s.ExitLoad</dd></div>
                 }
             </dl>
-        </div>
+            <p class="small text-muted-2 mt-3 mb-0">@s.Description</p>
+        </section>
     </div>
 </div>
+
+<section class="panel perspective" aria-labelledby="persTitle">
+    <div class="panel-head">
+        <h2 id="persTitle"><span class="ai-mark me-2" aria-hidden="true"><i class="bi bi-stars"></i></span>AI perspective</h2>
+        <span class="sub">Here's what the simulator's data suggests about this @noun · worked out by fixed rules</span>
+    </div>
+    <div class="perspective-grid">
+        @foreach (var item in Model.Perspective)
+        {
+            <div class="perspective-item @(item.Title == "Limitations" ? "limit" : "")">
+                <h3><i class="bi bi-@item.Icon" aria-hidden="true"></i> @item.Title</h3>
+                <p>@item.Text</p>
+            </div>
+        }
+    </div>
+    <div class="d-flex gap-2 flex-wrap mt-3 align-items-center">
+        <button type="button" class="btn btn-sm btn-primary" data-ask-ai="Explain @s.SchemeName for me: what is it, how risky is it and what does it cost?"><i class="bi bi-chat-dots"></i><span>Ask the AI to explain this @noun</span></button>
+        <span class="small text-muted-2">Educational explanation, not financial advice.</span>
+    </div>
+</section>

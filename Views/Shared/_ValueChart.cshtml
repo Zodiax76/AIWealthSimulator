@@ -1,0 +1,54 @@
+@model PortfolioPerformance
+@using System.Text.Json
+@* The portfolio value against what it cost, over time. Range buttons only for periods the history actually covers. *@
+@{
+    var id = ViewData["ChartId"] as string ?? "valueChart";
+    var series = Model.Series;
+    var asOf = Model.AsOf ?? (series.Count > 0 ? series[^1].Date : DateTime.Today);
+    var ranges = new Dictionary<string, int>();
+    foreach (var (key, months) in new[] { ("1M", 1), ("6M", 6), ("1Y", 12), ("3Y", 36) })
+    {
+        var cutoff = asOf.AddMonths(-months);
+        if (series.Count > 0 && series[0].Date < cutoff)
+            ranges[key] = series.Select((p, i) => (p, i)).First(x => x.p.Date >= cutoff).i;
+    }
+    ranges["Max"] = 0;
+    var initial = ranges.ContainsKey("1Y") ? "1Y" : "Max";
+}
+@if (series.Count < 2)
+{
+    <partial name="_EmptyState" model='new EmptyState("graph-up", "Your chart starts with your first investment", "Once you’ve invested, this shows what your portfolio was worth each week against what it cost.", "Explore funds", "/Investment/Schemes")' />
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div class="chart-legend small">
+            <span><span class="swatch" style="background: var(--accent)"></span>Value</span>
+            <span><span class="swatch swatch-dashed"></span>Invested (cost of units held)</span>
+        </div>
+        <div class="seg" role="group" aria-label="Chart period" data-chart-ranges="@id">
+            @foreach (var key in ranges.Keys.OrderBy(k => k == "Max" ? 99 : Array.IndexOf(new[] { "1M", "6M", "1Y", "3Y" }, k)))
+            {
+                <button type="button" data-range="@key" aria-pressed="@(key == initial ? "true" : "false")">@key</button>
+            }
+        </div>
+    </div>
+    <div class="chart-box tall">
+        <canvas id="@id" data-range="@initial" role="img" aria-label="Portfolio value against amount invested, weekly"
+                data-chart='@JsonSerializer.Serialize(new
+                {
+                    type = "line", money = true, legendOff = true, ranges,
+                    labels = series.Select(p => p.Date.ToString("dd MMM yy")),
+                    series = new object[]
+                    {
+                        new { label = "Value", data = series.Select(p => p.Value), fill = true },
+                        new { label = "Invested", data = series.Select(p => p.Invested), dashed = true, colour = "#8a94a6" },
+                    },
+                })'></canvas>
+    </div>
+    <table class="visually-hidden">
+        <caption>Portfolio value and amount invested, latest first</caption>
+        <thead><tr><th>Week</th><th>Value</th><th>Invested</th></tr></thead>
+        <tbody>@foreach (var p in series.Reverse().Take(12)) { <tr><td>@Ui.Day(p.Date)</td><td>@Inr.Format(p.Value)</td><td>@Inr.Format(p.Invested)</td></tr> }</tbody>
+    </table>
+}

@@ -23,9 +23,11 @@ public sealed class SearchService(IInvestmentRepository investments, IAdminRepos
     private static readonly PageEntry[] ClientPages =
     [
         new("Dashboard", "/Client/Dashboard", "grid-1x2", "home overview summary portfolio value"),
-        new("AI suggestions", "/Investment/Suggestions", "stars", "recommend suggest rebalance what to buy ai"),
+        new("AI insights", "/Investment/Insights", "stars", "health check diversification concentration risk cost contributors ai"),
+        new("AI suggestions", "/Investment/Suggestions", "magic", "recommend suggest rebalance what to buy ai"),
         new("Explore funds", "/Investment/Schemes", "compass", "mutual funds schemes browse buy nav"),
         new("Stocks", "/Investment/Stocks", "graph-up-arrow", "shares equity companies"),
+        new("Compare", "/Investment/Compare", "layout-split", "side by side versus vs funds stocks chart"),
         new("Holdings", "/Investment/Holdings", "briefcase", "portfolio units profit loss p&l gain"),
         new("SIPs", "/Investment/Sip", "arrow-repeat", "systematic investment plan monthly instalments"),
         new("Transactions", "/Investment/Transactions", "receipt", "ledger orders history purchases redemptions"),

@@ -111,14 +111,16 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); root.querySelector("[data-copilot-form]").requestSubmit(); }
   });
 
-  // "Ask AI" anywhere: open the drawer; with data-ask-ai="a question", ask it straight away.
+  // "Ask AI" anywhere: open the drawer; with data-ask-ai="a question", ask it straight away;
+  // data-ask-ai-insights runs "Explain my portfolio".
   const drawer = document.getElementById("aiDrawer");
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-ask-ai]");
-    if (!b) return;
+    const b = e.target.closest("[data-ask-ai], [data-ask-ai-insights]");
+    if (!b || root.contains(b)) return;
     e.preventDefault();
     if (drawer && window.bootstrap) window.bootstrap.Offcanvas.getOrCreateInstance(drawer).show();
-    if (b.dataset.askAi) ask(b.dataset.askAi);
+    if (b.hasAttribute("data-ask-ai-insights")) run("Review my portfolio", root.dataset.insightsUrl);
+    else if (b.dataset.askAi) ask(b.dataset.askAi);
     else setTimeout(() => input.focus(), 250);
   });
 })();
@@ -301,6 +303,26 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     form.querySelectorAll("[type=search]").forEach(i => i.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => form.requestSubmit(), 450); }));
   });
 
+  // "Ask AI" buttons only work where the assistant is (investment-ready clients); elsewhere they're hidden.
+  if (!document.getElementById("copilot"))
+    document.querySelectorAll("[data-ask-ai], [data-ask-ai-insights]").forEach(b => b.hidden = true);
+
+  // Compare tray on the explorer: shows once something is ticked, allows at most three, compares from two.
+  document.querySelectorAll("[data-compare-form]").forEach(form => {
+    const tray = form.querySelector("[data-compare-tray]");
+    const label = form.querySelector("[data-compare-count]");
+    const go = form.querySelector("[data-compare-go]");
+    const update = () => {
+      const ticked = form.querySelectorAll("input[name=ids]:checked").length;
+      tray.classList.toggle("show", ticked > 0);
+      go.disabled = ticked < 2;
+      label.textContent = ticked < 2 ? `${ticked} selected · pick one more` : `${ticked} selected`;
+      form.querySelectorAll("input[name=ids]:not(:checked)").forEach(i => i.disabled = ticked >= 3);
+    };
+    form.addEventListener("change", update);
+    update();
+  });
+
   if (window.bootstrap) {
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new window.bootstrap.Tooltip(el));
     document.querySelectorAll(".toast[data-autohide]").forEach(el => window.bootstrap.Toast.getOrCreateInstance(el, { delay: 6000 }).show());
@@ -371,7 +393,7 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
         animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 450 },
         interaction: { mode: round ? "nearest" : "index", intersect: round },
         plugins: {
-          legend: { display: spec.series.length > 1 || round, position: "bottom", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: "rectRounded", padding: 14 } },
+          legend: { display: !spec.legendOff && (spec.series.length > 1 || round), position: "bottom", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: "rectRounded", padding: 14 } },
           tooltip: {
             backgroundColor: css("--ink"), titleColor: surface, bodyColor: surface, padding: 10, cornerRadius: 8, boxPadding: 4,
             callbacks: { label: c => ` ${c.dataset.label || c.label}: ${fmt(c.parsed.y ?? c.parsed)}` },

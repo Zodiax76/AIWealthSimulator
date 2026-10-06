@@ -92,6 +92,12 @@ public sealed class ClientDashboardViewModel
     public List<IGrouping<Guid, AssistanceEntry>> PendingConfirmations { get; set; } = [];
     public PortfolioViewModel? Portfolio { get; set; }
     public bool AiAvailable { get; set; }
+    /// <summary>Value over time, XIRR and today's change; empty until the client invests.</summary>
+    public PortfolioPerformance Performance { get; set; } = PortfolioPerformance.Empty;
+    /// <summary>The portfolio health check for the AI insight card; null until the client can invest.</summary>
+    public HealthReport? Health { get; set; }
+    /// <summary>"Good morning", "Good afternoon" or "Good evening", in India time.</summary>
+    public string Greeting { get; set; } = "Hello";
 
     public string Status => Profile.Onboarding.Status;
     public bool IsReady => Readiness.IsReadyToInvest;

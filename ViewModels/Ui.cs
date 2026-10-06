@@ -1,4 +1,5 @@
 using AIWealthSimulator.Models;
+using AIWealthSimulator.Services;
 
 namespace AIWealthSimulator.ViewModels;
 
@@ -52,7 +53,7 @@ public static class Ui
 
     public static string HistoryLabel(VerificationEvent e) => e.EventType switch
     {
-        HistoryEvents.StatusChanged => $"Status: {OnboardingStatuses.Label(e.FromStatus ?? "")} → {OnboardingStatuses.Label(e.ToStatus ?? "")}",
+        HistoryEvents.StatusChanged => $"Status: {OnboardingStatuses.Label(e.FromStatus ?? "")} â†’ {OnboardingStatuses.Label(e.ToStatus ?? "")}",
         HistoryEvents.SectionReviewed => $"{Sections.Label(e.SectionCode ?? "")}: {ReviewStatuses.Label(e.ToStatus ?? "")}",
         HistoryEvents.DocumentReviewed => $"Document {(e.ToStatus ?? "").ToLowerInvariant()}",
         HistoryEvents.AssistedEdit => $"{Sections.Label(e.SectionCode ?? "")} updated by operations",
@@ -78,6 +79,12 @@ public static class Nav
                && (actions.Length == 0 || actions.Contains(a, StringComparer.OrdinalIgnoreCase));
     }
 }
+
+/// <summary>
+/// The onboarding stepper (_Stepper): each step is done, current, changes required (operations sent a section back) or
+/// still to do. Url gives a step's link from its number and page action.
+/// </summary>
+public record StepperView(IReadOnlyList<StepState> Steps, ReadinessResult Readiness, int? ActiveStep, Func<int, string, string> Url);
 
 /// <summary>One sidebar link. Icon is a Bootstrap Icons name without "bi-".</summary>
 public record SideLink(string Text, string Icon, string Href, bool Active);

@@ -1,0 +1,99 @@
+@model SchemeListViewModel
+@* The fund or stock explorer: a filter bar (GET, so a search can be bookmarked), result cards, and a compare tray. *@
+@{
+    var stocks = ViewData["Stocks"] is true;
+    var f = Model.Filter;
+    var action = stocks ? "/Investment/Stocks" : "/Investment/Schemes";
+    var noun = stocks ? "stock" : "fund";
+}
+<form class="filter-bar" method="get" action="@action" data-auto-submit role="search" aria-label="Filter @(noun)s">
+    <div class="input-icon flex-grow-1">
+        <i class="bi bi-search"></i>
+        <input class="form-control" type="search" name="q" value="@f.Q" placeholder="@(stocks ? "Search stocks by name, sector or code" : "Search mutual funds by name, category or fund house")" aria-label="Search" />
+    </div>
+    @if (!stocks)
+    {
+        <select class="form-select" name="assetClass" aria-label="Asset class">
+            <option value="">All asset classes</option>
+            @foreach (var a in Model.AssetClasses) { <option value="@a" selected="@(f.AssetClass == a)">@a</option> }
+        </select>
+        <select class="form-select" name="risk" aria-label="Riskometer">
+            <option value="">Any risk</option>
+            @foreach (var r in Model.RiskLevels) { <option value="@r" selected="@(f.Risk == r)">@r</option> }
+        </select>
+        <select class="form-select" name="house" aria-label="Fund house">
+            <option value="">All fund houses</option>
+            @foreach (var h in Model.FundHouses) { <option value="@h" selected="@(f.House == h)">@h</option> }
+        </select>
+    }
+    else
+    {
+        <select class="form-select" name="category" aria-label="Sector">
+            <option value="">All sectors</option>
+            @foreach (var c in Model.Categories) { <option value="@c" selected="@(f.Category == c)">@c</option> }
+        </select>
+    }
+    <select class="form-select" name="sort" aria-label="Sort by">
+        @foreach (var (key, label) in SchemeFilter.Sorts.Where(s => !stocks || s.Key is not ("expense" or "risk")))
+        {
+            <option value="@key" selected="@((f.Sort ?? "return1y") == key)">Sort: @label</option>
+        }
+    </select>
+    <noscript><button class="btn btn-primary" type="submit">Apply</button></noscript>
+</form>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 small text-muted-2">
+    <span>Showing <strong class="text-ink-2">@Model.Schemes.Count</strong> of @Model.TotalCount @(noun)s@(f.IsFiltered ? "" : "")</span>
+    @if (f.IsFiltered) { <a href="@action"><i class="bi bi-x-circle"></i> Clear filters</a> }
+</div>
+
+@if (Model.Schemes.Count == 0)
+{
+    <section class="panel">
+        <partial name="_EmptyState" model='new EmptyState("search", "Nothing matches those filters", "Try a shorter search, or clear the filters to see every " + noun + ".", "Clear filters", action)' />
+    </section>
+}
+else
+{
+    <form method="get" action="/Investment/Compare" data-compare-form>
+        <div class="fund-grid">
+            @foreach (var row in Model.Schemes)
+            {
+                var s = row.Scheme;
+                <article class="fund-card">
+                    <header>
+                        <span class="fund-avatar" style="background:@Ui.AssetColor(s.AssetClass)" aria-hidden="true">@s.SchemeName[..1]</span>
+                        <div class="min-w-0">
+                            <a href="/Investment/Scheme/@s.SchemeId"><strong>@s.SchemeName</strong></a>
+                            <span class="sub">@s.Category · @(stocks ? s.SchemeCode : s.FundHouse)</span>
+                        </div>
+                        <label class="compare-check" title="Add to compare">
+                            <input class="form-check-input" type="checkbox" name="ids" value="@s.SchemeId" />
+                            <span class="visually-hidden">Compare @s.SchemeName</span>
+                        </label>
+                    </header>
+                    <div class="fund-metrics">
+                        <div><span>@(stocks ? "Price" : "NAV")</span><strong class="num">₹@s.Nav.ToString(stocks ? "N2" : "N4")</strong></div>
+                        <div><span>1Y</span><strong class="num @(row.OneYearReturnPercent >= 0 ? "gain" : "loss")">@(row.OneYearReturnPercent is { } r1 ? (r1 >= 0 ? "+" : "") + r1.ToString("0.0") + "%" : "—")</strong></div>
+                        <div><span>3Y <small>a year</small></span><strong class="num @(row.ThreeYearReturnPercent >= 0 ? "gain" : "loss")">@(row.ThreeYearReturnPercent is { } r3 ? (r3 >= 0 ? "+" : "") + r3.ToString("0.0") + "%" : "—")</strong></div>
+                    </div>
+                    <div class="fund-meta">
+                        <span class="pill @(row.IsSuitable ? "good" : "warn")" title="@(row.IsSuitable ? "Within your risk profile" : "Above your risk profile")">@s.RiskLevel</span>
+                        @if (stocks) { <span><i class="bi bi-activity"></i> @s.SimulatedVolatilityPercent.ToString("0")% volatility</span> }
+                        else { <span><i class="bi bi-receipt"></i> @s.ExpenseRatio.ToString("0.00")% a year</span><span>Min @Inr.Format(s.MinInvestment)</span> }
+                    </div>
+                    <footer>
+                        <span class="small">@if (row.HeldValue > 0) { <span class="text-muted-2">You hold</span> <strong>@Inr.Compact(row.HeldValue)</strong> } else { <span class="text-muted-2">Not held</span> }</span>
+                        <span class="d-flex gap-2">
+                            <a class="btn btn-sm btn-outline-secondary" href="/Investment/Scheme/@s.SchemeId">View @noun</a>
+                            @if (Model.CanInvest) { <a class="btn btn-sm btn-primary" href="/Investment/Trade?schemeId=@s.SchemeId">Buy</a> }
+                        </span>
+                    </footer>
+                </article>
+            }
+        </div>
+        <div class="compare-tray" data-compare-tray>
+            <span><i class="bi bi-layout-split"></i> <span data-compare-count>Pick 2 or 3 to compare</span></span>
+            <button class="btn btn-primary btn-sm" type="submit" data-compare-go>Compare <i class="bi bi-arrow-right"></i></button>
+        </div>
+    </form>
+}

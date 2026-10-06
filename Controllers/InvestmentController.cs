@@ -16,10 +16,22 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
 {
     private int ClientId => User.GetClientId()!.Value;
 
-    public async Task<IActionResult> Schemes() => View(await portfolios.GetSchemesAsync(ClientId));
+    /// <summary>Explore funds: search, filters and sort come from the query string, so a search can be bookmarked.</summary>
+    public async Task<IActionResult> Schemes([FromQuery] SchemeFilter filter) => View(await portfolios.GetSchemesAsync(ClientId, InstrumentTypes.MutualFund, filter));
 
     /// <summary>The synthetic listed companies, bought and sold in whole shares.</summary>
-    public async Task<IActionResult> Stocks() => View(await portfolios.GetSchemesAsync(ClientId, InstrumentTypes.Stock));
+    public async Task<IActionResult> Stocks([FromQuery] SchemeFilter filter) => View(await portfolios.GetSchemesAsync(ClientId, InstrumentTypes.Stock, filter));
+
+    /// <summary>Compare up to three funds or stocks (ids from the query string, so a comparison can be bookmarked).</summary>
+    public async Task<IActionResult> Compare([FromQuery] string[]? ids, string range = "1Y") =>
+        View(await portfolios.CompareAsync(ClientId, (ids ?? []).Select(s => int.TryParse(s, out var id) ? id : 0).Where(id => id > 0), range));
+
+    /// <summary>AI insights: the portfolio health check, movers and performance, all worked out on the server.</summary>
+    public async Task<IActionResult> Insights()
+    {
+        var model = await portfolios.GetInsightsAsync(ClientId);
+        return model is null ? NotFound() : View(model);
+    }
 
     /// <summary>The AI suggestions: fund picks, rebalancing, SIP per goal and stocks, worked out by fixed rules.</summary>
     public async Task<IActionResult> Suggestions() => View(await portfolios.GetSuggestionsAsync(ClientId));
@@ -70,7 +82,9 @@ public class InvestmentController(IPortfolioService portfolios, TimeProvider clo
     public async Task<IActionResult> Holdings()
     {
         var portfolio = await portfolios.GetPortfolioAsync(ClientId);
-        return portfolio is null ? NotFound() : View(portfolio);
+        if (portfolio is null) return NotFound();
+        ViewData["Performance"] = await portfolios.GetPerformanceAsync(ClientId);
+        return View(portfolio);
     }
 
     public async Task<IActionResult> Transactions(DateTime? from, DateTime? to, string? type) =>

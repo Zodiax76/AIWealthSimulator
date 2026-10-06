@@ -1,0 +1,143 @@
+@model InsightsViewModel
+@{
+    ViewData["Title"] = "AI insights";
+    ViewData["Charts"] = true;
+    var p = Model.Portfolio;
+    var h = Model.Health;
+    var perf = Model.Performance;
+    var pct = h.MaxScore == 0 ? 0 : h.Score * 100 / h.MaxScore;
+    var model = Model.Suggestions.ModelMix;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1"><i class="bi bi-stars"></i> AI insights</p>
+        <h1 class="page-title mb-0">Your portfolio, explained</h1>
+        <p class="lead">Fixed rules check your portfolio on the server. The AI assistant puts the results into plain words, and never invents a figure.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary" href="/Investment/Suggestions"><i class="bi bi-magic"></i><span>AI suggestions</span></a>
+        <button type="button" class="btn btn-primary" data-ask-ai-insights><i class="bi bi-chat-dots"></i><span>Ask AI to explain</span></button>
+    </div>
+</div>
+
+@if (h.Checks.Count == 0)
+{
+    <section class="panel">
+        <partial name="_EmptyState" model='new EmptyState("stars", "Insights start with your first investment", "Once you hold a fund or a share, this page checks diversification, concentration, risk fit, cost and your goals.", "Explore funds", "/Investment/Schemes")' />
+    </section>
+}
+else
+{
+    <section class="panel health-hero mb-3" aria-labelledby="healthTitle">
+        <div class="health-gauge @PortfolioHealth.Tone(h.Overall)" style="--pct: @pct" role="img" aria-label="Health score @h.Score of @h.MaxScore">
+            <span><strong>@h.Score</strong>/@h.MaxScore</span>
+        </div>
+        <div class="flex-grow-1">
+            <p class="eyebrow mb-1">Portfolio health</p>
+            <h2 id="healthTitle" class="health-title"><span class="pill @PortfolioHealth.Tone(h.Overall) fs-6">@h.Overall</span></h2>
+            <p class="mb-2 text-ink-2">
+                @(h.Overall switch
+                {
+                    PortfolioHealth.Good => "Your portfolio passes most checks. Keep your SIPs running and review it every few months.",
+                    PortfolioHealth.Moderate => "A few things could be better. The cards below say what, and why it matters.",
+                    _ => "Several checks need attention. Start with the cards marked in red.",
+                })
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var c in h.Checks)
+                {
+                    <a class="pill @PortfolioHealth.Tone(c.Status) text-decoration-none" href="#check-@c.Key">@c.Name</a>
+                }
+            </div>
+        </div>
+        <dl class="health-facts">
+            <div><dt>Current value</dt><dd class="num">@Inr.Format(p.CurrentValue)</dd></div>
+            <div><dt>Total returns</dt><dd class="num @(Model.TotalReturns >= 0 ? "gain" : "loss")">@(Model.TotalReturns >= 0 ? "+" : "")@Inr.Format(Model.TotalReturns)</dd></div>
+            <div><dt>XIRR</dt><dd class="num">@(perf.XirrPercent is { } x ? x.ToString("0.0") + "% a year" : "—")</dd></div>
+        </dl>
+    </section>
+
+    <div class="check-grid mb-3">
+        @foreach (var c in h.Checks)
+        {
+            <article class="panel check-card @PortfolioHealth.Tone(c.Status)" id="check-@c.Key" aria-labelledby="t-@c.Key">
+                <header>
+                    <span class="check-icon" aria-hidden="true"><i class="bi bi-@c.Icon"></i></span>
+                    <h3 id="t-@c.Key">@c.Name</h3>
+                    <span class="pill @PortfolioHealth.Tone(c.Status) ms-auto">@c.Status</span>
+                </header>
+                <p class="ai-section"><i class="bi bi-lightbulb"></i> What we found</p>
+                <p>@c.Found</p>
+                <p class="ai-section"><i class="bi bi-question-circle"></i> Why it matters</p>
+                <p class="text-ink-2">@c.WhyItMatters</p>
+                <p class="ai-section"><i class="bi bi-database"></i> Data behind this</p>
+                <p class="small text-muted-2 mb-0 num">@c.Data</p>
+            </article>
+        }
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <section class="panel h-100" aria-labelledby="mixTitle">
+                <div class="panel-head"><h2 id="mixTitle">Your mix against the model</h2><span class="sub">@(p.RiskProfile is { } rp ? rp + " profile" : "No risk profile yet")</span></div>
+                <p class="small text-muted-2 mb-1">Your portfolio</p>
+                <div class="alloc-bar tall mb-1">@foreach (var a in p.Allocation) { <span style="width:@a.Percent.ToString(System.Globalization.CultureInfo.InvariantCulture)%;background:@Ui.AssetColor(a.AssetClass)" title="@a.AssetClass @a.Percent.ToString("0.#")%"></span> }</div>
+                @if (model.Count > 0)
+                {
+                    <p class="small text-muted-2 mb-1 mt-3">Model mix for your profile</p>
+                    <div class="alloc-bar tall mb-1">@foreach (var a in model) { <span style="width:@a.Percent.ToString(System.Globalization.CultureInfo.InvariantCulture)%;background:@Ui.AssetColor(a.AssetClass)" title="@a.AssetClass @a.Percent.ToString("0.#")%"></span> }</div>
+                }
+                <table class="table table-app mt-3">
+                    <thead><tr><th>Asset class</th><th class="num">Yours</th><th class="num">Model</th><th class="num">Gap</th></tr></thead>
+                    <tbody>
+                        @foreach (var cls in p.Allocation.Select(a => a.AssetClass).Union(model.Select(m => m.AssetClass)))
+                        {
+                            var yours = p.Allocation.FirstOrDefault(a => a.AssetClass == cls)?.Percent ?? 0;
+                            var target = model.FirstOrDefault(a => a.AssetClass == cls)?.Percent ?? 0;
+                            var gap = yours - target;
+                            <tr><td><span class="swatch" style="background:@Ui.AssetColor(cls)"></span>@cls</td><td class="num">@yours.ToString("0.0")%</td><td class="num">@(model.Count == 0 ? "—" : target.ToString("0") + "%")</td>
+                                <td class="num @(Math.Abs(gap) > SuggestionEngine.RebalanceBand ? "fw-semibold" : "text-muted-2")">@(model.Count == 0 ? "—" : (gap >= 0 ? "+" : "−") + Math.Abs(gap).ToString("0.0") + " pts")</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <a class="small" href="/Investment/Suggestions#rebalancing">See the rebalancing moves <i class="bi bi-arrow-right"></i></a>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="panel h-100" aria-labelledby="moversTitle">
+                <div class="panel-head"><h2 id="moversTitle">What moved your returns</h2><span class="sub">Unrealised gain by holding</span></div>
+                <p class="small text-muted-2 mb-1"><i class="bi bi-arrow-up-right gain"></i> Top contributors</p>
+                <ul class="activity-list mb-3">
+                    @foreach (var c in Model.Contributors)
+                    {
+                        <li><span class="activity-icon out" aria-hidden="true"><i class="bi bi-arrow-up-right"></i></span>
+                            <span class="activity-main"><a class="title text-decoration-none" href="/Investment/Scheme/@c.SchemeId">@c.SchemeName.Replace(" - Direct Growth", "")</a><span class="sub">@c.AssetClass · @c.GainPercent.ToString("0.0")% on cost</span></span>
+                            <span class="num fw-semibold gain">+@Inr.Format(c.Gain)</span></li>
+                    }
+                    @if (Model.Contributors.Count == 0) { <li class="text-muted-2 small">No holding is in profit yet.</li> }
+                </ul>
+                <p class="small text-muted-2 mb-1"><i class="bi bi-arrow-down-right loss"></i> Detractors</p>
+                <ul class="activity-list">
+                    @foreach (var c in Model.Detractors)
+                    {
+                        <li><span class="activity-icon loss-icon" aria-hidden="true"><i class="bi bi-arrow-down-right"></i></span>
+                            <span class="activity-main"><a class="title text-decoration-none" href="/Investment/Scheme/@c.SchemeId">@c.SchemeName.Replace(" - Direct Growth", "")</a><span class="sub">@c.AssetClass · @c.GainPercent.ToString("0.0")% on cost</span></span>
+                            <span class="num fw-semibold loss">@Inr.Format(c.Gain)</span></li>
+                    }
+                    @if (Model.Detractors.Count == 0) { <li class="text-muted-2 small">No holding is below its cost.</li> }
+                </ul>
+            </section>
+        </div>
+    </div>
+
+    <section class="panel mb-3" aria-labelledby="perfTitle">
+        <div class="panel-head"><h2 id="perfTitle">Performance</h2>
+            <span class="sub">@(perf.TodayChange is { } d ? $"Today {(d >= 0 ? "+" : "")}{Inr.Format(d)} ({perf.TodayChangePercent:0.00}%)" : "")</span></div>
+        <partial name="_ValueChart" model="perf" />
+    </section>
+}
+
+<div class="banner info" role="note">
+    <span><i class="bi bi-info-circle"></i> <strong>Important limitation:</strong> these checks use simple rules and synthetic prices. They are educational, not investment advice,
+        and past returns don't predict future ones.</span>
+</div>

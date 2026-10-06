@@ -1,0 +1,105 @@
+@model CompareViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Compare";
+    ViewData["Charts"] = Model.Items.Count >= 2;
+    var chosen = Model.Items.Select(i => i.Scheme.SchemeId).ToList();
+    string Pct(decimal? v) => v is { } x ? (x >= 0 ? "+" : "") + x.ToString("0.0") + "%" : "—";
+    string Tone(decimal? v) => v is null ? "" : v >= 0 ? "gain" : "loss";
+    string[] colours = ["#3346d3", "#eb6834", "#1baf7a"];
+    string Url(string range) => "/Investment/Compare?" + string.Join("&", chosen.Select(id => "ids=" + id)) + "&range=" + range;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Invest</p>
+        <h1 class="page-title mb-0">Compare funds and stocks</h1>
+        <p class="lead">Up to three side by side. Each line starts at 100, so you see growth, not price.</p>
+    </div>
+</div>
+
+<form class="panel compare-picker mb-3" method="get" action="/Investment/Compare">
+    @for (var i = 0; i < CompareViewModel.MaxItems; i++)
+    {
+        var current = i < chosen.Count ? chosen[i] : (int?)null;
+        <div>
+            <label class="form-label" for="pick@i"><span class="swatch" style="background:@colours[i]"></span>@(i < 2 ? $"Choice {i + 1}" : "Choice 3 (optional)")</label>
+            <select class="form-select" id="pick@i" name="ids">
+                <option value="">Choose…</option>
+                <optgroup label="Mutual funds">
+                    @foreach (var s in Model.Catalogue.Where(s => !s.IsStock)) { <option value="@s.SchemeId" selected="@(current == s.SchemeId)">@s.SchemeName</option> }
+                </optgroup>
+                <optgroup label="Stocks">
+                    @foreach (var s in Model.Catalogue.Where(s => s.IsStock)) { <option value="@s.SchemeId" selected="@(current == s.SchemeId)">@s.SchemeName</option> }
+                </optgroup>
+            </select>
+        </div>
+    }
+    <input type="hidden" name="range" value="@Model.Range" />
+    <div class="align-self-end"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-layout-split"></i><span>Compare</span></button></div>
+</form>
+
+@if (Model.Items.Count < 2)
+{
+    <section class="panel">
+        <partial name="_EmptyState" model='new EmptyState("layout-split", "Pick at least two to compare", "Choose funds or stocks above, or tick Compare on the cards in Explore funds and Stocks.", "Explore funds", "/Investment/Schemes")' />
+    </section>
+}
+else
+{
+    <section class="panel mb-3" aria-labelledby="growthTitle">
+        <div class="panel-head">
+            <h2 id="growthTitle">Growth of 100</h2>
+            <nav class="seg" aria-label="Period">
+                @foreach (var r in new[] { "1M", "6M", "1Y", "3Y", "Max" })
+                {
+                    <a href="@Url(r)" aria-current="@(r == Model.Range ? "page" : null)">@r</a>
+                }
+            </nav>
+        </div>
+        <div class="chart-box tall">
+            <canvas role="img" aria-label="Prices rebased to 100 at the start of the period"
+                    data-chart='@JsonSerializer.Serialize(new
+                    {
+                        type = "line", labels = Model.Labels,
+                        series = Model.Items.Select((it, i) => new { label = it.Scheme.SchemeName.Replace(" - Direct Growth", ""), data = it.Rebased, colour = colours[i] }),
+                    })'></canvas>
+        </div>
+        <p class="synthetic-note mb-0 mt-2"><i class="bi bi-info-circle"></i> Synthetic prices. 100 at the start of the period; 120 at the end means it grew 20%.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="factsTitle">
+        <div class="panel-head"><h2 id="factsTitle">Key facts</h2><span class="sub">As of @Ui.Day(Model.Items.Min(i => i.Scheme.NavDate))</span></div>
+        <div class="table-scroll">
+            <table class="table table-app compare-table">
+                <thead>
+                    <tr>
+                        <th scope="col"><span class="visually-hidden">Fact</span></th>
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var s = Model.Items[i].Scheme;
+                            <th scope="col"><span class="swatch" style="background:@colours[i]"></span><a href="/Investment/Scheme/@s.SchemeId" class="text-reset">@s.SchemeName.Replace(" - Direct Growth", "")</a></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><th scope="row">Type</th>@foreach (var it in Model.Items) { <td>@(it.Scheme.IsStock ? "Stock" : "Mutual fund") · @it.Scheme.AssetClass</td> }</tr>
+                    <tr><th scope="row">Category</th>@foreach (var it in Model.Items) { <td>@it.Scheme.Category</td> }</tr>
+                    <tr><th scope="row">@("Fund house / exchange")</th>@foreach (var it in Model.Items) { <td>@it.Scheme.FundHouse</td> }</tr>
+                    <tr><th scope="row">Riskometer</th>@foreach (var it in Model.Items) { <td><span class="pill @(it.IsSuitable ? "good" : "warn")">@it.Scheme.RiskLevel</span></td> }</tr>
+                    <tr><th scope="row">NAV / price</th>@foreach (var it in Model.Items) { <td class="num">₹@it.Scheme.Nav.ToString(it.Scheme.IsStock ? "N2" : "N4")</td> }</tr>
+                    <tr><th scope="row">1 month</th>@foreach (var it in Model.Items) { <td class="num @Tone(it.Returns.OneMonthPercent)">@Pct(it.Returns.OneMonthPercent)</td> }</tr>
+                    <tr><th scope="row">6 months</th>@foreach (var it in Model.Items) { <td class="num @Tone(it.Returns.SixMonthPercent)">@Pct(it.Returns.SixMonthPercent)</td> }</tr>
+                    <tr><th scope="row">1 year</th>@foreach (var it in Model.Items) { <td class="num @Tone(it.Returns.OneYearPercent)">@Pct(it.Returns.OneYearPercent)</td> }</tr>
+                    <tr><th scope="row">3 years (a year)</th>@foreach (var it in Model.Items) { <td class="num @Tone(it.Returns.ThreeYearAnnualPercent)">@Pct(it.Returns.ThreeYearAnnualPercent)</td> }</tr>
+                    <tr><th scope="row">Volatility (a year)</th>@foreach (var it in Model.Items) { <td class="num">@it.Scheme.SimulatedVolatilityPercent.ToString("0")%</td> }</tr>
+                    <tr><th scope="row">Expense ratio</th>@foreach (var it in Model.Items) { <td class="num">@(it.Scheme.IsStock ? "None" : it.Scheme.ExpenseRatio.ToString("0.00") + "%")</td> }</tr>
+                    <tr><th scope="row">Minimum</th>@foreach (var it in Model.Items) { <td class="num">@(it.Scheme.IsStock ? "1 share" : Inr.Format(it.Scheme.MinInvestment))</td> }</tr>
+                    <tr><th scope="row">Exit load</th>@foreach (var it in Model.Items) { <td>@it.Scheme.ExitLoad</td> }</tr>
+                    <tr><th scope="row">You hold</th>@foreach (var it in Model.Items) { <td class="num">@(it.HeldValue > 0 ? Inr.Format(it.HeldValue) : "—")</td> }</tr>
+                    <tr><th scope="row"><span class="visually-hidden">Actions</span></th>@foreach (var it in Model.Items) { <td><a class="btn btn-sm btn-outline-secondary" href="/Investment/Scheme/@it.Scheme.SchemeId">View</a> <a class="btn btn-sm btn-primary" href="/Investment/Trade?schemeId=@it.Scheme.SchemeId">Buy</a></td> }</tr>
+                </tbody>
+            </table>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-ask-ai="Compare @string.Join(" and ", Model.Items.Select(i => i.Scheme.SchemeName)) for me"><i class="bi bi-stars"></i><span>Ask AI to explain the difference</span></button>
+    </section>
+}

@@ -439,6 +439,67 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task The_value_chart_ends_at_each_clients_actual_portfolio_value_and_cost()
+    {
+        // The chart replays the ledger; its last point must agree with the holdings table, or the ledger and holdings disagree.
+        using var scope = app.Services.CreateScope();
+        var portfolios = scope.ServiceProvider.GetRequiredService<IPortfolioService>();
+        var checkedClients = 0;
+        var all = await scope.ServiceProvider.GetRequiredService<AIWealthSimulator.Data.IAdminRepository>().SearchClientsAsync(new ClientSearchCriteria(PageSize: 500));
+        foreach (var id in all.Rows.Select(r => r.ClientId))
+        {
+            var p = await portfolios.GetPortfolioAsync(id);
+            if (p is null || p.Holdings.Count == 0) continue;
+            var perf = await portfolios.GetPerformanceAsync(id);
+            Assert.InRange(perf.Series[^1].Value, p.CurrentValue - 1, p.CurrentValue + 1);
+            Assert.InRange(perf.Series[^1].Invested, p.TotalInvested - 1, p.TotalInvested + 1);
+            Assert.NotNull(perf.XirrPercent);
+            checkedClients++;
+        }
+        Assert.True(checkedClients >= 2);
+    }
+
+    [Fact]
+    public async Task The_dashboard_insights_explorer_compare_and_fund_pages_show_the_new_analysis()
+    {
+        var c = await ClientAsync();
+
+        var dashboard = await c.GetAsync("/Client/Dashboard");
+        Assert.Contains("Portfolio performance", dashboard);
+        Assert.Contains("data-chart-ranges", dashboard);
+        Assert.Contains("XIRR", dashboard);
+        Assert.Contains("Recent transactions", dashboard);
+        Assert.Contains("Upcoming SIP instalments", dashboard);
+        Assert.Contains("/Investment/Insights", dashboard);
+
+        var insights = WebUtility.HtmlDecode(await c.GetAsync("/Investment/Insights"));
+        Assert.Contains("Portfolio health", insights);
+        foreach (var check in new[] { "Diversification", "Concentration", "Risk fit", "Cost", "Goals" }) Assert.Contains(check, insights);
+        Assert.Contains("What we found", insights);
+        Assert.Contains("Why it matters", insights);
+        Assert.Contains("Data behind this", insights);
+
+        var debt = await c.GetAsync("/Investment/Schemes?assetClass=Debt");
+        Assert.Contains("Flexi Cap Fund", await c.GetAsync("/Investment/Schemes"));
+        Assert.DoesNotContain("Flexi Cap Fund", debt);
+        Assert.Contains("Corporate Bond", debt);
+        Assert.Contains("Nothing matches", WebUtility.HtmlDecode(await c.GetAsync("/Investment/Schemes?q=zzzz")));
+        var banks = await c.GetAsync("/Investment/Stocks?category=Banking");
+        Assert.Contains("Harbour Bank (Demo)", banks);
+        Assert.DoesNotContain("Ironbridge Steel", banks);
+
+        Assert.Contains("Growth of 100", await c.GetAsync("/Investment/Compare?ids=1&ids=2"));
+        Assert.Contains("Pick at least two", await c.GetAsync("/Investment/Compare?ids=1"));
+        var four = await c.GetAsync("/Investment/Compare?ids=1&ids=2&ids=3&ids=4&ids=&ids=abc");
+        Assert.Equal(3, Regex.Matches(four, "<th scope=\"col\"><span class=\"swatch\"").Count);   // three at most; junk ids ignored
+
+        var fund = WebUtility.HtmlDecode(await c.GetAsync("/Investment/Scheme/1"));
+        Assert.Contains("AI perspective", fund);
+        Assert.Contains("not investment advice", fund);
+        Assert.Contains("Performance", fund);
+    }
+
+    [Fact]
     public async Task Gains_and_losses_keep_their_colour_inside_tables()
     {
         // Bootstrap colours every table cell with ".table > :not(caption) > * > *" (one class and one element), which

@@ -8,7 +8,7 @@ public interface IPortfolioService
 {
     Task<PortfolioViewModel?> GetPortfolioAsync(int clientId);
     /// <summary>The mutual funds, or with <see cref="InstrumentTypes.Stock"/> the stocks, with suitability and 1-year return.</summary>
-    Task<SchemeListViewModel> GetSchemesAsync(int clientId, string instrumentType = InstrumentTypes.MutualFund);
+    Task<SchemeListViewModel> GetSchemesAsync(int clientId, string instrumentType = InstrumentTypes.MutualFund, SchemeFilter? filter = null);
     Task<SchemeDetailViewModel?> GetSchemeAsync(int clientId, int schemeId, string range);
     Task<TradeInput?> GetTradeFormAsync(int clientId, int schemeId, string transactionType);
     Task<ServiceResult> TradeAsync(int clientId, TradeInput input);
@@ -26,6 +26,12 @@ public interface IPortfolioService
     /// <summary>The AI suggestions: fund picks, rebalancing, SIP per goal and stock picks, by fixed rules (<see cref="SuggestionEngine"/>).</summary>
     Task<Suggestions> GetSuggestionsAsync(int clientId);
     Task<List<Transaction>> GetRecentTransactionsAsync(int clientId, int take = 100);
+    /// <summary>The value-over-time series, XIRR and today's change (<see cref="PortfolioAnalytics"/>).</summary>
+    Task<PortfolioPerformance> GetPerformanceAsync(int clientId);
+    /// <summary>The AI insights page (and the dashboard's insight card): health check, performance, movers and suggestions.</summary>
+    Task<InsightsViewModel?> GetInsightsAsync(int clientId);
+    /// <summary>Up to three funds or stocks side by side; unknown ids are ignored.</summary>
+    Task<CompareViewModel> CompareAsync(int clientId, IEnumerable<int> ids, string range);
 }
 
 /// <summary>
@@ -91,24 +97,125 @@ public sealed class PortfolioService(
         };
     }
 
-    public async Task<SchemeListViewModel> GetSchemesAsync(int clientId, string instrumentType = InstrumentTypes.MutualFund)
+    public async Task<CompareViewModel> CompareAsync(int clientId, IEnumerable<int> ids, string range)
     {
+        range = range is "1M" or "6M" or "1Y" or "3Y" or "Max" ? range : "1Y";
+        var catalogue = (await investments.GetSchemesAsync()).OrderBy(s => s.IsStock).ThenBy(s => s.SchemeName).ToList();
+        var chosen = ids.Distinct().Select(id => catalogue.FirstOrDefault(s => s.SchemeId == id)).OfType<MutualFundScheme>().Take(CompareViewModel.MaxItems).ToList();
+        var model = new CompareViewModel { Range = range, Catalogue = catalogue };
+        if (chosen.Count == 0) return model;
+
+        var profile = await clients.GetProfileAsync(clientId);
+        var holdings = await investments.GetHoldingsAsync(clientId);
+        var asOf = chosen.Min(s => s.NavDate);
+        var from = range switch
+        {
+            "1M" => asOf.AddMonths(-1), "6M" => asOf.AddMonths(-6), "1Y" => asOf.AddYears(-1), "3Y" => asOf.AddYears(-3), _ => NavGenerator.SeriesStart,
+        };
+        var histories = new List<List<NavPoint>>();
+        foreach (var s in chosen)
+            histories.Add(await investments.GetNavHistoryAsync(s.SchemeId, NavGenerator.SeriesStart, asOf));
+
+        // Every synthetic series has a point on every business day, so the first instrument's dates line up with the rest.
+        var dates = histories[0].Where(p => p.NavDate >= from).Select(p => p.NavDate).ToList();
+        var step = Math.Max(1, dates.Count / 260);   // about 260 points at most
+        dates = dates.Where((_, i) => i % step == 0 || i == dates.Count - 1).ToList();
+        model.Labels = dates.Select(d => d.ToString("dd MMM yy")).ToList();
+        for (var i = 0; i < chosen.Count; i++)
+        {
+            var s = chosen[i];
+            var byDate = histories[i].ToDictionary(p => p.NavDate.Date, p => p.Nav);
+            var base0 = histories[i].First(p => p.NavDate >= from).Nav;
+            var rebased = dates.Select(d => Math.Round((byDate.TryGetValue(d.Date, out var nav) ? nav : base0) / base0 * 100, 2)).ToList();
+            var full = histories[i];
+            var returns = new SchemeReturns(s.SchemeName, s.NavDate, s.Nav,
+                PointToPoint(full, asOf, 1), PointToPoint(full, asOf, 6), PointToPoint(full, asOf, 12), PointToPoint(full, asOf, 36));
+            model.Items.Add(new CompareItem(s, returns, holdings.Where(h => h.SchemeId == s.SchemeId).Sum(h => h.CurrentValue),
+                RiskProfiler.IsSuitable(profile?.Client.RiskProfile, s.RiskLevel), rebased));
+        }
+        return model;
+    }
+
+    public async Task<InsightsViewModel?> GetInsightsAsync(int clientId)
+    {
+        var portfolio = await GetPortfolioAsync(clientId);
+        if (portfolio is null) return null;
+        var catalogue = await investments.GetSchemesAsync();
+        var suggestions = SuggestionEngine.Build(portfolio, catalogue, await ReturnsAsync(investments, catalogue), simulation, CurrentYear);
+        var (contributors, detractors) = PortfolioAnalytics.Movers(portfolio.Holdings);
+        return new InsightsViewModel
+        {
+            Portfolio = portfolio,
+            Performance = await GetPerformanceAsync(clientId),
+            Health = PortfolioHealth.Evaluate(portfolio, catalogue, suggestions),
+            Suggestions = suggestions,
+            Contributors = contributors,
+            Detractors = detractors,
+        };
+    }
+
+    public async Task<PortfolioPerformance> GetPerformanceAsync(int clientId)
+    {
+        var transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: int.MaxValue));
+        if (transactions.Count == 0) return PortfolioPerformance.Empty;
+        var holdings = await investments.GetHoldingsAsync(clientId);
+        var from = transactions.Min(t => t.NavDate).Date.AddDays(-10);
+        var navs = new Dictionary<int, IReadOnlyList<NavPoint>>();
+        foreach (var schemeId in transactions.Select(t => t.SchemeId).Distinct())
+            navs[schemeId] = (await investments.GetNavHistoryAsync(schemeId, from, Today.AddDays(1))).OrderBy(p => p.NavDate).ToList();
+
+        var asOf = navs.Values.Where(l => l.Count > 0).Select(l => l[^1].NavDate).DefaultIfEmpty(Today).Max();
+        var current = holdings.Sum(h => h.CurrentValue);
+        var today = PortfolioAnalytics.TodayChange(holdings, navs);
+        return new PortfolioPerformance(
+            PortfolioAnalytics.ValueSeries(transactions, navs, asOf),
+            PortfolioAnalytics.Xirr(PortfolioAnalytics.CashFlows(transactions, current, asOf)),
+            today?.Amount, today?.Percent, asOf);
+    }
+
+    public async Task<SchemeListViewModel> GetSchemesAsync(int clientId, string instrumentType = InstrumentTypes.MutualFund, SchemeFilter? filter = null)
+    {
+        filter ??= new SchemeFilter();
         var profile = await clients.GetProfileAsync(clientId);
         var holdings = await investments.GetHoldingsAsync(clientId);
         var schemes = (await investments.GetSchemesAsync()).Where(s => s.InstrumentType == instrumentType).ToList();
         var rows = new List<SchemeRow>();
         foreach (var s in schemes)
         {
-            var history = await investments.GetNavHistoryAsync(s.SchemeId, s.NavDate.AddYears(-1).AddDays(-7), s.NavDate);
+            var history = await investments.GetNavHistoryAsync(s.SchemeId, s.NavDate.AddYears(-3).AddDays(-10), s.NavDate);
             rows.Add(new SchemeRow(s, RiskProfiler.IsSuitable(profile?.Client.RiskProfile, s.RiskLevel),
-                holdings.Where(h => h.SchemeId == s.SchemeId).Sum(h => h.CurrentValue), PointToPoint(history, s.NavDate, 12)));
+                holdings.Where(h => h.SchemeId == s.SchemeId).Sum(h => h.CurrentValue), PointToPoint(history, s.NavDate, 12), PointToPoint(history, s.NavDate, 36)));
         }
+
+        var q = filter.Q?.Trim();
+        var shown = rows.Where(r =>
+                (string.IsNullOrEmpty(q) || $"{r.Scheme.SchemeName} {r.Scheme.Category} {r.Scheme.FundHouse} {r.Scheme.SchemeCode} {r.Scheme.AssetClass}".Contains(q, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrEmpty(filter.AssetClass) || r.Scheme.AssetClass == filter.AssetClass)
+                && (string.IsNullOrEmpty(filter.Risk) || r.Scheme.RiskLevel == filter.Risk)
+                && (string.IsNullOrEmpty(filter.House) || r.Scheme.FundHouse == filter.House)
+                && (string.IsNullOrEmpty(filter.Category) || r.Scheme.Category == filter.Category))
+            .ToList();
+        shown = filter.Sort switch
+        {
+            "return3y" => shown.OrderByDescending(r => r.ThreeYearReturnPercent ?? decimal.MinValue).ToList(),
+            "expense" => shown.OrderBy(r => r.Scheme.ExpenseRatio).ThenBy(r => r.Scheme.SchemeName).ToList(),
+            "risk" => shown.OrderBy(r => Array.IndexOf(RiskLevels.Ordered, r.Scheme.RiskLevel)).ThenBy(r => r.Scheme.SchemeName).ToList(),
+            "name" => shown.OrderBy(r => r.Scheme.SchemeName).ToList(),
+            _ => shown.OrderByDescending(r => r.OneYearReturnPercent ?? decimal.MinValue).ToList(),
+        };
+
         return new SchemeListViewModel
         {
             RiskProfile = profile?.Client.RiskProfile,
             CanInvest = profile?.Onboarding.Status == OnboardingStatuses.InvestmentReady,
             BlockedReason = BlockedReason(profile),
-            Schemes = rows,
+            Schemes = shown,
+            Filter = filter,
+            TotalCount = rows.Count,
+            AssetClasses = schemes.Select(s => s.AssetClass).Distinct().OrderBy(a => a).ToList(),
+            RiskLevels = RiskLevels.Ordered.Where(r => schemes.Any(s => s.RiskLevel == r)).ToList(),
+            FundHouses = schemes.Select(s => s.FundHouse).Distinct().OrderBy(h => h).ToList(),
+            Categories = schemes.Select(s => s.Category).Distinct().OrderBy(c => c).ToList(),
         };
     }
 
@@ -128,8 +235,15 @@ public sealed class PortfolioService(
         };
         var full = await investments.GetNavHistoryAsync(schemeId, NavGenerator.SeriesStart, scheme.NavDate);
         var holding = (await investments.GetHoldingsAsync(clientId)).FirstOrDefault(h => h.SchemeId == schemeId);
+        var isSuitable = RiskProfiler.IsSuitable(profile?.Client.RiskProfile, scheme.RiskLevel);
+        var peerSchemes = (await investments.GetSchemesAsync())
+            .Where(s => s.SchemeId != schemeId && s.InstrumentType == scheme.InstrumentType && (scheme.IsStock || s.AssetClass == scheme.AssetClass)).ToList();
+        var peerReturns = await ReturnsAsync(investments, peerSchemes);
+        var own = new SchemeReturns(scheme.SchemeName, scheme.NavDate, scheme.Nav,
+            PointToPoint(full, scheme.NavDate, 1), PointToPoint(full, scheme.NavDate, 6), PointToPoint(full, scheme.NavDate, 12), PointToPoint(full, scheme.NavDate, 36));
         return new SchemeDetailViewModel
         {
+            Perspective = FundPerspective.Build(scheme, own, peerSchemes.Select(s => (s, peerReturns[s.SchemeId])).ToList(), isSuitable, profile?.Client.RiskProfile),
             Scheme = scheme,
             History = full.Where(p => p.NavDate >= from).ToList(),
             Range = range,

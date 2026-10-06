@@ -3,65 +3,131 @@
 @{
     ViewData["Title"] = "Holdings and P&L";
     ViewData["Charts"] = Model.Holdings.Count > 0;
-    ViewBag.AiConfigured = ViewBag.AiConfigured ?? false;
+    var perf = ViewData["Performance"] as PortfolioPerformance ?? PortfolioPerformance.Empty;
+    var canTrade = Model.Readiness.IsReadyToInvest;
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-    <div><p class="eyebrow mb-1">Simulated portfolio</p><h1 class="h3 mb-0">Holdings and profit/loss</h1></div>
-    <a class="btn btn-outline-secondary btn-sm" href="/Reports?report=holdings">Report and CSV</a>
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Portfolio</p>
+        <h1 class="page-title mb-0">Holdings and profit/loss</h1>
+        <p class="lead">What you hold, what it cost, and what it's worth at today's synthetic NAV.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary" href="/Reports?report=holdings"><i class="bi bi-file-earmark-arrow-down"></i><span>Report and CSV</span></a>
+        <a class="btn btn-primary" href="/Investment/Schemes"><i class="bi bi-plus-lg"></i><span>Invest more</span></a>
+    </div>
 </div>
 <partial name="_Blocked" model="Model.Readiness.IsReadyToInvest ? null : Model.Readiness.NextAction" />
-<div class="kpi-row mb-3">
-    <div class="kpi"><div class="label">Current value</div><div class="value">@Inr.Compact(Model.CurrentValue)</div><div class="note">@(Model.NavDate is { } d ? "at the NAV of " + Ui.Day(d) : "no holdings")</div></div>
-    <div class="kpi"><div class="label">Invested</div><div class="value">@Inr.Compact(Model.TotalInvested)</div><div class="note">cost of the units you hold</div></div>
-    <div class="kpi"><div class="label">Unrealised profit/loss</div><div class="value @(Model.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(Model.Gain)</div><div class="note">@Model.GainPercent.ToString("0.00")% on cost, on paper until you redeem</div></div>
-    <div class="kpi"><div class="label">Realised profit/loss</div><div class="value @(Model.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Compact(Model.RealizedGain)</div><div class="note">booked by redemptions</div></div>
+
+<div class="kpi-row five mb-3">
+    <div class="kpi kpi-primary">
+        <div class="label">Current value</div>
+        <div class="value">@Inr.Format(Model.CurrentValue)</div>
+        <div class="note">@if (perf.TodayChange is { } d) { <span class="delta-chip">@(d >= 0 ? "+" : "")@Inr.Format(d) today</span> } else { @(Model.NavDate is { } nd ? "at the NAV of " + Ui.Day(nd) : "no holdings") }</div>
+    </div>
+    <div class="kpi"><div class="label">Invested</div><div class="value">@Inr.Format(Model.TotalInvested)</div><div class="note">cost of the units you hold</div></div>
+    <div class="kpi"><div class="label">Unrealised profit/loss</div><div class="value @(Model.Gain >= 0 ? "gain" : "loss")">@(Model.Gain >= 0 ? "+" : "")@Inr.Format(Model.Gain)</div><div class="note">@(Model.GainPercent >= 0 ? "+" : "")@Model.GainPercent.ToString("0.00")% on cost, on paper until you redeem</div></div>
+    <div class="kpi"><div class="label">Realised profit/loss</div><div class="value @(Model.RealizedGain >= 0 ? "gain" : "loss")">@(Model.RealizedGain > 0 ? "+" : "")@Inr.Format(Model.RealizedGain)</div><div class="note">booked by redemptions</div></div>
+    <div class="kpi"><div class="label">XIRR <button type="button" class="info-tip" data-bs-toggle="tooltip" title="Your annualised return, allowing for when each rupee went in or came out." aria-label="About XIRR"><i class="bi bi-info-circle"></i></button></div>
+        <div class="value">@(perf.XirrPercent is { } x ? x.ToString("0.0") + "%" : "—")</div><div class="note">a year</div></div>
 </div>
+
 @if (Model.Holdings.Count == 0)
 {
-    <div class="panel"><p class="empty mb-0">No holdings yet. <a href="/Investment/Schemes">Browse schemes</a>.</p></div>
+    <section class="panel">
+        <partial name="_EmptyState" model='new EmptyState("wallet2", "No investments yet", "Your portfolio will appear here once you make your first simulated investment.", "Explore funds", "/Investment/Schemes")' />
+    </section>
 }
 else
 {
-    <div class="row g-3">
-        <div class="col-lg-8">
-            <div class="panel">
-                <div class="table-responsive">
-                    <table class="table table-app">
-                        <thead><tr><th>Scheme or stock</th><th class="num">Units / shares</th><th class="num">NAV / price</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Unrealised</th><th class="num">Realised</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var h in Model.Holdings)
-                            {
-                                <tr>
-                                    <td><a href="/Investment/Scheme/@h.SchemeId">@h.SchemeName</a><div class="small text-muted-2"><span class="swatch" style="background:@Ui.AssetColor(h.AssetClass)"></span>@h.AssetClass · @h.RiskLevel</div></td>
-                                    <td class="num">@(h.IsStock ? h.Units.ToString("0") : h.Units.ToString("N4"))</td>
-                                    <td class="num">@h.Nav.ToString(h.IsStock ? "N2" : "N4")</td>
-                                    <td class="num">@Inr.Format(h.InvestedAmount)</td>
-                                    <td class="num">@Inr.Format(h.CurrentValue)</td>
-                                    <td class="num @(h.Gain >= 0 ? "gain" : "loss")">@Inr.Format(h.Gain)<div class="small">@h.GainPercent.ToString("0.0")%</div></td>
-                                    <td class="num">@(h.RealizedGain != 0 ? Inr.Format(h.RealizedGain) : "—")</td>
-                                    <td class="text-end text-nowrap">
-                                        @if (Model.Readiness.IsReadyToInvest)
-                                        {
-                                            <a class="btn btn-sm btn-outline-primary" href="/Investment/Trade?schemeId=@h.SchemeId">Buy</a>
-                                            <a class="btn btn-sm btn-outline-secondary" href="/Investment/Trade?schemeId=@h.SchemeId&type=Redemption">@(h.IsStock ? "Sell" : "Redeem")</a>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                        <tfoot><tr><th>Total</th><th></th><th></th><th class="num">@Inr.Format(Model.TotalInvested)</th><th class="num">@Inr.Format(Model.CurrentValue)</th><th class="num @(Model.Gain >= 0 ? "gain" : "loss")">@Inr.Format(Model.Gain)</th><th class="num">@Inr.Format(Model.RealizedGain)</th><th></th></tr></tfoot>
-                    </table>
-                </div>
-                <p class="small text-muted-2 mb-0"><strong>How the profit is worked out:</strong> invested is what the units you still hold cost (average cost). When you redeem, the units sold take their share of that cost, and the difference from what you received is your realised profit.</p>
-            </div>
+    <div class="row g-3 mb-3">
+        <div class="col-xl-8">
+            <section class="panel h-100" aria-labelledby="perfTitle">
+                <div class="panel-head"><h2 id="perfTitle">Value over time</h2><span class="sub">Weekly, at synthetic NAVs</span></div>
+                <partial name="_ValueChart" model="perf" />
+            </section>
         </div>
-        <div class="col-lg-4">
-            <div class="panel">
-                <h2 class="h6">Asset allocation</h2>
+        <div class="col-xl-4">
+            <section class="panel h-100" aria-labelledby="allocTitle">
+                <div class="panel-head"><h2 id="allocTitle">Asset allocation</h2></div>
                 <div class="chart-box small"><canvas role="img" aria-label="Allocation by asset class"
-                    data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = Model.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = Model.Allocation.Select(a => a.Value), colours = Model.Allocation.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div>
-                <ul class="small mt-2 mb-0">@foreach (var a in Model.Allocation) { <li>@a.AssetClass: @a.Percent.ToString("0.0")% (@Inr.Compact(a.Value))</li> }</ul>
-            </div>
+                    data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, legendOff = true, labels = Model.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = Model.Allocation.Select(a => a.Value), colours = Model.Allocation.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div>
+                <ul class="alloc-list mt-3">
+                    @foreach (var a in Model.Allocation)
+                    {
+                        <li><span><span class="swatch" style="background:@Ui.AssetColor(a.AssetClass)"></span>@a.AssetClass</span><span class="num">@a.Percent.ToString("0.0")%</span><span class="num text-muted-2">@Inr.Compact(a.Value)</span></li>
+                    }
+                </ul>
+            </section>
         </div>
     </div>
+
+    <section class="panel" aria-labelledby="holdTitle">
+        <div class="panel-head"><h2 id="holdTitle">Your holdings</h2><span class="sub">@Model.Holdings.Count holdings · average-cost method</span></div>
+        <div class="table-scroll">
+            <table class="table table-app">
+                <thead>
+                    <tr>
+                        <th>Fund or stock</th>
+                        <th class="num">Units</th>
+                        <th class="num d-none d-lg-table-cell">Avg cost</th>
+                        <th class="num">NAV / price</th>
+                        <th class="num">Invested</th>
+                        <th class="num">Value</th>
+                        <th class="num">Gain</th>
+                        <th class="num d-none d-xl-table-cell">Realised</th>
+                        <th><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var h in Model.Holdings.OrderByDescending(h => h.CurrentValue))
+                    {
+                        var avg = h.Units == 0 ? 0 : h.InvestedAmount / h.Units;
+                        var share = Model.CurrentValue == 0 ? 0 : h.CurrentValue / Model.CurrentValue * 100;
+                        <tr>
+                            <td>
+                                <a href="/Investment/Scheme/@h.SchemeId" class="fw-semibold text-decoration-none">@h.SchemeName</a>
+                                <span class="sub-line"><span class="swatch" style="background:@Ui.AssetColor(h.AssetClass)"></span>@h.AssetClass · @h.Category · @h.RiskLevel risk</span>
+                                <div class="share-bar" title="@share.ToString("0.0")% of the portfolio"><span style="width:@share.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                            </td>
+                            <td class="num">@(h.IsStock ? h.Units.ToString("0") : h.Units.ToString("N4"))<span class="sub-line">@(h.IsStock ? "shares" : "units")</span></td>
+                            <td class="num d-none d-lg-table-cell">@avg.ToString(h.IsStock ? "N2" : "N4")</td>
+                            <td class="num">@h.Nav.ToString(h.IsStock ? "N2" : "N4")</td>
+                            <td class="num">@Inr.Format(h.InvestedAmount)</td>
+                            <td class="num">@Inr.Format(h.CurrentValue)</td>
+                            <td class="num @(h.Gain >= 0 ? "gain" : "loss")">@(h.Gain >= 0 ? "+" : "")@Inr.Format(h.Gain)<span class="sub-line">@(h.GainPercent >= 0 ? "+" : "")@h.GainPercent.ToString("0.0")%</span></td>
+                            <td class="num d-none d-xl-table-cell">@(h.RealizedGain != 0 ? Inr.Format(h.RealizedGain) : "—")</td>
+                            <td class="text-end">
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for @h.SchemeName"><i class="bi bi-three-dots"></i></button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item" href="/Investment/Scheme/@h.SchemeId"><i class="bi bi-graph-up"></i> View details</a></li>
+                                        @if (canTrade)
+                                        {
+                                            <li><a class="dropdown-item" href="/Investment/Trade?schemeId=@h.SchemeId"><i class="bi bi-plus-circle"></i> Buy more</a></li>
+                                            <li><a class="dropdown-item" href="/Investment/Trade?schemeId=@h.SchemeId&type=Redemption"><i class="bi bi-dash-circle"></i> @(h.IsStock ? "Sell" : "Redeem")</a></li>
+                                        }
+                                        <li><a class="dropdown-item" href="/Investment/Compare?ids=@h.SchemeId"><i class="bi bi-layout-split"></i> Compare</a></li>
+                                    </ul>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th>Total</th><th></th><th class="d-none d-lg-table-cell"></th><th></th>
+                        <th class="num">@Inr.Format(Model.TotalInvested)</th><th class="num">@Inr.Format(Model.CurrentValue)</th>
+                        <th class="num @(Model.Gain >= 0 ? "gain" : "loss")">@(Model.Gain >= 0 ? "+" : "")@Inr.Format(Model.Gain)</th>
+                        <th class="num d-none d-xl-table-cell">@Inr.Format(Model.RealizedGain)</th><th></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <details class="explain mt-3">
+            <summary><i class="bi bi-info-circle"></i> How the profit is worked out</summary>
+            <p class="small text-ink-2 mb-0 mt-2">Invested is what the units you still hold cost (average cost). When you redeem, the units sold take their share of that cost,
+                and the difference from what you received is your realised profit. Values use synthetic NAVs generated by the simulator, not real market prices.</p>
+        </details>
+    </section>
 }

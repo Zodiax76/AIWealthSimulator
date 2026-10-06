@@ -35,6 +35,19 @@ public class PortfolioViewModel
 
 public record AllocationSlice(string AssetClass, decimal Value, decimal Percent);
 
+/// <summary>The AI insights page: the health check, performance, movers and the model mix, all worked out by the server.</summary>
+public class InsightsViewModel
+{
+    public required PortfolioViewModel Portfolio { get; init; }
+    public required PortfolioPerformance Performance { get; init; }
+    public required HealthReport Health { get; init; }
+    public required Suggestions Suggestions { get; init; }
+    public List<PortfolioHolding> Contributors { get; init; } = [];
+    public List<PortfolioHolding> Detractors { get; init; } = [];
+    /// <summary>Total returns: unrealised gain on what is held plus gains already booked.</summary>
+    public decimal TotalReturns => Portfolio.Gain + Portfolio.RealizedGain;
+}
+
 public class GoalPlanViewModel
 {
     public Goal Goal { get; set; } = new();
@@ -83,10 +96,31 @@ public class SchemeListViewModel
     public string? RiskProfile { get; set; }
     public bool CanInvest { get; set; }
     public string? BlockedReason { get; set; }
+    /// <summary>The funds (or stocks) that match the filter, in the chosen order.</summary>
     public List<SchemeRow> Schemes { get; set; } = [];
+    public SchemeFilter Filter { get; set; } = new();
+    /// <summary>How many there are before filtering.</summary>
+    public int TotalCount { get; set; }
+    public List<string> AssetClasses { get; set; } = [];
+    public List<string> RiskLevels { get; set; } = [];
+    public List<string> FundHouses { get; set; } = [];
+    public List<string> Categories { get; set; } = [];
 }
 
-public record SchemeRow(MutualFundScheme Scheme, bool IsSuitable, decimal HeldValue, decimal? OneYearReturnPercent);
+/// <summary>A fund or stock in the explorer, with its 1-year and 3-year (a year) synthetic returns.</summary>
+public record SchemeRow(MutualFundScheme Scheme, bool IsSuitable, decimal HeldValue, decimal? OneYearReturnPercent, decimal? ThreeYearReturnPercent = null);
+
+/// <summary>
+/// The explorer's search and filters, from the query string so a search can be bookmarked. Sort is one of
+/// return1y (default), return3y, expense, name or risk.
+/// </summary>
+public record SchemeFilter(string? Q = null, string? AssetClass = null, string? Risk = null, string? House = null, string? Category = null, string? Sort = null)
+{
+    public static readonly (string Key, string Label)[] Sorts =
+        [("return1y", "1-year return"), ("return3y", "3-year return"), ("expense", "Lowest cost"), ("risk", "Lowest risk"), ("name", "Name")];
+
+    public bool IsFiltered => !string.IsNullOrWhiteSpace(Q) || AssetClass is { Length: > 0 } || Risk is { Length: > 0 } || House is { Length: > 0 } || Category is { Length: > 0 };
+}
 
 public class SchemeDetailViewModel
 {
@@ -100,7 +134,23 @@ public class SchemeDetailViewModel
     public bool IsSuitable { get; set; }
     public bool CanInvest { get; set; }
     public string? RiskProfile { get; set; }
+    /// <summary>The "AI perspective": what the simulator's data says about it against its peers (<see cref="FundPerspective"/>).</summary>
+    public List<PerspectiveItem> Perspective { get; set; } = [];
 }
+
+/// <summary>Compare 2 or 3 funds or stocks: prices rebased to 100 at the start of the period, and their key facts side by side.</summary>
+public class CompareViewModel
+{
+    public const int MaxItems = 3;
+    public List<CompareItem> Items { get; set; } = [];
+    public string Range { get; set; } = "1Y";
+    public List<string> Labels { get; set; } = [];
+    /// <summary>Everything that can be compared, for the pickers.</summary>
+    public List<MutualFundScheme> Catalogue { get; set; } = [];
+}
+
+/// <summary>One instrument in a comparison. Rebased[i] is the price on Labels[i] as a multiple of 100 at the start.</summary>
+public record CompareItem(MutualFundScheme Scheme, SchemeReturns Returns, decimal HeldValue, bool IsSuitable, List<decimal> Rebased);
 
 /// <summary>A buy or redeem order form. The amount is checked again on the server against the scheme's rules.</summary>
 public class TradeInput

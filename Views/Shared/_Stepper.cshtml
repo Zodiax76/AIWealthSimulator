@@ -1,0 +1,19 @@
+@model StepperView
+@* Onboarding progress: a tick when done, "!" when operations asked for changes, a ring on the current step, a number for the rest. *@
+<ol class="stepper" aria-label="Onboarding steps">
+    @foreach (var s in Model.Steps)
+    {
+        var action = OnboardingPage.StepPages.First(x => x.Step == s.Number).Action;
+        var changes = Model.Readiness.Sections.Any(x => x.Applies && Sections.StepOf(x.Code) == s.Number && x.Review.ReviewStatus == ReviewStatuses.ChangesRequired);
+        var current = s.Number == Model.ActiveStep;
+        var css = changes ? "changes" : current ? "current" : s.IsComplete ? "done" : "";
+        var state = changes ? "changes required" : current ? "current step" : s.IsComplete ? "done" : "to do";
+        <li class="@css @(current ? "is-current" : "")" aria-current="@(current ? "step" : null)">
+            <a href="@Model.Url(s.Number, action)">
+                <span class="dot" aria-hidden="true">@if (changes) { <i class="bi bi-exclamation-lg"></i> } else if (s.IsComplete && !current) { <i class="bi bi-check-lg"></i> } else { @s.Number }</span>
+                <span class="label">@s.Title</span>
+                <span class="visually-hidden">(@state)</span>
+            </a>
+        </li>
+    }
+</ol>

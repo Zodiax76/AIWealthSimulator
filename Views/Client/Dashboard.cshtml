@@ -2,25 +2,35 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = "Dashboard";
-    ViewData["Charts"] = Model.Portfolio is { Holdings.Count: > 0 };
-    ViewBag.AiConfigured = Model.AiAvailable;
     var p = Model.Profile;
     var portfolio = Model.Portfolio;
+    var perf = Model.Performance;
+    ViewData["Charts"] = portfolio is not null;
+    var firstName = p.Client.FullName.Split(' ')[0];
+    var investing = portfolio is not null;
 }
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+<div class="page-head">
     <div>
         <p class="eyebrow mb-1">@p.Client.DemoUcc · @ClientTypes.Label(p.Client.ClientType)@(p.Client.RiskProfile is { } rp ? " · " + rp + " risk profile" : "")</p>
-        <h1 class="h3 mb-0">Hello, @p.Client.FullName.Split(' ')[0]</h1>
+        <h1 class="page-title mb-0">@Model.Greeting, @firstName</h1>
+        <p class="lead">@(investing ? "Here's your wealth overview." : "Here's where your account application stands.")</p>
     </div>
-    <span class="pill @Ui.StatusTone(Model.Status)">@OnboardingStatuses.Label(Model.Status)</span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="pill @Ui.StatusTone(Model.Status)">@OnboardingStatuses.Label(Model.Status)</span>
+        @if (investing)
+        {
+            <a class="btn btn-outline-secondary" href="/Investment/Schemes"><i class="bi bi-compass"></i><span>Explore funds</span></a>
+            <button type="button" class="btn btn-primary" data-ask-ai><i class="bi bi-stars"></i><span>Ask AI</span></button>
+        }
+    </div>
 </div>
 
 @* What the client needs to do, most urgent first *@
 @foreach (var batch in Model.PendingConfirmations)
 {
     var first = batch.First();
-    <div class="panel mb-3" style="border-color: var(--info)">
-        <h2 class="h6 mb-1">Operations updated your @Sections.Label(first.SectionCode).ToLowerInvariant(). Please confirm.</h2>
+    <div class="panel attention info mb-3">
+        <h2 class="h6 mb-1"><i class="bi bi-person-gear"></i> Operations updated your @Sections.Label(first.SectionCode).ToLowerInvariant(). Please confirm.</h2>
         <p class="small mb-2">@first.AdminName on @Ui.When(first.CreatedAt): "@first.Reason"</p>
         <table class="table table-app mb-2">
             <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
@@ -29,16 +39,16 @@
         <form action="/Onboarding/Respond" method="post" class="d-flex gap-2 flex-wrap align-items-center">
             @Html.AntiForgeryToken()
             <input type="hidden" name="batchId" value="@batch.Key" />
-            <button class="btn btn-sm btn-success" name="confirmed" value="true">Yes, this is correct</button>
-            <input class="form-control form-control-sm" style="max-width: 22rem" name="comment" maxlength="500" placeholder="If it's wrong, tell us what should change" aria-label="What is wrong" />
+            <button class="btn btn-sm btn-primary" name="confirmed" value="true"><i class="bi bi-check2"></i><span>Yes, this is correct</span></button>
+            <input class="form-control form-control-sm w-auto flex-grow-1" name="comment" maxlength="500" placeholder="If it's wrong, tell us what should change" aria-label="What is wrong" />
             <button class="btn btn-sm btn-outline-danger" name="confirmed" value="false">It's wrong</button>
         </form>
     </div>
 }
 @if (Model.Corrections.Any() || Model.RejectedDocuments.Any())
 {
-    <div class="panel mb-3" style="border-color: var(--warn)">
-        <h2 class="h6">Operations asked for these corrections</h2>
+    <div class="panel attention warn mb-3">
+        <h2 class="h6"><i class="bi bi-exclamation-triangle"></i> Operations asked for these corrections</h2>
         <ul class="mb-2">
             @foreach (var s in Model.Corrections) { <li><strong>@s.Label:</strong> @s.Review.ReviewRemarks</li> }
             @foreach (var d in Model.RejectedDocuments.Where(d => Model.Corrections.All(c => c.Code != Sections.Documents))) { <li><strong>@DocumentTypes.Label(d.DocumentType):</strong> @d.ReviewRemarks</li> }
@@ -47,103 +57,229 @@
     </div>
 }
 
-<div class="row g-3 mb-3">
-    <div class="col-lg-8">
-        <div class="panel h-100">
-            <div class="panel-head">
-                <h2>Your onboarding</h2>
-                <span class="sub">@Model.Readiness.Score% of details complete</span>
-            </div>
-            <div class="progress-thin mb-3" role="progressbar" aria-valuenow="@Model.Readiness.Score" aria-valuemin="0" aria-valuemax="100" aria-label="Onboarding complete"><span style="width:@Model.Readiness.Score%"></span></div>
-            <ol class="stepper mb-3" aria-label="Onboarding steps">
-                @foreach (var s in Model.Steps)
-                {
-                    var action = OnboardingPage.StepPages.First(x => x.Step == s.Number).Action;
-                    <li class="@(s.IsComplete ? "done" : "")"><a href="@(s.Number == 1 ? "#" : "/Onboarding/" + action)">@s.Title</a>@if (s.IsComplete) { <span class="visually-hidden">(done)</span> }</li>
-                }
-            </ol>
-            @if (Model.Readiness.NextAction is { } next)
-            {
-                <div class="banner info"><span><strong>Next:</strong> @next</span>
-                    @if (OnboardingStatuses.ClientCanEdit(Model.Status)) { <a class="btn btn-sm btn-primary" href="/Onboarding">Continue</a> }
-                </div>
-            }
-            else
-            {
-                <div class="banner info"><span><strong>You're ready to invest.</strong> Operations switched on simulated investing@(p.Onboarding.InvestmentReadyAt is { } at ? " on " + Ui.When(at) : "").</span>
-                    <a class="btn btn-sm btn-primary" href="/Investment/Schemes">Browse schemes</a></div>
-            }
-            <h3 class="h6 mt-3">Verification by operations</h3>
-            <div class="d-flex flex-wrap gap-2">
-                @foreach (var s in Model.Readiness.Sections.Where(s => s.Applies))
-                {
-                    <span class="pill @Ui.StatusTone(s.Review.ReviewStatus)">@s.Label: @ReviewStatuses.Label(s.Review.ReviewStatus)</span>
-                }
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-4">
-        <div class="panel h-100">
-            <h2 class="h6">Recent activity</h2>
-            @if (Model.History.Count == 0) { <p class="small text-muted-2">Nothing yet.</p> }
-            <ul class="timeline mt-2">
-                @foreach (var e in Model.History)
-                {
-                    <li><div>@Ui.HistoryLabel(e)</div>@if (e.Remarks is { } rm) { <div class="remark">@rm</div> }<div class="when">@Ui.When(e.CreatedAt) · @(e.ActorRole == EditorRoles.Admin ? "Operations" : "You")</div></li>
-                }
-            </ul>
-        </div>
-    </div>
-</div>
-
 @if (portfolio is not null)
 {
-    var noRisk = p.Client.RiskProfile is null;
-    <div class="kpi-row mb-3">
-        <div class="kpi"><div class="label">Current value</div><div class="value">@Inr.Compact(portfolio.CurrentValue)</div><div class="note">at NAV of @(portfolio.NavDate is { } nd ? Ui.Day(nd) : "—")</div></div>
-        <div class="kpi"><div class="label">Invested (cost of units held)</div><div class="value">@Inr.Compact(portfolio.TotalInvested)</div><div class="note">@portfolio.Holdings.Count schemes</div></div>
-        <div class="kpi"><div class="label">Unrealised gain</div><div class="value @(portfolio.Gain >= 0 ? "gain" : "loss")">@Inr.Compact(portfolio.Gain)</div><div class="note">@portfolio.GainPercent.ToString("0.0")% on cost</div></div>
-        <div class="kpi"><div class="label">Realised gain</div><div class="value @(portfolio.RealizedGain >= 0 ? "gain" : "loss")">@Inr.Compact(portfolio.RealizedGain)</div><div class="note">SIPs: @Inr.Format(portfolio.MonthlySipTotal) a month</div></div>
-    </div>
-    @if (noRisk)
+    var totalReturns = portfolio.Gain + portfolio.RealizedGain;
+    if (p.Client.RiskProfile is null)
     {
-        <div class="banner warn mb-3"><span>Complete the short <a href="/Investment/RiskProfile">risk questionnaire</a> before your first investment.</span></div>
+        <div class="banner warn mb-3"><span><i class="bi bi-speedometer"></i> Complete the short <a href="/Investment/RiskProfile">risk questionnaire</a> before your first investment.</span></div>
     }
-    <div class="row g-3">
-        <div class="col-lg-7">
-            <div class="panel">
-                <div class="panel-head"><h2>Holdings</h2><a class="sub" href="/Investment/Holdings">Details and P&amp;L</a></div>
-                @if (portfolio.Holdings.Count == 0)
+    <div class="kpi-row mb-3">
+        <div class="kpi kpi-primary">
+            <div class="label">Current value</div>
+            <div class="value">@Inr.Format(portfolio.CurrentValue)</div>
+            <div class="note">
+                @if (perf.TodayChange is { } d)
                 {
-                    <p class="empty mb-0">No investments yet. <a href="/Investment/Schemes">Pick a scheme</a> to make your first simulated purchase.</p>
+                    <span class="delta-chip">@(d >= 0 ? "+" : "")@Inr.Format(d) (@(perf.TodayChangePercent >= 0 ? "+" : "")@perf.TodayChangePercent?.ToString("0.00")%) today</span>
+                }
+                else { <span>at NAV of @(portfolio.NavDate is { } nd ? Ui.Day(nd) : "—")</span> }
+            </div>
+        </div>
+        <div class="kpi">
+            <div class="label">Invested <button type="button" class="info-tip" data-bs-toggle="tooltip" title="What the units you still hold cost you (average-cost method)." aria-label="About invested"><i class="bi bi-info-circle"></i></button></div>
+            <div class="value">@Inr.Format(portfolio.TotalInvested)</div>
+            <div class="note">@portfolio.Holdings.Count holdings · SIPs @Inr.Format(portfolio.MonthlySipTotal)/month</div>
+        </div>
+        <div class="kpi">
+            <div class="label">Total returns <button type="button" class="info-tip" data-bs-toggle="tooltip" title="Unrealised gain on what you hold, plus gains already booked by redemptions." aria-label="About total returns"><i class="bi bi-info-circle"></i></button></div>
+            <div class="value @(totalReturns >= 0 ? "gain" : "loss")">@(totalReturns >= 0 ? "+" : "")@Inr.Format(totalReturns)</div>
+            <div class="note">Unrealised <span class="@(portfolio.Gain >= 0 ? "gain" : "loss")">@(portfolio.GainPercent >= 0 ? "+" : "")@portfolio.GainPercent.ToString("0.0")%</span> · Realised gain @Inr.Format(portfolio.RealizedGain)</div>
+        </div>
+        <div class="kpi">
+            <div class="label">XIRR <button type="button" class="info-tip" data-bs-toggle="tooltip" title="Your annualised return, allowing for when each rupee went in or came out. The same measure fund statements use." aria-label="About XIRR"><i class="bi bi-info-circle"></i></button></div>
+            <div class="value @(perf.XirrPercent is >= 0 ? "gain" : perf.XirrPercent is < 0 ? "loss" : "")">@(perf.XirrPercent is { } x ? (x >= 0 ? "+" : "") + x.ToString("0.0") + "%" : "—")</div>
+            <div class="note">@(perf.XirrPercent is null ? "needs a month of history" : "a year, on your dated cash flows")</div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-xl-8">
+            <section class="panel h-100" aria-labelledby="perfTitle">
+                <div class="panel-head"><h2 id="perfTitle">Portfolio performance</h2><span class="sub">Synthetic NAVs · weekly</span></div>
+                <partial name="_ValueChart" model="perf" />
+            </section>
+        </div>
+        <div class="col-xl-4">
+            <section class="panel h-100" aria-labelledby="allocTitle">
+                <div class="panel-head"><h2 id="allocTitle">Allocation</h2><a class="sub" href="/Investment/Holdings">Holdings <i class="bi bi-arrow-right"></i></a></div>
+                @if (portfolio.Allocation.Count == 0)
+                {
+                    <partial name="_EmptyState" model='new EmptyState("pie-chart", "No investments yet", "Your allocation appears after your first simulated purchase.")' />
                 }
                 else
                 {
-                    <div class="row g-3 align-items-center">
-                        <div class="col-md-5"><div class="chart-box small"><canvas aria-label="Allocation by asset class" role="img"
-                            data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, labels = portfolio.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = portfolio.Allocation.Select(a => a.Value), colours = portfolio.Allocation.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div></div>
-                        <div class="col-md-7">
-                            <table class="table table-app">
-                                <thead><tr><th>Scheme</th><th class="num">Value</th><th class="num">Gain</th></tr></thead>
-                                <tbody>
-                                    @foreach (var h in portfolio.Holdings)
-                                    {
-                                        <tr><td>@h.SchemeName.Replace(" - Direct Growth", "")</td><td class="num">@Inr.Compact(h.CurrentValue)</td><td class="num @(h.Gain >= 0 ? "gain" : "loss")">@h.GainPercent.ToString("0.0")%</td></tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <p class="synthetic-note mb-0">Values use synthetic NAVs generated by the simulator, not real market prices.</p>
+                    <div class="chart-box small"><canvas role="img" aria-label="Allocation by asset class" data-chart='@JsonSerializer.Serialize(new { type = "doughnut", money = true, legendOff = true, labels = portfolio.Allocation.Select(a => a.AssetClass), series = new[] { new { label = "Value", data = portfolio.Allocation.Select(a => a.Value), colours = portfolio.Allocation.Select(a => Ui.AssetHex(a.AssetClass)) } } })'></canvas></div>
+                    <ul class="alloc-list mt-3">
+                        @foreach (var a in portfolio.Allocation)
+                        {
+                            <li><span><span class="swatch" style="background:@Ui.AssetColor(a.AssetClass)"></span>@a.AssetClass</span><span class="num">@a.Percent.ToString("0.0")%</span><span class="num text-muted-2">@Inr.Compact(a.Value)</span></li>
+                        }
+                    </ul>
                 }
-            </div>
+            </section>
         </div>
-        <div class="col-lg-5">
-            <div class="panel h-100">
-                <div class="panel-head"><h2><span class="ai-mark me-2" aria-hidden="true"><i class="bi bi-stars"></i></span>AI assistant</h2></div>
-                <p class="text-ink-2">Ask about your portfolio, transactions, SIPs, goals or any investing term. Every figure comes from the simulator's own calculations.</p>
-                <button type="button" class="btn btn-primary" data-ask-ai><i class="bi bi-chat-dots"></i><span>Ask AI</span></button>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-4">
+            <section class="panel h-100 ai-card" aria-labelledby="aiTitle">
+                <div class="panel-head">
+                    <h2 id="aiTitle"><span class="ai-mark me-2" aria-hidden="true"><i class="bi bi-stars"></i></span>AI insight</h2>
+                    @if (Model.Health is { Checks.Count: > 0 } overall) { <span class="pill @PortfolioHealth.Tone(overall.Overall)">@overall.Overall</span> }
+                </div>
+                @if (Model.Health is { Checks.Count: > 0 } health)
+                {
+                    var top = health.Checks.OrderBy(c => c.Status == PortfolioHealth.NeedsAttention ? 0 : c.Status == PortfolioHealth.Moderate ? 1 : 2).Take(2).ToList();
+                    <ul class="insight-list">
+                        @foreach (var c in top)
+                        {
+                            <li><i class="bi bi-@c.Icon text-@(PortfolioHealth.Tone(c.Status) == "bad" ? "danger" : PortfolioHealth.Tone(c.Status) == "warn" ? "warning-emphasis" : "success")" aria-hidden="true"></i><span><strong>@c.Name:</strong> @c.Found</span></li>
+                        }
+                    </ul>
+                    <p class="small text-muted-2 mb-3">Health score @health.Score of @health.MaxScore, from five fixed rules on your own figures.</p>
+                }
+                else
+                {
+                    <p class="text-ink-2">Your health check appears once you've invested.</p>
+                }
+                <div class="d-flex gap-2 flex-wrap mt-auto">
+                    <a class="btn btn-sm btn-primary" href="/Investment/Insights">View detailed analysis <i class="bi bi-arrow-right"></i></a>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-ask-ai="Explain my portfolio's biggest risks"><i class="bi bi-chat-dots"></i><span>Ask AI</span></button>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-4">
+            <section class="panel h-100" aria-labelledby="txTitle">
+                <div class="panel-head"><h2 id="txTitle">Recent transactions</h2><a class="sub" href="/Investment/Transactions">All <i class="bi bi-arrow-right"></i></a></div>
+                @if (portfolio.RecentTransactions.Count == 0)
+                {
+                    <partial name="_EmptyState" model='new EmptyState("receipt", "No transactions yet", "Purchases, redemptions and SIP instalments will appear here.")' />
+                }
+                else
+                {
+                    <ul class="activity-list">
+                        @foreach (var t in portfolio.RecentTransactions.Take(5))
+                        {
+                            var sell = t.TransactionType == TransactionTypes.Redemption;
+                            <li>
+                                <span class="activity-icon @(sell ? "out" : "in")" aria-hidden="true"><i class="bi bi-@(sell ? "arrow-up-right" : t.TransactionType == TransactionTypes.Sip ? "arrow-repeat" : "arrow-down-left")"></i></span>
+                                <span class="activity-main"><span class="title">@t.SchemeName.Replace(" - Direct Growth", "")</span><span class="sub">@(t.TransactionType == TransactionTypes.Sip ? "SIP instalment" : t.TransactionType) · @Ui.Day(t.NavDate)</span></span>
+                                <span class="num fw-semibold @(sell ? "" : "")">@(sell ? "+" : "−")@Inr.Format(t.Amount)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+        <div class="col-lg-4">
+            <section class="panel h-100" aria-labelledby="sipTitle">
+                <div class="panel-head"><h2 id="sipTitle">Upcoming SIP instalments</h2><a class="sub" href="/Investment/Sip">SIPs <i class="bi bi-arrow-right"></i></a></div>
+                @{ var upcoming = portfolio.SipPlans.Where(s => s.Status == SipStatuses.Active).OrderBy(s => s.NextInstalmentDate).Take(4).ToList(); }
+                @if (upcoming.Count == 0)
+                {
+                    <partial name="_EmptyState" model='new EmptyState("arrow-repeat", "No active SIPs", "A SIP invests a fixed amount every month, so you don’t have to time the market.", "Start a SIP", "/Investment/Sip")' />
+                }
+                else
+                {
+                    <ul class="activity-list">
+                        @foreach (var s in upcoming)
+                        {
+                            <li>
+                                <span class="date-chip" aria-hidden="true"><span>@s.NextInstalmentDate.ToString("dd")</span>@s.NextInstalmentDate.ToString("MMM")</span>
+                                <span class="activity-main"><span class="title">@s.SchemeName.Replace(" - Direct Growth", "")</span><span class="sub">@if (s.NextInstalmentDate.Date <= (perf.AsOf ?? DateTime.Today).Date) { <span class="pill warn">Due now</span> } else { <text>Due @Ui.Day(s.NextInstalmentDate)</text> } · @s.InstalmentsPaid paid so far</span></span>
+                                <span class="num fw-semibold">@Inr.Format(s.MonthlyAmount)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+    </div>
+
+    <section class="panel mb-3" aria-labelledby="holdTitle">
+        <div class="panel-head"><h2 id="holdTitle">Top holdings</h2><a class="sub" href="/Investment/Holdings">Details and P&amp;L <i class="bi bi-arrow-right"></i></a></div>
+        @if (portfolio.Holdings.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("wallet2", "No investments yet", "Your portfolio will appear here once you make your first simulated investment.", "Explore funds", "/Investment/Schemes")' />
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-app">
+                    <thead><tr><th>Holding</th><th class="num">Invested</th><th class="num">Value</th><th class="num">Gain</th><th class="num d-none d-md-table-cell">Share</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in portfolio.Holdings.OrderByDescending(h => h.CurrentValue).Take(5))
+                        {
+                            <tr>
+                                <td><a href="/Investment/Scheme/@h.SchemeId" class="fw-semibold text-decoration-none">@h.SchemeName.Replace(" - Direct Growth", "")</a><span class="sub-line"><span class="swatch" style="background:@Ui.AssetColor(h.AssetClass)"></span>@h.AssetClass · @h.Category</span></td>
+                                <td class="num">@Inr.Format(h.InvestedAmount)</td>
+                                <td class="num">@Inr.Format(h.CurrentValue)</td>
+                                <td class="num @(h.Gain >= 0 ? "gain" : "loss")">@(h.Gain >= 0 ? "+" : "")@Inr.Format(h.Gain)<span class="sub-line">@(h.GainPercent >= 0 ? "+" : "")@h.GainPercent.ToString("0.0")%</span></td>
+                                <td class="num d-none d-md-table-cell">@((portfolio.CurrentValue == 0 ? 0 : h.CurrentValue / portfolio.CurrentValue * 100).ToString("0.0"))%</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
+            <p class="synthetic-note mb-0 mt-2"><i class="bi bi-info-circle"></i> Values use synthetic NAVs generated by the simulator, not real market prices.</p>
+        }
+    </section>
+
+    <section class="panel account-strip" aria-label="Your account">
+        <span class="d-flex align-items-center gap-2"><i class="bi bi-patch-check-fill text-success"></i><strong>Account verified and investment ready</strong>
+            @if (p.Onboarding.InvestmentReadyAt is { } at) { <span class="text-muted-2 small">since @Ui.When(at)</span> }</span>
+        <span class="d-flex gap-2 flex-wrap">
+            @foreach (var s in Model.Readiness.Sections.Where(s => s.Applies))
+            {
+                <span class="pill @Ui.StatusTone(s.Review.ReviewStatus)">@s.Label: @ReviewStatuses.Label(s.Review.ReviewStatus)</span>
+            }
+        </span>
+        <a class="btn btn-sm btn-ghost" href="/Onboarding/Review">View application <i class="bi bi-arrow-right"></i></a>
+    </section>
+}
+else
+{
+    <div class="row g-3 mb-3">
+        <div class="col-lg-8">
+            <section class="panel h-100" aria-labelledby="onbTitle">
+                <div class="panel-head">
+                    <h2 id="onbTitle">Your onboarding</h2>
+                    <span class="sub">@Model.Readiness.Score% of details complete</span>
+                </div>
+                <div class="progress-thin mb-3" role="progressbar" aria-valuenow="@Model.Readiness.Score" aria-valuemin="0" aria-valuemax="100" aria-label="Onboarding complete"><span style="width:@Model.Readiness.Score%"></span></div>
+                <partial name="_Stepper" model='new StepperView(Model.Steps, Model.Readiness, null, (n, a) => n == 1 ? "/Onboarding/Review" : "/Onboarding/" + a)' />
+                @if (Model.Readiness.NextAction is { } next)
+                {
+                    <div class="banner info mb-3"><span><i class="bi bi-signpost"></i> <strong>Next:</strong> @next</span>
+                        @if (OnboardingStatuses.ClientCanEdit(Model.Status)) { <a class="btn btn-sm btn-primary" href="/Onboarding">Continue <i class="bi bi-arrow-right"></i></a> }
+                    </div>
+                }
+                else
+                {
+                    <div class="banner good mb-3"><span><i class="bi bi-patch-check"></i> <strong>You're ready to invest.</strong> Operations switched on simulated investing@(p.Onboarding.InvestmentReadyAt is { } at ? " on " + Ui.When(at) : "").</span>
+                        <a class="btn btn-sm btn-primary" href="/Investment/Schemes">Explore funds</a></div>
+                }
+                <h3 class="h6 mt-2">Verification by operations</h3>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var s in Model.Readiness.Sections.Where(s => s.Applies))
+                    {
+                        <span class="pill @Ui.StatusTone(s.Review.ReviewStatus)">@s.Label: @ReviewStatuses.Label(s.Review.ReviewStatus)</span>
+                    }
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-4">
+            <section class="panel h-100" aria-labelledby="actTitle">
+                <h2 id="actTitle" class="h6">Recent activity</h2>
+                @if (Model.History.Count == 0) { <p class="small text-muted-2">Nothing yet.</p> }
+                <ul class="timeline mt-2">
+                    @foreach (var e in Model.History)
+                    {
+                        <li><div>@Ui.HistoryLabel(e)</div>@if (e.Remarks is { } rm) { <div class="remark">@rm</div> }<div class="when">@Ui.When(e.CreatedAt) · @(e.ActorRole == EditorRoles.Admin ? "Operations" : "You")</div></li>
+                    }
+                </ul>
+            </section>
         </div>
     </div>
 }

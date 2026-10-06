@@ -30,17 +30,7 @@
         <div class="small text-muted-2 mt-1">@Model.Readiness.Score% of details complete</div>
     </div>
 </div>
-<ol class="stepper" aria-label="Onboarding steps">
-    @foreach (var s in Model.Steps)
-    {
-        var action = OnboardingPage.StepPages.First(x => x.Step == s.Number).Action;
-        var css = s.Number == Model.ActiveStep ? "current" : s.IsComplete ? "done" : "";
-        <li class="@css" aria-current="@(s.Number == Model.ActiveStep ? "step" : null)">
-            <a href="@StepUrl(s.Number, action)">@s.Title</a>
-            @if (s.IsComplete) { <span class="visually-hidden">(done)</span> }
-        </li>
-    }
-</ol>
+<partial name="_Stepper" model="new StepperView(Model.Steps, Model.Readiness, Model.ActiveStep, StepUrl)" />
 @if (!Model.CanEdit && !Model.IsAssist)
 {
     <div class="banner info mb-3" role="note">
