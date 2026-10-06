@@ -2,7 +2,8 @@
 
 This is the design the build follows. It answers the brief's first request: the proposed folder structure, the database
 tables, and the admin and client workflows. Every requirement it covers has an ID in
-[requirements/REQUIREMENTS.md](requirements/REQUIREMENTS.md), shown in brackets, for example (R4.2).
+[requirements/REQUIREMENTS.md](requirements/REQUIREMENTS.md), shown in brackets, for example (R4.2). Later versions
+add sections: stocks and suggestions (1.2, §9.1 and §10.1) and the design system and redesigned pages (1.3, §15).
 
 > Educational simulator. There are no real investments, payments, KYC checks or links to real market systems. Every person,
 > PAN, UCC, bank account and NAV in it is synthetic.
@@ -32,10 +33,11 @@ flowchart LR
 | `Controllers/` | One class per area of the site. A controller receives a request, checks the user is allowed, calls a service, and picks a page to show. It holds no business rules. |
 | `Models/` | Plain classes shaped like the database tables (`Client`, `ClientHolder`, `Nominee`, ...), plus the status and role constants. |
 | `ViewModels/` | What a page or form needs. Validation attributes (required, email, PAN format) live here so errors show next to the field. |
-| `Views/` | Razor pages (HTML plus C#). `Shared/` has the layout, the progress bar, charts and the AI panel. |
+| `Views/` | Razor pages (HTML plus C#). `Shared/` has the layout, the sidebar, the onboarding stepper, empty states, charts and the AI panel. |
+| `ViewComponents/` | `AiDrawerViewComponent`: the Ask AI drawer, rendered on every page of an investment-ready client (version 1.3). |
 | `Data/` | **ADO.NET database code.** `Db` opens connections and builds parameterised commands. Each repository owns one area (users, clients, onboarding, admin, investments, reports, AI log). `DemoDataStore` is an in-memory copy used by the tests and by the no-SQL demo mode of the exe. |
 | `Services/` | Business rules that more than one controller needs: the onboarding status machine, the requirements matrix, readiness checks, admin assistance with audit, buying and redeeming, P&L, SIP, projections and the AI assistant. |
-| `wwwroot/` | CSS, JavaScript, Bootstrap and Chart.js (stored locally, no CDN), and images. |
+| `wwwroot/` | CSS (the design tokens are in `site.css`), JavaScript (`theme.js`, `site.js`), Bootstrap, Bootstrap Icons, the Inter font and Chart.js (all stored locally, no CDN), and images. |
 | `SQL Scripts/` | `01_CreateDatabase.sql`, `02_CreateTables.sql`, `03_SeedDemoData.sql`, `04_StoredProcedures.sql`, `05_SampleQueries.sql`. |
 | `Tests/` | Automated tests (xUnit). Unit tests need nothing installed. SQL tests run the real scripts against SQL Server Express. |
 | `LocalAI/` | The free local AI model (optional). Without it the app uses mock mode. |
@@ -135,12 +137,13 @@ single bad file can be sent back.
 
 | Page | Contents |
 |---|---|
-| Dashboard | Cards: total clients, awaiting verification, incomplete onboarding, changes requested, verified, investment-ready (R5.1). Counts come from one stored procedure. Charts: onboarding funnel and clients by type. |
+| Dashboard | Cards: total clients, awaiting verification, incomplete onboarding, changes requested, verified, investment-ready (R5.1). Counts come from one stored procedure. Charts: onboarding funnel and clients by type; from version 1.3 also verification status, registrations by month, portfolio statistics and a recent-activity feed. |
 | Client search | Search box (UCC, PAN, name, email, mobile) plus filters for client type and status, sort by any column, 20 per page, and Reset (R5.2–R5.4). It runs as `usp_SearchClients` with `OFFSET/FETCH`, so only one page is loaded. |
 | Client list | Name, UCC, email, mobile, type, registered, onboarding status, verification, investment-ready, and actions (R5.5, R5.6). |
 | Client detail | Tabs: Registration · KYC · Personal · Joint holders / NRI / Guardian (only the tab the type needs) · Nominees · Bank · Documents · Progress · Verification history · Reports · Notes and activity (R6.1). Each section has its review status and **Verify** / **Request changes** buttons with remarks (R6.2, R6.3). |
 | Assist client | Edit a section on the client's behalf (§7). |
 | Readiness panel | The server-side readiness checklist, with every unmet item shown in red (R8.5). **Verify Client** and **Mark Investment Ready** are separate buttons, and each is disabled until its check passes (R8.2). |
+| Activity log (1.3) | `/Admin/Activity`: workflow events (`ClientVerificationHistory`) and admin actions (`AdminActivityLog`) across all clients, newest first, filtered by client, kind and date, 25 a page. Record views are left out unless asked for. |
 
 ## 7. Admin-assisted onboarding (R7)
 
@@ -386,3 +389,175 @@ The brief's nine phases, each ending with tests and a commit. Progress is tracke
 7. Investing: schemes, NAV history, buy and redeem, P&L, SIP, charts.
 8. AI: assistant tools on the new data, scenario calculator, admin summaries, logs, mock mode.
 9. Testing and hand-over: tests for every requirement, docs, viva Q&A, GitHub guide.
+
+## 15. Design system (1.3)
+
+Version 1.3 is a UI/UX redesign from the owner's brief (`Road map to built for the AiWealthSimulator.docx`). It
+changes how the app looks and is navigated, not what it does: the stack, the business rules, the database schema and
+the calculations are the same, and the language model still only explains figures the server worked out (R12.1). The
+full design is in [superpowers/specs/2026-10-06-ui-redesign-design.md](superpowers/specs/2026-10-06-ui-redesign-design.md)
+and the reasons are in [ADR-011](decisions/ADR-011-design-system-and-sidebar-layout.md). The style guide at
+**`/Home/Design`** shows every token and component on one page; switch the theme there to see both modes.
+
+### 15.1 Tokens
+
+Every colour, radius, shadow and timing is a CSS variable on `:root` in `wwwroot/css/site.css`. Components use only
+the tokens, so a change to a token changes every page, in both themes. Bootstrap 5.3 reads its own variables
+(`--bs-body-bg`, `--bs-primary`, `--bs-border-color` …) from the same tokens, so its components follow too.
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--accent` | `#3346d3` | `#8b9bff` | The brand (sapphire): primary buttons, links, focus ring, active navigation, the value line on charts. Not green, so that green and red stay free for gains and losses |
+| `--good` / `--good-bg` | `#0f7b45` / `#e3f4ea` | `#4cc38a` / `#11301f` | A gain, a success, a check that passed |
+| `--bad` / `--bad-bg` | `#b52f25` / `#fbe4e1` | `#ff8a7a` / `#3a1814` | A loss, an error, a check that needs attention |
+| `--warn` / `--warn-bg` | `#8f5b00` / `#fdf0d5` | `#e3b552` / `#33270c` | Attention required: changes requested, a moderate check |
+| `--info` / `--info-bg` | `#2563a8` / `#e3edf9` | `#7fb2f0` / `#142538` | Neutral information |
+| `--gold` | `#875a00` | `#e3b552` | The operations (admin) side |
+| `--ground` | `#f5f6f8` | `#0d1117` | The page background |
+| `--surface`, `--surface-2`, `--surface-3` | `#ffffff`, `#f0f2f5`, `#e7eaef` | `#151b23`, `#1b232e`, `#232d3a` | Panels and cards, then raised or hovered areas |
+| `--ink` | `#111827` | `#e6e9ef` | Main text and figures |
+| `--ink-2` | `#3f4856` | `#b6bfcc` | Secondary text |
+| `--muted` | `#5d6675` | `#8f9aaa` | Labels and notes |
+| `--line`, `--line-strong` | `#e3e6eb`, `#cfd4dc` | `#273141`, `#364357` | Borders and dividers |
+| `--asset-equity` … `--asset-other` | `#2a78d6`, `#eb6834` (hybrid), `#1baf7a` (debt), `#eda100` (gold), `#e87ba4` (liquid), `#9aa5a0` | the same | Asset classes on every chart and bar, unchanged from 1.0 |
+
+Shape and motion: `--radius` 12px on panels and cards, `--radius-sm` 8px on buttons and inputs, a soft one-layer
+shadow (`--shadow-sm`) on raised cards only, and transitions of 120–200 ms with one easing curve (`--ease`). Layout
+sizes are tokens too: `--sidebar-w` 248px and `--topbar-h` 60px.
+
+**Dark mode.** Every colour token has a dark value under `:root[data-bs-theme="dark"]`, the attribute Bootstrap 5.3
+uses for its own dark mode. `wwwroot/js/theme.js` is loaded in `<head>`, before the page is drawn, so the page never
+flashes the wrong theme. It sets `data-bs-theme` from the choice saved in `localStorage` (`aiw-theme`), or from the
+computer's `prefers-color-scheme` when there is no choice, and follows that setting live. The theme menu in the top
+bar offers Light, Dark and "Same as this computer"; Profile and settings offers the same. It has to be a file rather
+than an inline script, because the Content Security Policy is `script-src 'self'`. Charts read their colours from the
+tokens and are redrawn when the theme changes (the `aiw:theme` event).
+
+### 15.2 Type
+
+Inter, a variable font, is stored in `wwwroot/lib/inter` with its OFL licence: the latin file and the latin-ext file
+that carries the ₹ sign. The root size is 15px.
+
+| Style | Size and weight | Used for |
+|---|---|---|
+| Page title (`.page-title`) | 1.6rem, 700 | One per page |
+| Section title (`.panel-head h2`) | 1.08rem, 650 | Panel headings |
+| Eyebrow (`.eyebrow`) | .72rem, 650, upper case | The group above a page title ("Invest", "Plan") |
+| Label (`.kpi .label`, pills) | .76–.8rem, 600 | Stat-card labels, status pills |
+| Body | 1rem (15px) | Text, tables, forms |
+| Figure (`.figure`, `.kpi .value`) | 1.6rem, 700 | Money figures on stat cards |
+| Large figure (`.figure-xl`) | 2.2rem, 750 | The headline portfolio value |
+
+Every figure uses tabular numerals, and money columns are right-aligned (`td.num`), so amounts line up digit under
+digit. A figure is always larger than its label: "₹8,42,650" dominates "Current value".
+
+### 15.3 Components
+
+All in `site.css`, all built from the tokens, and all shown on `/Home/Design`.
+
+| Component | How it works |
+|---|---|
+| Buttons, inputs, selects, tabs, pills, tables, panels, stat cards (`.kpi`) | Bootstrap classes and the app's own, restyled from the tokens, with the same radius, hover, focus and disabled states everywhere |
+| Toasts | A success message (`TempData["Success"]`) shows as a toast at the bottom right and closes itself after 6 seconds. It is in the page's HTML, so it still shows and is read out without JavaScript. Errors stay as an inline `alert alert-danger`, because an error shouldn't disappear on its own |
+| Confirm dialog | `<button data-confirm="Remove this nominee?">` opens a Bootstrap modal instead of `window.confirm` |
+| Tooltips | `data-bs-toggle="tooltip"`, used for the ⓘ "how is this worked out" notes, for example on XIRR |
+| Empty states | The `_EmptyState` partial: an icon, a title, one line and an optional button ("No transactions match", "Your chart starts with your first investment") |
+| Skeletons | `.skeleton` shimmer blocks while an AI answer or an admin AI summary loads |
+| Stepper | The `_Stepper` partial for onboarding: a tick when done, "!" when operations asked for changes, a ring on the current step, a number for the rest |
+| Value chart | The `_ValueChart` partial: value against cost, weekly, with range buttons only for periods the history covers, and a hidden table of the latest figures for screen readers |
+| Breadcrumbs | On second-level pages, from `ViewData["Crumbs"]` |
+| Section jump bar | `.section-nav` on the admin client page: one link per section, with a verified, changes or pending icon |
+| Charts | Chart.js through `<canvas data-chart='…'>` as before ([ADR-009](decisions/ADR-009-chartjs-for-data-charts.md)); a series can ask for colour `"accent"` to follow the theme |
+
+Icons are Bootstrap Icons only (MIT, self-hosted in `wwwroot/lib/bootstrap-icons`). There are no emoji in the UI.
+
+### 15.4 Layout and navigation
+
+- **Signed out:** a slim top bar with the brand, Client login, Admin login, Open a demo account and a light/dark
+  switch. Sign-in, registration and forgot password share `_AuthLayout`: the product story on the left, the form on
+  the right, one column on a phone.
+- **Signed in:** a fixed left sidebar, 248px wide, which becomes a Bootstrap offcanvas menu below 992px. The groups
+  come from `_Sidebar.cshtml`:
+  - **Client:** Overview (Dashboard, AI insights, AI suggestions) · Invest (Explore funds, Stocks, Compare) ·
+    Portfolio (Holdings, SIPs, Transactions) · Plan (Goals, SIP calculator, Stress test, Risk profile) · Account
+    (Reports, My application).
+  - **Admin:** Operations (Dashboard, Clients, Awaiting review, Activity log) · Insight (Reports).
+- **Top bar:** the menu button on phones, the search box (Ctrl+K), a "Simulation" pill, **Ask AI** (clients), the
+  hide-amounts eye, the theme menu and the user menu (Profile and settings, Privacy and assumptions, Design system,
+  Sign out). The demo-data
+  banner is unchanged.
+- **Ask AI drawer:** `AiDrawerViewComponent` renders the existing `_Copilot` partial in an offcanvas drawer on every
+  client page, but only for an investment-ready client, so the assistant never answers for an account that can't
+  invest. The dashboard no longer embeds the whole chat. Buttons with `data-ask-ai="a question"` open the drawer and
+  ask; where there is no drawer, `site.js` hides them. Every AI answer has the same frame: **What I found** (the
+  model's text), **Data behind this** (the tool calls) and a fixed **Important limitation** line.
+
+### 15.5 Accessibility
+
+- **Contrast.** In light mode every text colour (`--ink`, `--ink-2`, `--muted`, `--accent`, `--good`, `--bad`,
+  `--warn`, `--info`, `--gold`) is at least 4.5:1 on white and on the page ground; white on the accent is 7.1:1. In
+  dark mode they are 6:1 or more on the surfaces. Every status pill's text is at least 4.5:1 on its own soft background
+  (green on green, 4.67:1, is the lowest); the red and the gold were darkened in 1.3 to get there.
+- **Focus.** `:focus-visible` draws a 2px accent outline on everything that can take focus. A "Skip to content" link
+  comes first on every page. The search modal works from the keyboard (arrows, Enter, Esc), as do the menus and the
+  drawer.
+- **Reduced motion.** Under `prefers-reduced-motion: reduce`, every transition and animation is cut to almost nothing,
+  and charts draw without animating.
+- **Colour is never the only signal.** Pills always carry a word; gains and losses carry a + or − sign; stepper and
+  jump-bar icons have hidden text ("changes required", "done"); the value chart has a hidden table of its figures;
+  every chart sits beside the same figures in a table or text (ADR-009).
+- Every icon-only button has an `aria-label`, current navigation links have `aria-current="page"`, and the toasts sit
+  in an `aria-live` region.
+
+### 15.6 The extras
+
+- **Hide amounts.** The eye in the top bar masks every rupee figure as `₹ ••••`. `site.js` wraps each ₹ amount in
+  `<span class="amt">` once and keeps the real value in `data-v`; chart tooltips and axes are masked too. The choice is
+  kept in `localStorage` (`aiw-hide-amounts`) and can be the default from Profile and settings. Nothing is sent to
+  the server.
+- **Dark mode.** As in §15.1.
+- **Ctrl+K search.** Ctrl+K, or / when not typing, opens a search box that asks `GET /Search?q=` (JSON).
+  `SearchService` gives a client pages, funds and stocks, and an admin pages and clients (name, UCC, email). Each role
+  only sees what its own pages would show: a client never finds another client, and an admin isn't offered investing
+  pages.
+- **Compare.** `/Investment/Compare?ids=…` puts two or three funds or stocks side by side: prices rebased to 100 over
+  1M, 6M, 1Y, 3Y or Max, then type, category, riskometer, NAV, 1-month to 3-year returns, volatility, expense ratio,
+  minimum, exit load and the amount held. Unknown ids are ignored, and a fourth is dropped. The explorer's compare tray and each fund page link to it.
+
+### 15.7 New calculations behind the pages
+
+All on the server, in pure static classes with unit tests; the AI only explains their results.
+
+- **`PortfolioAnalytics`**: the value-over-time series (the ledger replayed week by week at each day's NAV, with
+  average cost), **XIRR** (the annual rate that makes the dated cash flows' present value zero, found by bisection
+  between −99% and +1,000%; none when there is less than a month of history), today's change (the holdings at the
+  latest NAV against the one before) and the biggest contributors and detractors.
+- **`PortfolioHealth`**: five checks, each Good (2 points), Moderate (1) or Needs attention (0):
+
+  | Check | Good | Moderate | Needs attention |
+  |---|---|---|---|
+  | Diversification | 3 or more asset classes at 5%+ each | 2 | Fewer |
+  | Concentration | Largest holding 30% or less | Up to 45% | Above 45% |
+  | Risk fit | Equity within 10 points of the profile's model mix | Otherwise (or no risk profile) | Equity more than 5 points above the profile's usual ceiling |
+  | Cost | Value-weighted expense ratio 0.75% or less | Up to 1.25% | Above 1.25% |
+  | Goals | Every goal at an 80%+ chance | Otherwise (or no goals) | Any goal below 60% |
+
+  The overall result is Good at 8 or more of 10 points, Moderate at 5 to 7, and Needs attention below 5.
+- **`FundPerspective`**: the "AI perspective" on a fund or stock page, comparing its 1-year and 3-year return,
+  volatility and expense ratio with the other funds of its asset class (or the other stocks) in the catalogue, plus
+  what it is for, whether it fits the client's profile, and its limitations.
+- **`GoalKinds` and `GoalCards`**: a goal's type and icon read from its name (there is no type column), the target
+  inflated to the target year, and progress from the goal's earmarked share of the portfolio.
+- **`ScenarioCalculator.RequiredSip`**: the monthly SIP, rounded up to ₹100, that reaches a target amount with the
+  same return, step-up and lump sum. The calculator page asks `GET /Investment/CalculatorData` for the same result as
+  JSON as the inputs change.
+
+### 15.8 What the redesign left out, and why
+
+- **No database change.** The admin password reset is logged as an `AdminActivityLog` row with the action `Note`, so
+  the CHECK constraint on `Action` is unchanged and existing databases need no rebuild.
+- **No date filter on the admin client list.** It would need a change to `usp_SearchClients`, which existing
+  databases would only get by being rebuilt. The activity log has date filters instead.
+- **No AUM, fund launch date, ratings or benchmark indices.** The data doesn't exist, and the brief says to show only
+  data that does.
+- **No SPA framework, component library or CDN.** See ADR-011.

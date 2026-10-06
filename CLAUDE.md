@@ -27,9 +27,15 @@ the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 - Suggestions are fixed rules in `Services/SuggestionEngine.cs`, never the model. The model only explains the `get_suggestions` output. Keep every rule explainable, keep the "educational, not investment advice" disclaimer, and let a suggested order go through the same checks as any other order.
 - Talk to the model only through `IChatModel`. The app uses AIWealth Advisor on port 11535 only, never another Ollama instance on the PC (ADR-006).
 - After changing the system prompt, tool outputs or the model, rerun the evaluation and compare reports before keeping the change.
-- No inline `<script>` in app pages (the CSP blocks it). Charts are `<canvas data-chart='…'>` drawn by `site.js` (ADR-009); the goal fan chart is server-rendered SVG. Only `/demo/*` has a relaxed policy.
+- No inline `<script>` in app pages (the CSP blocks it). Charts are `<canvas data-chart='…'>` drawn by `site.js` (ADR-009); the goal fan chart is server-rendered SVG. Only `/demo/*` has a relaxed policy. That is why the early theme switch is a file, `wwwroot/js/theme.js`, loaded in `<head>`; keep it tiny and put every other behaviour in `site.js`, attached by `data-*` attributes.
+- The design system (1.3, ADR-011, `docs/DESIGN.md` §15): every colour, radius, shadow and timing is a token on `:root` in `wwwroot/css/site.css`, with dark values under `:root[data-bs-theme="dark"]`. Use the tokens and the existing classes and partials (`_EmptyState`, `_Stepper`, `_ValueChart`); never hard-code a colour in a view. Check new components on `/Home/Design` in both themes. Green and red (`--good`, `--bad`) mean gain and loss only; the brand is `--accent`.
+- Fonts and icons are self-hosted (`wwwroot/lib/inter`, `wwwroot/lib/bootstrap-icons`). Never add a CDN link.
+- Success messages go in `TempData["Success"]` and show as toasts; errors stay as inline `alert alert-danger`. New page figures (XIRR, health, perspective, goal cards) are pure static classes with unit tests; the AI only explains them.
 
 ## Gotchas
+- Edit files as UTF-8 with the Edit/Write tools. Never rewrite a file through Windows PowerShell `Get-Content`/`Set-Content`: it re-encodes it and garbles ₹, →, • and similar (a test now catches the "→" in history labels after that happened to `ViewModels/Ui.cs`).
+- The Ask AI drawer (`AiDrawerViewComponent`) renders only for a client whose onboarding is investment-ready. On every other page `site.js` hides `[data-ask-ai]` and `[data-ask-ai-insights]` buttons because there is no `#copilot`, so an Ask AI button can go on any client page without a check of its own.
+- The hide-amounts eye masks any text containing "₹" by wrapping it in `<span class="amt">`. Text inside `.no-mask`, inputs, `code` and the search modal is left alone; add `no-mask` where a ₹ must always show.
 - Razor treats a top-level `<text>` element inside a code block as its own tag. Wrap SVG `<text>` in `<g>` inside loops.
 - Onboarding forms bind with the `Input.` prefix, the assist reason with `Assist.` and admin review with `Review.`.
 - `AssistController` reuses `Views/Onboarding/*.cshtml`, so partials those pages use must live in `Views/Shared/`.

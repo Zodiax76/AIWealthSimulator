@@ -19,13 +19,15 @@ figure the AI quotes comes from the server's own calculations.
 
 | Area | Highlights |
 |---|---|
-| **Portal and login** | Landing page with separate **Client Login** and **Admin Login**. Hashed passwords, role checks on every controller, lockout after 5 failed attempts, a login rate limit. |
+| **Portal and login** | Landing page with separate **Client Login** and **Admin Login**, and split-screen sign-in and registration pages. Hashed passwords, role checks on every controller, lockout after 5 failed attempts, a login rate limit. Profile and settings with change password; a forgotten password is reset by operations, because the simulator sends no email. |
+| **Look and feel** | A design system with light and dark mode, a grouped sidebar per role, a top bar with **Ctrl+K search**, a "Simulation" badge, an eye that hides every rupee amount, and an **Ask AI** drawer on every client page. Friendly 404 and error pages. |
 | **Onboarding** | Registration, KYC, personal details, nominees, bank, documents, review and submit. The forms, checks and required documents depend on the client type. Progress is shown on every step. |
 | **Status system** | NotStarted → InProgress → SubmittedForVerification → VerificationInProgress ⇄ ChangesRequested → Verified → InvestmentReady, or Rejected. Any other move is refused, and every move is recorded. |
-| **Admin portal** | Dashboard cards and charts, server-side search by UCC, PAN, name, email or mobile, with filters, sorting and paging. Each row in the client list offers the next decision (Request corrections, Verify, Mark ready), which opens the record. Client record with a review status per section, remarks and full history. |
-| **Admin-assisted onboarding** | An admin can complete or correct any section for a client, with a required reason. Old and new values are logged per field, the UI marks it clearly, and the admin can ask the client to confirm. |
+| **Admin portal** | Dashboard cards and charts (funnel, verification status, registrations by month), portfolio statistics and a recent-activity feed. Server-side search by UCC, PAN, name, email or mobile, with filters, sorting and paging. Each row in the client list offers the next decision (Request corrections, Verify, Mark ready), which opens the record. Client record with a readiness pill, a section jump bar, a review status per section, remarks and full history. An **activity log** across all clients, filtered by client, kind and date. |
+| **Admin-assisted onboarding** | An admin can complete or correct any section for a client, with a required reason. Old and new values are logged per field, a changed field shows "Was: …" as it is edited, and the admin can ask the client to confirm. |
 | **Verification and readiness** | Separate **Verify Client** and **Mark Investment Ready** actions. A 10-point readiness check runs on the server and lists exactly what's missing. There is no override. |
-| **Investment simulator** | Unlocked only for investment-ready clients. Synthetic NAV history, buy and redeem in one database transaction, holdings, average-cost P&L, SIP plans, charts. |
+| **Investment simulator** | Unlocked only for investment-ready clients. Synthetic NAV history, buy and redeem in one database transaction, holdings, average-cost P&L, SIP plans, charts. A dashboard with value, invested, total returns, **XIRR** and a value-over-time chart; explore funds with search, filters and cards; **compare** two or three funds or stocks; goal cards; a live SIP calculator with a target mode; transactions 25 to a page. |
+| **AI insights** | A portfolio health score from five fixed checks (diversification, concentration, risk fit, cost, goals), each with what was found, why it matters and the data behind it; contributors and detractors; and an "AI perspective" on each fund against its peers. All worked out by rules on the server; the AI only explains. |
 | **Stocks** | 15 fictional listed companies (every name ends in "(Demo)"), each with a Very High riskometer. They share the funds' synthetic price formula, holdings, ledger, P&L and stress tests, but are traded in whole shares at today's price. You can't sell more shares than you hold, and SIPs are for funds only. |
 | **AI suggestions** | A fund for each asset class of the risk profile's model mix, rebalancing buys and sells in rupees, the SIP each goal needs for an 80% chance, and (Growth and Aggressive profiles only) up to three stocks with share counts. Fixed, explainable rules work these out; the AI only explains them. Labelled educational, not investment advice. |
 | **Reports** | Client report (profile, onboarding, history, holdings, transactions with date and type filters, SIPs), admin reports (AUM, funnel, clients by type and status, top schemes). CSV export and print to PDF. |
@@ -139,6 +141,9 @@ These accounts exist only in the demo seed and the built-in demo data.
 onboarding, the operations desk, funds, stocks, the AI suggestions, the AI assistant, planning and reports. Captions are
 burnt in with no box behind them, and are also in `aiwealth-demo.srt` and `.vtt`.
 
+The video is being re-recorded for version 1.3, so that it shows the redesigned pages. Until the new recording is in
+`docs/demo/`, the video shows the version 1.2 screens; the features and the workflow it walks through are the same.
+
 The narration is **synthesised speech**: Microsoft's neural voice *en-IN-NeerjaExpressiveNeural* at 1.5 times its
 normal speed. It is not a recording of a person. To re-record the video after a change, run
 `..\AIWealthSimulator-env\venv\Scripts\python.exe tools\record_demo_video.py`, after `build-exe.ps1`. The script resets
@@ -157,17 +162,45 @@ narration are in `tools/demo_script.py`.
    Investment Ready**: the readiness panel shows anything still missing. Once everything passes, mark them ready.
 5. **Invest:** as the client, buy a scheme, start a SIP, open Holdings and the report, and export CSV. Open
    **Invest → Stocks** and buy a few shares, then **Invest → AI suggestions** to see the rule-based picks.
-6. **AI:** ask the assistant "How much have I gained?" or "What if I invest ₹10,000 a month for 15 years at 12%?". Each
-   answer shows the tools it used and which mode produced it.
+6. **AI:** click **Ask AI** in the top bar and ask "How much have I gained?" or "What if I invest ₹10,000 a month for
+   15 years at 12%?". Each answer shows what was found, the tools behind it and which mode produced it.
+7. **Look around:** as `demo@aiwealth.local`, open **AI insights** for the health score, **Compare** two funds, press
+   **Ctrl+K** and type a fund name, click the eye to hide amounts, and switch to dark mode from the theme menu.
 
-The same journey runs as an automated test (`WebAppTests`, the full-workflow test).
+The same journey (steps 1 to 6) runs as an automated test (`WebAppTests`, the full-workflow test).
+
+## Main pages
+
+| Page | Who | What it shows |
+|---|---|---|
+| `/` | Anyone | The landing page, with Client login and Admin login |
+| `/Home/Design` | Anyone | The style guide: every colour, type style and component |
+| `/Client/Dashboard` | Client | Onboarding status, then the portfolio: value, returns, XIRR, chart, AI insight, recent transactions, upcoming SIPs |
+| `/Investment/Insights` | Client | The portfolio health score and what moved your returns |
+| `/Investment/Schemes` · `/Investment/Stocks` | Client | Explore funds or stocks, with search, filters and a compare tray |
+| `/Investment/Compare?ids=1&ids=2` | Client | Two or three funds or stocks side by side |
+| `/Investment/Calculator` | Client | The live SIP calculator, with a target mode |
+| `/Account/Profile` | Signed in | Profile and settings, change password |
+| `/Admin` · `/Admin/Clients` · `/Admin/Activity` | Admin | Operations dashboard, client search, the activity log |
+
+Every route, with its role and what it returns, is in [docs/ROUTES-AND-API.md](docs/ROUTES-AND-API.md).
+
+## Design system
+
+Version 1.3 gives the app one design system: colour, type, spacing and motion tokens as CSS variables in
+`wwwroot/css/site.css`, with a dark value for each, so light and dark mode and every component change together. A
+sapphire brand colour leaves green and red for gains and losses. Inter and Bootstrap Icons are stored in `wwwroot/lib`,
+so nothing comes from a CDN. Open **`/Home/Design`** (linked from the footer) to see every token and component in one
+place. The reasons, and the alternatives that were turned down, are in
+[ADR-011](docs/decisions/ADR-011-design-system-and-sidebar-layout.md); the full description is in
+[docs/DESIGN.md §15](docs/DESIGN.md#15-design-system-13).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `dotnet build AIWealthSimulator.slnx` | Builds the app, launcher and tests. Warnings fail the build. |
-| `dotnet test AIWealthSimulator.slnx` | Runs 379 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
+| `dotnet test AIWealthSimulator.slnx` | Runs 429 tests. SQL tests use a throwaway database on `.\SQLEXPRESS` and are skipped if SQL Server isn't there. |
 | `dotnet run` | Starts the site. |
 | `.\build-exe.ps1` | Runs the tests, then builds `dist\AIWealthSimulator.exe` and `dist\server\`. `-SkipTests` skips the tests. |
 | `.\LocalAI\start-ai.ps1` / `stop-ai.ps1` | Starts or stops AIWealth Advisor. |
@@ -178,14 +211,17 @@ The same journey runs as an automated test (`WebAppTests`, the full-workflow tes
 
 ```
 AIWealthSimulator/
-├── Controllers/     Home, Account, Onboarding, Assist, Client, Investment, Reports, Admin, AI
+├── Controllers/     Home, Account, Onboarding, Assist, Client, Investment, Reports, Admin, AI, Search
 ├── Models/          Table-shaped classes, status and role constants, NAV generator, trade maths
 ├── ViewModels/      Form inputs with validation, page models, presentation helpers
+├── ViewComponents/  AiDrawer: the Ask AI drawer on every page of an investment-ready client
 ├── Data/            ADO.NET: Db helpers, 7 repositories, the in-memory DemoDataStore, the SQL script runner
 ├── Services/        Business rules: onboarding and status machine, requirements matrix, readiness,
-│                    verification, admin, authentication, portfolio, reports, scenario calculator, AI
-├── Views/           Razor pages; Shared/ has the layout, onboarding header, assist banner and AI panel
-├── wwwroot/         site.css, site.js, Bootstrap 5, Chart.js 4.5 (all local, no CDN)
+│                    verification, admin, authentication, portfolio, portfolio analytics and health,
+│                    reports, scenario calculator, search, AI
+├── Views/           Razor pages; Shared/ has the layout, sidebar, onboarding stepper, empty state, charts and AI panel
+├── wwwroot/         site.css (the design tokens), theme.js, site.js, Bootstrap 5, Bootstrap Icons, Inter,
+│                    Chart.js 4.5 (all local, no CDN)
 ├── SQL Scripts/     01 database, 02 tables, 03 demo data, 04 stored procedures, 05 sample queries
 ├── Database/        AIWealthSimulatorDB.bak, a backup of the seeded database
 ├── LocalAI/         AIWealth Advisor: scripts, Modelfiles, fine-tuning kit
@@ -199,7 +235,7 @@ AIWealthSimulator/
 | Document | What's in it |
 |---|---|
 | [Requirements](docs/requirements/REQUIREMENTS.md) | Every requirement of the brief, with its status and evidence |
-| [Design](docs/DESIGN.md) | Folders, client-type matrix, status machine, admin workflows, readiness, reports |
+| [Design](docs/DESIGN.md) | Folders, client-type matrix, status machine, admin workflows, readiness, reports, the design system |
 | [Architecture](docs/ARCHITECTURE.md) | Layers, request flow, security, how the AI is grounded |
 | [Database](docs/DATABASE.md) | ER diagram, tables, stored procedures, demo data, ADO.NET |
 | [Routes and API](docs/ROUTES-AND-API.md) | Every page and the AI JSON endpoints |

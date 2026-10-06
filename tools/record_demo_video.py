@@ -313,8 +313,24 @@ async def do_action(page, ptr: Pointer, action, arg) -> None:
         box = page.locator(sel).first
         await box.fill("")
         await box.type(text, delay=70)
+    elif action == "select":
+        # A filter that applies on change: choose the option, then wait for the page it loads.
+        sel, value = arg
+        await ptr.to(sel)
+        await page.wait_for_timeout(250)
+        await page.select_option(sel, value)
+        await settle(page)
+    elif action == "press":
+        await page.keyboard.press(arg)
+        await page.wait_for_timeout(450)
+    elif action == "keys":
+        await page.keyboard.type(arg, delay=110)
+        await page.wait_for_timeout(600)
     elif action == "ask":
-        # Types into the assistant panel, sends, and waits until the answer has replaced "Working...".
+        # Opens the Ask AI drawer if it's closed, types the question, sends, and waits for the answer.
+        if not await page.locator("#copilotInput").is_visible():
+            await ptr.click(".topbar [data-ask-ai]")
+            await page.wait_for_timeout(700)
         await ptr.click("#copilotInput")
         await page.locator("#copilotInput").fill("")
         await page.locator("#copilotInput").type(arg, delay=28)
@@ -323,7 +339,7 @@ async def do_action(page, ptr: Pointer, action, arg) -> None:
         for _ in range(60):
             await page.wait_for_timeout(250)
             msgs = page.locator("#copilotLog .msg")
-            if await msgs.count() >= before + 2 and "Working" not in (await msgs.last.inner_text()):
+            if await msgs.count() >= before + 2 and await msgs.last.locator(".ai-limit").count() > 0:
                 break
         await page.locator("#copilotLog .msg").last.scroll_into_view_if_needed()
     else:

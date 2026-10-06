@@ -1,5 +1,99 @@
 # Changelog
 
+## [1.3.0] - 2026-10-06
+
+A UI/UX redesign from the owner's brief, `Road map to built for the AiWealthSimulator.docx`. The stack, the business
+rules, the database schema and the calculations are unchanged, and the language model still only explains figures
+the server worked out. The design is in
+[docs/superpowers/specs/2026-10-06-ui-redesign-design.md](docs/superpowers/specs/2026-10-06-ui-redesign-design.md),
+and the reasons are in [ADR-011](docs/decisions/ADR-011-design-system-and-sidebar-layout.md).
+
+### Added
+- **Design system.** Colour, type, radius, shadow and motion tokens as CSS variables in `wwwroot/css/site.css`, with a
+  sapphire brand accent (`#3346d3`) so that green and red stay free for gains and losses.
+  - **Dark mode:** every token has a dark value under `[data-bs-theme="dark"]`, so Bootstrap's own components follow.
+    It follows the computer's setting until you choose Light or Dark from the theme menu. `wwwroot/js/theme.js` sets
+    the theme in `<head>`, before the page draws; it is a file, not inline script, because the CSP is
+    `script-src 'self'`.
+  - **Self-hosted fonts and icons:** Inter (variable woff2, plus the latin-ext file that carries the ₹ sign) in
+    `wwwroot/lib/inter` and Bootstrap Icons in `wwwroot/lib/bootstrap-icons`, each with its licence. No CDN, so the
+    app still works offline.
+  - **New components:** success toasts, a confirm dialog in place of `window.confirm` (`data-confirm`), tooltips,
+    skeleton loaders, the `_EmptyState` partial, a shared onboarding `_Stepper` and the `_ValueChart` partial.
+  - **Style guide** at `/Home/Design`, open to everyone and linked from the footer: every colour, type style and
+    component on one page.
+- **Signed-in layout.** A grouped left sidebar per role (an offcanvas menu below 992px) and a top bar with search, a
+  "Simulation" badge, Ask AI (clients), the hide-amounts eye, the theme menu and the user menu.
+  - **Ctrl+K (or /) search:** a modal backed by `GET /Search`. Clients find pages, funds and stocks; admins find pages
+    and clients (name, UCC, email). Each role only sees what its own pages would show.
+  - **Hide amounts:** the eye in the top bar masks every rupee figure as `₹ ••••`, chart tooltips included. The choice
+    is kept in the browser.
+  - **Ask AI drawer:** the assistant moves into a drawer on every client page (`AiDrawerViewComponent`), for
+    investment-ready clients only. AI answers are framed as What I found / Data behind this / Important limitation.
+- **Landing page:** a hero with a product preview drawn in HTML (sample figures, labelled), Explore / Client login /
+  Admin login, six feature cards, how it works, and the disclaimer.
+- **Split-screen sign-in and registration** (`_AuthLayout`): the product story on the left, the form on the right.
+- **Forgot password** (`/Account/ForgotPassword`) explains that the simulator sends no email. An admin can reset a
+  client's password from the client page (`POST /Admin/ResetPassword`): a one-time temporary password is shown once,
+  and the reset is logged on the client's activity.
+- **Profile and settings** (`/Account/Profile`): account details, change password (the current one is required),
+  theme and hide-amounts-by-default.
+- **Client dashboard:** a greeting; current value, invested, total returns and XIRR; a portfolio value chart (value
+  against cost) with range buttons only for the periods the history covers; allocation; an AI insight card with the
+  two most important health findings; recent transactions; upcoming SIP instalments; top holdings. Onboarding shrinks
+  to a status strip once the client can invest.
+- **Portfolio analytics** (`Services/PortfolioAnalytics.cs`, pure and unit-tested): the value-over-time series replayed
+  from the ledger at each day's NAV, XIRR by bisection, today's change, and contributors and detractors.
+- **AI insights page** (`/Investment/Insights`): a portfolio health score from five fixed checks
+  (`Services/PortfolioHealth.cs`): diversification, concentration, risk fit, cost and goals. Each check is Good,
+  Moderate or Needs attention, shown as What we found / Why it matters / Data behind this. Also your mix against the
+  model mix, what moved your returns, and performance.
+- **Explore funds and Stocks:** search, asset class, riskometer, fund house and sector filters, sort, result cards with
+  1-year and 3-year returns, and a compare tray. The filters are in the query string, so a search can be bookmarked.
+- **Compare** (`/Investment/Compare`): two or three funds or stocks rebased to 100 over 1M, 6M, 1Y, 3Y or Max, with
+  their facts side by side.
+- **Fund AI perspective** (`Services/FundPerspective.cs`): a rule-based reading of a fund or stock against its peers
+  in the catalogue (performance, risk, what it is, cost, fit for you, limitations), with an "Ask the AI to explain"
+  button.
+- **Holdings redesign:** XIRR, today's change, the value chart, average cost and an actions menu per row.
+- **Live SIP calculator:** sliders and number boxes update the figures, chart and table as you type, from
+  `GET /Investment/CalculatorData` (the same `ScenarioCalculator` on the server). A target amount works out the SIP
+  needed (`ScenarioCalculator.RequiredSip`). A stacked principal and growth chart. Still a plain form without
+  JavaScript.
+- **Goal cards:** type and icon read from the goal's name (`GoalKinds`), the target today and in the target year,
+  progress from the earmarked share of the portfolio, the Monte Carlo chance, the SIP for an 80% chance, and presets.
+- **Transactions:** a filter bar, 25 per page with pagination (`?page=`), and empty states.
+- **Client reports:** summary cards and an allocation chart.
+- **Onboarding stepper** with done, current, pending and changes-required states, read from the section reviews.
+- **Assisted edits:** every field remembers the client's value; a changed field is highlighted with "Was: …" under it,
+  and the reason box lists the changes (account numbers masked).
+- **Admin dashboard:** icons on the counts, a verification-status doughnut, registrations by month, portfolio
+  statistics and a recent-activity feed.
+- **Activity log** (`/Admin/Activity`): workflow events and admin actions across all clients, newest first, filtered
+  by client, kind and date, record views only on request, 25 per page. One new repository method,
+  `IAdminRepository.GetActivityFeedAsync`, in SQL (`UNION ALL` with paging) and in the demo store.
+- **Client detail:** a readiness pill in the header and a section jump bar with verified, changes and pending icons.
+- **Friendly error pages:** 404, 403 and 429 get a page through `UseStatusCodePagesWithReExecute`
+  (`/Home/Status/{code}`), and the error page no longer shows the template's technical text.
+- 429 tests, including `PortfolioAnalyticsTests`, `PortfolioHealthTests`, `FundPerspectiveTests`, `GoalCardTests`,
+  `ScenarioTargetTests`, 13 new web tests, and a contract test for the activity feed on both stores.
+
+### Changed
+- Success messages are toasts. Errors stay as an inline `alert alert-danger`, because an error shouldn't disappear.
+- Charts read their colours from the theme tokens and redraw when the theme changes. A series can ask for colour
+  `"accent"`.
+- No database change: the admin password reset is logged as an `AdminActivityLog` "Note", so the CHECK constraint on
+  `Action` is unchanged and existing databases need no rebuild.
+- Left out of the brief on purpose: a date-range filter on the admin client list (it needs a change to
+  `usp_SearchClients`, which existing databases would only get from a rebuild; the activity log has date filters
+  instead), and AUM, fund launch date, ratings and benchmark indices (the data doesn't exist).
+
+### Fixed
+- Gains and losses showed black inside tables, because Bootstrap's table cell colour beat `.gain` and `.loss`.
+  `.table-app td.gain` and `td.loss` now win.
+- Removed the unused template `Views/Shared/_Layout.cshtml.css`, which stamped scoping attributes on the layout.
+- "→" in history labels had been garbled by a wrong-encoding rewrite of `ViewModels/Ui.cs`; a test now checks it.
+
 ## [1.2.0] - 2026-09-30
 
 Two features beyond the college brief. Both are recorded in section 17 of

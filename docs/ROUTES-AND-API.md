@@ -3,8 +3,9 @@
 Routes come from two places in the code:
 
 - **Conventional routing** in `Program.cs`: `{controller=Home}/{action=Index}/{id?}`. Most pages use this.
-- **Attribute routes**: `AssistController` (`[Route("Admin/Assist/{clientId:int}")]`) and the three admin actions of
-  `ReportsController` (`[HttpGet("Reports/Admin…")]`).
+- **Attribute routes**: `AssistController` (`[Route("Admin/Assist/{clientId:int}")]`), the three admin actions of
+  `ReportsController` (`[HttpGet("Reports/Admin…")]`), `SearchController` (`[HttpGet("/Search")]`) and
+  `HomeController.Status` (`[Route("/Home/Status/{code:int}")]`).
 
 Rules that apply everywhere:
 
@@ -26,9 +27,11 @@ Rules that apply everywhere:
 
 | Method | Route | Who | Purpose |
 |---|---|---|---|
-| GET | `/` | Anyone | Landing page with the two sign-in options. A signed-in admin goes to `/Admin`, a client to `/Client/Dashboard`. |
+| GET | `/` | Anyone | Landing page: a hero with a product preview, Explore / Client login / Admin login, six feature cards, how it works, and the disclaimer. A signed-in admin goes to `/Admin`, a client to `/Client/Dashboard`. |
 | GET | `/Home/Privacy` | Anyone | Data handling and the simulator's assumptions |
-| any | `/Home/Error` | Anyone | Error page (the exception handler outside Development), not cached |
+| GET | `/Home/Design` | Anyone | The style guide (1.3): every colour token, type style and component, in light and dark. Linked from the footer and the user menu. |
+| any | `/Home/Error` | Anyone | Error page (the exception handler outside Development), not cached. It shows no technical detail. |
+| any | `/Home/Status/{code}` | Anyone | A friendly page for an error status, reached through `UseStatusCodePagesWithReExecute` (for example a 404 for a page that isn't there, or a 403). The response keeps the original status code. Not cached. |
 | GET | `/demo/arthya.html` | Anyone | Static Arthya adviser dashboard demo. Its co-pilot calls AIWealth Advisor directly. |
 
 ### Account
@@ -41,6 +44,9 @@ Rules that apply everywhere:
 | GET, POST | `/Account/Register` | Anyone | Onboarding step 1: create a client account, then go to `/Onboarding/Kyc`. The POST is rate limited (`login`). |
 | POST | `/Account/Logout` | Signed in | Sign out |
 | GET | `/Account/AccessDenied` | Anyone | Shown for the wrong role |
+| GET | `/Account/ForgotPassword` | Anyone | Explains that the simulator sends no email, gives the demo accounts' passwords, and tells a real client to ask operations to reset the password (`POST /Admin/ResetPassword`). Linked from the sign-in page. |
+| GET | `/Account/Profile` | Signed in (either role) | Profile and settings: account details (and, for a client, UCC, status and risk profile), the change-password form, and appearance (theme) and privacy (hide amounts by default) choices, which are kept in the browser |
+| POST | `/Account/ChangePassword` | Signed in (either role) | Change your own password. Fields `CurrentPassword`, `NewPassword` (8+ characters with a letter and a number), `ConfirmNewPassword`, with no prefix. A wrong current password, or a new one the same as the old, shows the profile page again with the error; success redirects to `/Account/Profile` with a toast. Rate limited (`login`). |
 
 ### Client onboarding (`OnboardingController`)
 
@@ -74,26 +80,29 @@ enforces this on every POST.
 
 | Method | Route | Who | Purpose |
 |---|---|---|---|
-| GET | `/Client/Dashboard` | Client | Onboarding status, steps, history, changes to confirm, next action, the portfolio once investing is open, and the AI co-pilot |
+| GET | `/Client/Dashboard` | Client | Onboarding status, steps, history, changes to confirm and next action. Once investing is open: a greeting, current value, invested, total returns and XIRR, the portfolio value chart (`1M`, `6M`, `1Y`, `3Y`, `Max`, only for periods the history covers), allocation, an AI insight card, recent transactions, upcoming SIP instalments and top holdings; onboarding becomes a one-line strip. The assistant is in the Ask AI drawer. |
+| GET | `/Investment/Insights` | Client | AI insights (1.3): the portfolio health score from five fixed checks (diversification, concentration, risk fit, cost, goals), each as What we found / Why it matters / Data behind this; your mix against the model mix; what moved your returns (contributors and detractors); performance. 404 if the client has no portfolio record. |
 | GET | `/Investment/Suggestions` | Client | AI suggestions, worked out by `SuggestionEngine`'s fixed rules: a fund for each asset class of the model mix, rebalancing buys and sells in rupees, the SIP each goal needs for an 80% chance, and stock picks with share counts (Growth and Aggressive only). Each line links to a pre-filled order |
-| GET | `/Investment/Schemes` | Client | Mutual fund catalogue (funds only) with 1-year return, suitability and amount held |
-| GET | `/Investment/Stocks` | Client | The 15 synthetic companies with sector, share price, 1-year return, volatility and the value held, with Buy and Sell links |
-| GET | `/Investment/Scheme/{id}?range=` | Client | One scheme or stock: price chart (`1M`, `6M`, `1Y`, `3Y`, `Max`), returns, holding. A stock shows the share price and volatility, and has no SIP button |
+| GET | `/Investment/Schemes?q=&assetClass=&risk=&house=&sort=` | Client | Explore funds (funds only): result cards with NAV, 1-year and 3-year returns, riskometer, expense ratio, suitability and amount held, and a compare tray. `q` searches name, category, fund house, code and asset class; `assetClass`, `risk` (riskometer) and `house` (fund house) match exactly; `sort` is `return1y` (the default), `return3y`, `expense` (lowest cost), `risk` (lowest risk) or `name`. All optional, so a search can be bookmarked. "Nothing matches" when the filters find nothing |
+| GET | `/Investment/Stocks?q=&category=&sort=` | Client | The 15 synthetic companies, as cards with sector, share price, 1-year and 3-year returns, volatility and the value held. `category` is the sector; `sort` is `return1y`, `return3y` or `name` |
+| GET | `/Investment/Scheme/{id}?range=` | Client | One scheme or stock: price chart (`1M`, `6M`, `1Y`, `3Y`, `Max`), returns, key facts, holding, a Compare link, and the "AI perspective" (`FundPerspective`: performance, risk and cost against its peers in the catalogue, what it is, fit for your profile, limitations) with an "Ask the AI to explain" button. A stock shows the share price and volatility, and has no SIP button |
+| GET | `/Investment/Compare?ids=&ids=&range=` | Client | Compare (1.3): two or three funds or stocks, each line rebased to 100 over `range` (`1M`, `6M`, `1Y` (default), `3Y` or `Max`), and a facts table (type, category, fund house, riskometer, NAV, 1-month to 3-year returns, volatility, expense ratio, minimum, exit load, amount held). Ids that aren't numbers or aren't in the catalogue are ignored, and only the first three count. With fewer than two it asks you to pick at least two |
 | GET | `/Investment/Trade?schemeId=&type=&amount=&quantity=` | Client | Buy or redeem form (`Purchase` or `Redemption`). For a stock it asks for a number of shares. `amount` (funds) and `quantity` (stocks) only prefill the form, capped at ₹1 crore and 10 lakh shares; the suggestions page uses them |
 | POST | `/Investment/Trade` | Client | Simulated buy or redemption at today's NAV. For a stock, `Quantity` whole shares at today's price; selling more than you hold is refused |
-| GET | `/Investment/Holdings` | Client | Holdings (shares for a stock), allocation and profit or loss |
-| GET | `/Investment/Transactions?from=&to=&type=` | Client | Transaction history with filters |
+| GET | `/Investment/Holdings` | Client | Holdings (shares for a stock) with average cost, allocation and profit or loss, plus XIRR, today's change, the value chart and an actions menu per row (view, buy more, redeem or sell, compare) |
+| GET | `/Investment/Transactions?from=&to=&type=&page=` | Client | Transaction history with filters, 25 a page. `page` starts at 1 and is clamped to the pages there are. An empty state when nothing matches |
 | GET | `/Investment/Sip` | Client | SIP plans and the new-SIP form |
 | POST | `/Investment/CreateSip` | Client | Set up a SIP (fields use the `Input.` prefix). Funds only: a SIP for a stock is refused |
 | POST | `/Investment/SipStatus` | Client | Pause, restart or cancel a SIP (`id`, `status` = `Active`, `Paused` or `Cancelled`) |
 | POST | `/Investment/RunSip` | Client | Pay every instalment due up to today, each at its own day's NAV |
 | GET, POST | `/Investment/RiskProfile` | Client | Risk questionnaire |
-| GET | `/Investment/Goals?edit=` | Client | Goal list and form |
+| GET | `/Investment/Goals?edit=` | Client | Goal cards (type and icon read from the name, target today and in the target year, progress, chance, the SIP for an 80% chance) and the form with presets |
 | POST | `/Investment/SaveGoal` | Client | Add or change a goal |
 | POST | `/Investment/DeleteGoal/{id}` | Client | Delete a goal. An id that isn't one of the client's own goals gives "Goal not found." |
 | GET | `/Investment/Planner/{id}?extraSip=&haircut=&model=` | Client | Monte Carlo goal planner with what-ifs. It can be bookmarked. |
 | GET | `/Investment/StressTest` | Client | All four stress scenarios on the current holdings |
-| GET | `/Investment/Calculator?MonthlySip=&Years=&AnnualReturnPercent=&StepUpPercent=&LumpSum=` | Client | Deterministic SIP calculator with an assumed return |
+| GET | `/Investment/Calculator?MonthlySip=&Years=&AnnualReturnPercent=&StepUpPercent=&LumpSum=&TargetAmount=` | Client | Deterministic SIP calculator with an assumed return. With `TargetAmount` it also shows the monthly SIP needed to reach it and the year the current plan first reaches it. With JavaScript it updates as you type, from `CalculatorData` |
+| GET | `/Investment/CalculatorData?` (same parameters) | Client | The same calculation as JSON (1.3), for the live calculator. See [below](#get-investmentcalculatordata) |
 | GET | `/Reports?report=&from=&to=&type=` | Client | The client's own reports: `profile`, `onboarding`, `verification`, `investments`, `holdings`, `transactions`, `sip` |
 | GET | `/Reports/Export?report=&from=&to=&type=` | Client | CSV of `transactions`, `holdings`, `verification`, `onboarding` or `sip` (404 for the others) |
 
@@ -103,7 +112,8 @@ Investing, SIPs and trades are refused unless the status is `InvestmentReady` an
 
 | Method | Route | Who | Purpose |
 |---|---|---|---|
-| GET | `/Admin` | Admin | Dashboard: counts, funnel, client types, who is waiting for review or needs help |
+| GET | `/Admin` | Admin | Dashboard: counts, who is waiting for review or needs help, the onboarding funnel, client types, verification status, registrations by month, portfolio statistics and the last 8 activity events |
+| GET | `/Admin/Activity?clientId=&kind=&from=&to=&views=&page=` | Admin | Activity log (1.3): workflow events (`ClientVerificationHistory`) and admin actions (`AdminActivityLog`) across all clients, newest first, 25 a page. `kind` is `status`, `review`, `assist`, `note`, `report` or `view`; `from` and `to` are India dates; record views are left out unless `views=true` or `kind=view`. A client is redirected away |
 | GET | `/Admin/Clients?Q=&Type=&Status=&Sort=&Dir=&Page=` | Admin | Client search. The filters are in the query string, so a search can be bookmarked. Each row also links to the next decision for its status: Request corrections and Verify while in review, Mark ready once verified. They open `/Admin/Client/{id}` (the onboarding tab, or the Actions panel at `#actions`), where the server's checks decide. |
 | GET | `/Admin/Client/{id}?tab=` | Admin | Client detail. Tabs: `overview`, `onboarding`, `history`, `assistance`, `activity`, `portfolio`, `ai`. Opening it is logged. |
 | GET | `/Admin/Document?clientId=&id=` | Admin | Download a client's document. Logged. |
@@ -116,6 +126,7 @@ Investing, SIPs and trades are refused unless the status is `InvestmentReady` an
 | POST | `/Admin/MarkReady` | Admin | Mark investment-ready after re-running the readiness check (`id`, `notes` of 5+ characters) |
 | POST | `/Admin/Reject` | Admin | Reject the application (`id`, `reason` of 10+ characters) |
 | POST | `/Admin/AddNote` | Admin | Add a note to the activity log (`id`, `note`) |
+| POST | `/Admin/ResetPassword` | Admin | Reset a client's forgotten password (`id`), after a confirm dialog. The client page then shows a one-time temporary password once (never stored in clear, never shown again), and the reset is logged as a note on the client's activity. Admin logins can't be reset here |
 | GET | `/Reports/Admin` | Admin | Admin reports: AUM by asset class, onboarding funnel, clients by type and status, top schemes |
 | GET | `/Reports/Admin/{clientId}?report=&from=&to=&type=` | Admin | Any client's reports, with the same report keys as `/Reports` |
 | GET | `/Reports/Admin/{clientId}/Export?report=&from=&to=&type=` | Admin | CSV export for any client. Logged as `ExportedReport`. |
@@ -155,6 +166,12 @@ The whole controller is `[Authorize]` and rate limited by the `ai` policy (12 ca
 | POST | `/AI/Insights` | Client | The three to five most important observations on the client's portfolio and goals |
 | POST | `/AI/Ask` | Client | Answer a question in the co-pilot chat |
 | POST | `/AI/ClientSummary/{id}` | Admin | A read-only summary of one client's onboarding and, once they can invest, their investments |
+
+### Search (`SearchController`)
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/Search?q=` | Signed in (either role) | The Ctrl+K search (1.3). JSON, see [below](#get-search). A signed-out request is sent to the sign-in page. |
 
 ### Health
 
@@ -281,6 +298,50 @@ a value outside them comes back to the model as an error.
 | `compare_funds` | `funds` (required): 2 or 3 names or scheme codes | Category, riskometer, expense ratio, NAV, minimum, suitability, amount held and 1-year return, side by side |
 | `lookup_knowledge` | `topic` (required) | Approved explanations from `KnowledgeBase`, or the list of topics when nothing matches |
 | `get_suggestions` | none | The rule-based suggestions from `SuggestionEngine`, the same as `/Investment/Suggestions`: `risk_profile`, `model_mix`, `fund_picks` (fund, riskometer, expense ratio, 1-year and 3-year returns, `fits_profile`, reason), `rebalance` (`buy` or `sell`, `amount_text`, instrument, reason) and `rebalance_note`, `sip_per_goal` (current SIP, `required_sip_for80_percent`, chance now, top-up fund, advice), `stocks` (ceiling, budget, picks with shares and amount, note) and `disclaimer` |
+
+## Other JSON endpoints (1.3)
+
+Both are GET requests, so they need no antiforgery token. Property names are camelCase.
+
+### `GET /Search`
+
+`q` is the search text, cut to 100 characters. Returns up to 12 `SearchHit` objects, in groups:
+
+```json
+[
+  { "kind": "Funds", "title": "Flexi Cap Fund - Direct Growth", "sub": "Flexi Cap · NAV ₹… · Very High risk", "url": "/Investment/Scheme/1", "icon": "pie-chart" },
+  { "kind": "Pages", "title": "Holdings", "sub": "Go to page", "url": "/Investment/Holdings", "icon": "briefcase" }
+]
+```
+
+| Role | `kind` values | Notes |
+|---|---|---|
+| Client | `Funds`, `Stocks`, `Pages` | Up to 8 funds and stocks (funds first) whose name, category, fund house, asset class or code match, then the client pages that match. A client never finds another client. |
+| Admin | `Clients`, `Pages` | From 2 characters, up to 6 clients by name, UCC, PAN, email or mobile, through the same search as the client list, each linking to `/Admin/Client/{id}`; then the admin pages that match. An admin isn't offered funds or investing pages. |
+
+A page matches when its title starts with or contains `q`, or one of its keywords does. An empty `q` returns the
+role's pages.
+
+### `GET /Investment/CalculatorData`
+
+Client only. The query string binds to `ScenarioInput`, as on the calculator page: `MonthlySip` (₹100 to ₹1 crore),
+`Years` (1 to 40), `AnnualReturnPercent` (-10 to 30), `StepUpPercent` (0 to 25), `LumpSum` (0 to ₹10 crore) and an
+optional `TargetAmount` (up to ₹100 crore). It runs the same `ScenarioCalculator.Calculate` as the page:
+
+For `?MonthlySip=10000&Years=15&AnnualReturnPercent=12&TargetAmount=10000000` (one year shown of the 15):
+
+```json
+{
+  "totalInvested": 1800000, "finalValue": 4759313.99, "gain": 2959313.99,
+  "requiredSip": 21100, "targetReachedInYear": null, "principalPercent": 37.8, "monthlyRatePercent": 0.9489,
+  "years": [ { "year": 1, "monthlySip": 10000, "invested": 120000, "value": 127664.98, "gain": 7664.98 } ]
+}
+```
+
+`requiredSip` is the monthly SIP, rounded up to ₹100, that
+reaches `TargetAmount` with the same return, step-up and lump sum (0 if the lump sum alone gets there, `null` without
+a target). `targetReachedInYear` is the first year the current plan reaches the target, or `null`. An input out of
+range gives `400` with `{ "errors": ["Enter a monthly SIP between ₹100 and ₹1 crore."] }`.
 
 ## Local AI endpoint
 

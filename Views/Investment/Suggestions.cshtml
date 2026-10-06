@@ -7,7 +7,7 @@
     <div><p class="eyebrow mb-1">AI suggestions</p><h1 class="h3 mb-0">What to invest in, and how much</h1></div>
     <div class="d-flex gap-2 align-items-center">
         @if (Model.RiskProfile is { } rp) { <span class="small text-muted-2">For a <strong>@rp</strong> profile · <a href="/Investment/RiskProfile">retake</a></span> }
-        <a class="btn btn-sm btn-outline-primary" href="/Client/Dashboard#copilot">Ask the AI assistant about these</a>
+        <button type="button" class="btn btn-sm btn-primary" data-ask-ai="What do you suggest I invest in?"><i class="bi bi-stars"></i><span>Ask the AI to explain these</span></button>
     </div>
 </div>
 <div class="banner warn mb-3"><span><strong>Educational, not advice.</strong> @Suggestions.Disclaimer</span></div>
@@ -43,7 +43,7 @@ else
                 </div>
             </div>
 
-            <div class="panel">
+            <div class="panel" id="rebalancing">
                 <div class="panel-head"><h2>Rebalancing</h2><span class="sub">portfolio @Inr.Compact(Model.PortfolioValue)</span></div>
                 <p class="small">@Model.RebalanceNote</p>
                 @if (Model.Rebalance.Count > 0)
@@ -91,7 +91,7 @@ else
                 }
             </div>
 
-            <div class="panel">
+            <div class="panel" id="stocks">
                 <div class="panel-head"><h2>Stocks</h2><span class="sub">@(Model.StockCeilingPercent > 0 ? $"up to {Model.StockCeilingPercent:0}% of your portfolio" : "not for your profile")</span></div>
                 <p class="small">@Model.StockNote</p>
                 @foreach (var p in Model.StockPicks)

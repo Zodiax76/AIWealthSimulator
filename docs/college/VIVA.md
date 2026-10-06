@@ -277,8 +277,9 @@ nothing else. Every AI call is logged in `AIAnalysisLogs` with the feature, the 
 ## 9. Testing
 
 **Q45. How did you test it?**
-379 automated xUnit tests, all passing. They fall into five layers:
-- Rule tests: status machine, requirements matrix, readiness, trade maths, CSV, the suggestion rules.
+429 automated xUnit tests, all passing. They fall into five layers:
+- Rule tests: status machine, requirements matrix, readiness, trade maths, CSV, the suggestion rules, and (1.3) XIRR,
+  the value chart, the health score, the fund perspective, goal cards and the SIP needed for a target.
 - Workflow contract tests: each scenario runs on both the in-memory store and a real SQL Server test database.
 - A seed test that proves the SQL seed and the demo data are the same world.
 - Web tests that drive the real app over HTTP, including antiforgery and access checks.
@@ -366,3 +367,65 @@ Twelve read-only tools; the new one is `get_suggestions`. `AdvisorToolboxTests.E
 checks the list, `SuggestionEngineTests` checks each rule, `MockModeTests` checks that "What should I invest in?",
 "Should I rebalance?" and "Which stocks…?" are answered from the suggestions, and a web test opens the Stocks and
 suggestions pages and buys shares by quantity.
+
+## 12. The UI redesign (version 1.3)
+
+**Q57. Why build a design system instead of just restyling each page?**
+Because the old pages each chose their own colours and spacing, so the same card or button came in several versions.
+A design system puts every decision in one place: colours, type sizes, radius, shadows and timings are CSS variables
+(tokens) at the top of `wwwroot/css/site.css`, and every component is built from them. Changing a token changes every
+page at once, dark mode is just a second set of values for the same tokens, and a new page looks right if it uses the
+existing classes. The style guide at `/Home/Design` shows every token and component on one page. The brand colour is
+sapphire, not green, so green and red can mean only gain and loss (ADR-011, `docs/DESIGN.md` §15).
+
+**Q58. How does dark mode work when the CSP blocks inline scripts?**
+Each colour token has a dark value under `[data-bs-theme="dark"]`, the attribute Bootstrap 5.3 uses for its own dark
+mode, so Bootstrap's components and ours switch together. Something has to set that attribute before the page is
+drawn, or it flashes white. The usual answer is a few lines of inline script in `<head>`, but our Content Security
+Policy is `script-src 'self'`, so inline script won't run. Instead `wwwroot/js/theme.js` is a tiny file loaded in
+`<head>`, which the policy allows because it comes from our own site. It reads the saved choice from `localStorage`,
+or follows the computer's `prefers-color-scheme`, and sets the attribute. The choice never goes to the server, so no
+database change was needed. Charts read their colours from the tokens and redraw when the theme changes.
+
+**Q59. How is XIRR worked out?**
+XIRR is the annual return that allows for when each rupee went in or came out. `PortfolioAnalytics.CashFlows` lists
+each purchase or SIP as money out (negative) on its date, each redemption as money in, and today's portfolio value as
+money in today. XIRR is the rate r at which the present value of all of them is zero: the sum of
+amount ÷ (1 + r)^(days since the first flow ÷ 365). `PortfolioAnalytics.Xirr` finds r by bisection: start with −99% and
++1,000%, try the middle, keep the half where the sign changes, and repeat until the gap is tiny. Bisection is slower
+than Newton's method but can't overshoot or diverge. There's no XIRR without money both in and out, or with less than
+a month of history, because an annualised figure for a few days is misleading. The tests check that ₹1,000 that
+becomes ₹1,100 in a year gives 10%, and a web test checks the chart ends at each client's real value.
+
+**Q60. How does the portfolio health score work?**
+`PortfolioHealth` runs five fixed checks on the server's own figures: diversification (how many asset classes hold 5%
+or more), concentration (the largest holding's share), risk fit (equity against the risk profile's model mix and
+usual ceiling), cost (the value-weighted expense ratio of the funds) and goals (each goal's Monte Carlo chance). Each
+is Good (2 points), Moderate (1) or Needs attention (0), with fixed thresholds, for example a largest holding of 30% or
+less is Good and above 45% Needs attention. Out of 10, 8 or more is Good overall and 5 to 7 Moderate. Every card says
+what was found, why it matters and the data behind it, so the client can check the reasoning. The thresholds are
+educational assumptions, and the page's "Important limitation" note says the checks are simple rules on synthetic
+prices, not investment advice (`PortfolioHealthTests`).
+
+**Q61. The page is called "AI insights". Why doesn't the AI work out the numbers?**
+For the same reason as everywhere else (R12.1, ADR-002): a language model can misread or invent a figure, and can give
+different answers to the same question. So the health score, XIRR, the value chart, the fund perspective and the goal
+figures are all deterministic C# with unit tests, and they are the same every time for the same data. The AI's part is
+to explain them in plain words when asked: the Ask AI drawer's answers are framed as What I found / Data behind this /
+Important limitation, every tool call is shown, and the grounding check still flags any figure no tool produced. The
+"AI" on the page means explainable analysis, not a model making decisions.
+
+**Q62. The redesign added a password reset and an activity log. Why didn't the database change?**
+The brief said not to change the database for UI work, and a schema change would mean every existing database had to
+be rebuilt, losing its data. So the redesign reuses what is there. The activity log reads the two existing audit
+tables, `ClientVerificationHistory` and `AdminActivityLog`, with one `UNION ALL` query and paging. The admin password
+reset is recorded as an `AdminActivityLog` row with the existing action `Note`, so the CHECK constraint on that column
+didn't need a new value. Theme and hide-amounts choices are kept in the browser. For the same reason the admin client
+list didn't get a date filter: that needs a change to the `usp_SearchClients` stored procedure, which existing
+databases would only get from a rebuild, so the activity log got the date filters instead.
+
+**Q63. Why not React, or fonts from Google Fonts?**
+The brief rules out a SPA framework, and the existing Razor views, validation, antiforgery and the web tests that read
+the HTML would all have had to be rewritten. Bootstrap 5.3 plus one token stylesheet gives the same look. Fonts
+and icons from a CDN would need exceptions in the CSP, wouldn't load offline from the exe, and would tell a third
+party who is using the app, so Inter and Bootstrap Icons are copied into `wwwroot/lib` with their licences (ADR-011).

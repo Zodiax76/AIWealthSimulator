@@ -11,7 +11,7 @@ flowchart LR
     Browser -->|fetch JSON + RequestVerificationToken header| AIController
     Controllers --> Services
     AIController --> AIService
-    Services -->|static rules| Rules["ReadinessService · OnboardingRequirements<br/>OnboardingStatusMachine · ScenarioCalculator"]
+    Services -->|static rules| Rules["ReadinessService · OnboardingRequirements<br/>OnboardingStatusMachine · ScenarioCalculator<br/>PortfolioAnalytics · PortfolioHealth · FundPerspective"]
     Services --> Interfaces["Repository interfaces<br/>(Data/Repositories.cs)"]
     AIService -->|tool calls| AdvisorToolbox --> SimulationService
     AIService -->|/api/chat on 127.0.0.1:11535| Local[(AIWealth Advisor<br/>private Ollama)]
@@ -24,8 +24,8 @@ flowchart LR
 | **Controllers** | `Controllers/` | HTTP: bind, check `ModelState`, call a service, pick a view or redirect, set `TempData["Success"]` or `TempData["Error"]` | No business rules. A client's id comes from the sign-in cookie, never from the request. |
 | **ViewModels** | `ViewModels/` | Form inputs with DataAnnotations (`KycInput`, `BankInput`, `TradeInput`, `AssistInput` …), page models (`OnboardingPage` and its subclasses), `Ui` display helpers | Formats that a form can check (PAN, IFSC, PIN code, mobile) are validated here, and again in the service. |
 | **Services** | `Services/` | Business rules and orchestration. Most return a `ServiceResult` whose message is written for the user. | No SQL and no `HttpContext`. Services depend on repository interfaces and `TimeProvider`. |
-| **Rules and engine** | `ReadinessService`, `OnboardingRequirements`, `OnboardingStatusMachine`, `ScenarioCalculator`, `RiskProfiler`, `GoalPlanner`, `SimulationService`, `SuggestionEngine` | Readiness checks, requirements by client type, allowed status moves, SIP and Monte Carlo maths, and the rule-based suggestions (fund picks, rebalancing, SIP per goal, stock picks) | Pure and deterministic, with no I/O. The same input always gives the same output. |
-| **Repository interfaces** | `Data/Repositories.cs` | Seven interfaces: `IUserRepository`, `IClientRepository`, `IOnboardingRepository`, `IAdminRepository`, `IInvestmentRepository`, `IReportRepository`, `IAiLogRepository` | Services see only these, so they can't tell which store is behind them. |
+| **Rules and engine** | `ReadinessService`, `OnboardingRequirements`, `OnboardingStatusMachine`, `ScenarioCalculator`, `RiskProfiler`, `GoalPlanner`, `SimulationService`, `SuggestionEngine`, and from 1.3 `PortfolioAnalytics`, `PortfolioHealth`, `FundPerspective`, `GoalKinds` / `GoalCards` | Readiness checks, requirements by client type, allowed status moves, SIP and Monte Carlo maths (including the SIP needed for a target, `ScenarioCalculator.RequiredSip`), the rule-based suggestions (fund picks, rebalancing, SIP per goal, stock picks), and the 1.3 page figures: the portfolio value series, XIRR, today's change and movers, the five-check health score, a fund's reading against its peers, and goal cards | Pure and deterministic, with no I/O. The same input always gives the same output. |
+| **Repository interfaces** | `Data/Repositories.cs` | Seven interfaces: `IUserRepository`, `IClientRepository`, `IOnboardingRepository`, `IAdminRepository`, `IInvestmentRepository`, `IReportRepository`, `IAiLogRepository` | Services see only these, so they can't tell which store is behind them. Version 1.3 adds one method, `IAdminRepository.GetActivityFeedAsync(ActivityFilter)` (see below). |
 | **SQL repositories** | `UserRepository`, `ClientRepository`, `OnboardingRepository`, `AdminRepository`, `InvestmentRepository`, `ReportRepository`, `AiLogRepository`, plus `WorkflowSql` | Plain ADO.NET ([ADR-008](decisions/ADR-008-plain-ado-net.md)) with typed parameters (`AddParam`, `AddDecimal`) and `SqlTransaction` for multi-step writes. Stored procedures for the client search, dashboard counts, the portfolio and the four admin reports. `SqlDataAdapter` fills a `DataTable` for the transaction export. | SQL errors become `DuplicateValueException`, `BusinessRuleException` or `ConcurrencyException`, so nothing above this layer sees a `SqlException`. |
 | **Demo store** | `DemoDataStore`, `DemoSeeder` | All seven interfaces in memory, seeded with the same data as `03_SeedDemoData.sql` | One lock (`_gate`) around every operation. Every read returns copies. It applies the same rules as the SQL constraints. |
 
@@ -34,6 +34,26 @@ A few read-only pages use repositories straight from the controller, because the
 own file) and `ReportsController.AdminExport` (it writes the admin activity row). `OnboardingPageBuilder` builds the
 onboarding pages for both the client wizard and the admin's Assist Client screens. Everything that changes onboarding
 or portfolio data goes through a service.
+
+Version 1.3 adds three pieces that sit beside the layers rather than in them:
+
+- **`SearchService`** (`ISearchService`, scoped) answers the Ctrl+K search behind `GET /Search`. It holds a fixed list
+  of pages per role and scores each against the query (title starts with it, title contains it, or a keyword does).
+  A client also gets funds and stocks from `IInvestmentRepository.GetSchemesAsync`; an admin gets clients from the
+  same paged `IAdminRepository.SearchClientsAsync` that the client list uses (`usp_SearchClients` in SQL mode). The
+  role decides what can be found, so a client can never find another client.
+- **`AiDrawerViewComponent`** (`ViewComponents/`) renders the Ask AI drawer from `_Layout`. It returns nothing unless
+  the user is a client whose onboarding is `InvestmentReady` (or was marked ready). It asks the local AI whether it is
+  running at most every 30 seconds (an `IMemoryCache` entry, `ai-available`), because the check can take up to
+  3 seconds, and passes the goal names to the `_Copilot` partial for its suggestion buttons.
+- **The activity feed.** `IAdminRepository.GetActivityFeedAsync(ActivityFilter)` returns one page of a
+  `SearchPage<ActivityRecord>`: workflow events and admin actions across all clients (or one), newest first. In SQL
+  (`Data/AdminRepository.cs`) one query reads `ClientVerificationHistory` and `AdminActivityLog` as a `UNION ALL` in a
+  CTE, joins the client's name and UCC, filters by client, date and event type with typed parameters, and pages with
+  `COUNT(*) OVER ()` and `OFFSET/FETCH`. The demo store (`Data/DemoDataStore.cs`) does the same in LINQ.
+  `ActivityFilter.Kinds` maps the page's kinds (status, review, assist, note, report, view) to event types; record
+  views are left out unless asked for. `AdminService` uses it for `/Admin/Activity` and for the last 8 events on the
+  admin dashboard. A `WorkflowContract` test checks both stores give the same answers. No table changed.
 
 The onboarding workflow itself lives in three places:
 
@@ -125,14 +145,18 @@ As registered in `Program.cs`:
 | Singleton (SQL mode) | `IDb` → `SqlDb` | Holds only the connection string. ADO.NET pools the connections. |
 | Scoped (SQL mode) | The seven repositories: `UserRepository`, `ClientRepository`, `OnboardingRepository`, `AdminRepository`, `InvestmentRepository`, `ReportRepository`, `AiLogRepository` | One per request |
 | Singleton (demo mode) | `DemoDataStore` (built by `DemoSeeder.CreateSeeded`), registered behind all seven repository interfaces | One shared in-memory store for the whole run |
-| Scoped | `IAuthService` → `AuthenticationService`, `IOnboardingService`, `IVerificationService`, `IAdminService`, `IPortfolioService`, `IReportService`, `IAIService`, `OnboardingPageBuilder` | One per request, because they use the repositories |
+| Scoped | `IAuthService` → `AuthenticationService`, `IOnboardingService`, `IVerificationService`, `IAdminService`, `IPortfolioService`, `IReportService`, `IAIService`, `ISearchService` → `SearchService`, `OnboardingPageBuilder` | One per request, because they use the repositories |
+| Singleton (framework) | `IMemoryCache` (`AddMemoryCache`) | Holds `AiDrawerViewComponent`'s "is the local AI running" answer for 30 seconds |
 | Typed HTTP client | `IChatModel` → `OllamaChatModel` via `AddHttpClient`, with the base address and timeout from `LocalAiOptions` | The HTTP client factory pools connections to the local model |
 | Hosted service | `NavTopUpService` | At start-up, adds synthetic NAVs for any business days since the seed. It opens its own scope. |
 | Options | `LocalAiOptions` from the `LocalAi` section | Model, address, timeout, tool rounds |
 
 The rule classes (`ReadinessService`, `OnboardingRequirements`, `OnboardingStatusMachine`, `ScenarioCalculator`,
-`GoalPlanner`, `RiskProfiler`, `SuggestionEngine`, `GroundingCheck`, `KnowledgeBase`, `DocumentValidator`, `Csv`, `RuleBasedInsights`)
-are static, so they aren't registered.
+`GoalPlanner`, `RiskProfiler`, `SuggestionEngine`, `PortfolioAnalytics`, `PortfolioHealth`, `FundPerspective`, `GoalKinds`,
+`GoalCards`, `GroundingCheck`, `KnowledgeBase`, `DocumentValidator`, `Csv`, `RuleBasedInsights`) are static, so they
+aren't registered. `PortfolioService` calls the 1.3 ones in `GetPerformanceAsync` (value series, XIRR, today's
+change), `GetInsightsAsync` (health check and movers) and `GetSchemeAsync` (the fund's AI perspective);
+`InvestmentController.Goals` builds the goal cards with `GoalCards.Build` from the planner's figures.
 
 `TimeProvider` is injected wherever a date matters. `IndiaTime.Today(clock)` gives today's date in India (UTC+5:30),
 so an 18th birthday counts from midnight in India. Tests pin the clock.
@@ -174,6 +198,7 @@ flowchart LR
 | Concern | Measure |
 |---|---|
 | Passwords | ASP.NET Core `PasswordHasher<User>` (PBKDF2, salted). A hash in an old format is upgraded at sign-in. No ASP.NET Identity ([ADR-005](decisions/ADR-005-cookie-auth-without-identity.md)). |
+| Changing and resetting passwords (1.3) | `POST /Account/ChangePassword` needs the current password and is rate limited (`login`). The simulator sends no email, so a forgotten password is reset by an admin (`POST /Admin/ResetPassword`): `AuthenticationService.ResetClientPasswordAsync` makes a temporary password (a word, four digits and "!"), stores only its hash, shows it to that admin once through `TempData`, and logs the reset as an `AdminActivityLog` "Note". Only client logins can be reset. |
 | Two sign-in pages | `/Account/ClientLogin` and `/Account/AdminLogin`. The page decides the role, never a form field. The right password on the wrong page gets the same "Email or password is incorrect." and doesn't count as a failure. `/Account/Login` redirects to the client page. |
 | Account enumeration | One message for an unknown email, a wrong password and the wrong page. An unknown email is still checked against a dummy hash, so it takes as long as a wrong password. (Registration does say when an email is taken.) |
 | Lockout | `AuthenticationService.MaxFailedAttempts` (5) wrong passwords lock the account for `LockoutPeriod` (15 minutes). |
@@ -182,11 +207,12 @@ flowchart LR
 | Where the login redirect goes | `OnRedirectToLogin` looks at the path. `/Admin…` and `/Reports/Admin…` go to `/Account/AdminLogin`. `/AI…` gets a plain `401`, because it is called by `fetch`. Everything else goes to `/Account/ClientLogin`. Each redirect carries a `ReturnUrl`, which is used after sign-in only if `Url.IsLocalUrl` accepts it. |
 | Wrong role | `OnRedirectToAccessDenied` also looks at the path. `/AI…` gets a plain `403`, because a script reads the reply and can't use an HTML page. Everything else goes to `/Account/AccessDenied`. |
 | Revoked access | `OnValidatePrincipal` looks the user up on every request. A disabled account, or a changed role, is signed out at once. |
-| Role authorisation | `AdminController` and `AssistController`: `[Authorize(Roles = Roles.Admin)]`. `ClientController`, `OnboardingController` and `InvestmentController`: `[Authorize(Roles = Roles.Client)]`. `ReportsController` and `AIController`: `[Authorize]` on the class and a role on each action. `HomeController` and `AccountController` are public, except `POST /Account/Logout` (`[Authorize]`). There are no named policies. |
+| Role authorisation | `AdminController` and `AssistController`: `[Authorize(Roles = Roles.Admin)]`. `ClientController`, `OnboardingController` and `InvestmentController`: `[Authorize(Roles = Roles.Client)]`. `ReportsController` and `AIController`: `[Authorize]` on the class and a role on each action. `SearchController`: `[Authorize]`, and `SearchService` decides what each role can find. `HomeController` and `AccountController` are public, except `POST /Account/Logout`, `/Account/Profile` and `POST /Account/ChangePassword` (`[Authorize]`). There are no named policies. |
 | Client id | Never read from the browser for a client. See the code below. Admin actions take a client id in the URL, but only admins can reach them, and opening a client, viewing a document or exporting a report is written to the admin activity log. |
 | CSRF | A global `AutoValidateAntiforgeryTokenAttribute` filter checks every POST. JavaScript sends the token in the `RequestVerificationToken` header. |
 | Headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and HSTS outside Development (not under `Hosting:LocalOnly`). |
-| CSP | `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; form-action 'self'`. There is no inline script: chart data travels in `data-chart` attributes. Only `/demo/*` (the one-file Arthya dashboard) allows inline script and Google Fonts, and its `connect-src` adds only the local AI's address. |
+| CSP | `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; form-action 'self'`. There is no inline script: chart data travels in `data-chart` attributes, and the theme is set by `wwwroot/js/theme.js`, a file loaded in `<head>`. The Inter font and Bootstrap Icons are served from `wwwroot/lib`, so the policy needs no font or style CDN. Only `/demo/*` (the one-file Arthya dashboard) allows inline script and Google Fonts, and its `connect-src` adds only the local AI's address. |
+| Error pages | Outside Development, an exception goes to `/Home/Error`, which shows no technical detail. `UseStatusCodePagesWithReExecute("/Home/Status/{0}")` gives a 404, a 403 or a 429 a friendly page instead of a blank one, keeping the status code. |
 | Document uploads | `FormOptions.MultipartBodyLengthLimit` is 3 MB, and the upload actions have `RequestSizeLimit(3 MB)`. `OnboardingController.ReadAsync` refuses more than 2 MB. `DocumentValidator.Check` decides the type from the first bytes (`%PDF`, JPEG `FF D8 FF`, the PNG signature), never from the name or the browser, and the extension must match what it found. `SafeFileName` drops folders, control and reserved characters and keeps at most 200 characters. Only document types needed for the client type are accepted. |
 | Downloads | A client's `Document(id)` query includes their own client id. An admin's `Document(clientId, id)` is logged. |
 | CSV exports | `Csv.Field` puts a `'` in front of any cell that starts with `=`, `+`, `-` or `@` and isn't a number, so a spreadsheet never runs it as a formula. |
@@ -314,27 +340,51 @@ rebalance" and "how much SIP should I do", and only explains what it returns.
 
 ## Front end
 
-- **Bootstrap 5.3** grid and forms, with a token-based stylesheet in `wwwroot/css/site.css` (plus the scoped
-  `_Layout.cshtml.css`). Asset classes have fixed colours (`Ui.AssetColor`), and status pills always pair a colour with
-  a word.
+- **Bootstrap 5.3** grid and forms, with the design system in `wwwroot/css/site.css`: colour, type, radius, shadow and
+  motion tokens on `:root`, a dark value for each under `[data-bs-theme="dark"]`, and every component built from them
+  ([DESIGN.md §15](DESIGN.md#15-design-system-13), [ADR-011](decisions/ADR-011-design-system-and-sidebar-layout.md)).
+  Version 1.3 removed the template's scoped `_Layout.cshtml.css`. Asset classes have fixed colours (`Ui.AssetColor`,
+  `Ui.AssetHex`), and status pills always pair a colour with a word.
+- **Fonts and icons.** Inter (`wwwroot/lib/inter`) and Bootstrap Icons (`wwwroot/lib/bootstrap-icons`), self-hosted
+  with their licences.
+- **Layout.** `_Layout.cshtml` has the signed-in sidebar (`_Sidebar.cshtml`, one grouped list per role) and top bar,
+  the signed-out top bar, the toast region, the confirm dialog, the search modal, and
+  `@await Component.InvokeAsync("AiDrawer")`. Sign-in pages use `_AuthLayout.cshtml`. Shared partials: `_Stepper`,
+  `_EmptyState`, `_ValueChart`, `_BrandMark`, `_Copilot`.
 - **jQuery Validation** (unobtrusive) shows form errors at once, from the same DataAnnotations the server checks.
-- **`wwwroot/js/site.js`** has two parts:
-  - the co-pilot panel (`#copilot`). It calls `/AI/Insights` and `/AI/Ask`, keeps the last 12 turns, escapes all model
-    output before applying minimal Markdown (paragraphs, bullets, bold), and shows each tool call and any unverified
-    figures;
-  - small page behaviours: `data-confirm` prompts, a busy spinner on the submit button, `data-print`, the admin's
-    `data-ai-summary` button, and the charts.
+- **`wwwroot/js/theme.js`** is the only script in `<head>`. Before the page draws, it sets `data-bs-theme` from the
+  saved choice (`localStorage` `aiw-theme`) or the computer's setting, and adds `hide-amounts` to `<html>` if that was
+  chosen. It exposes `window.AIW` (`theme`, `setTheme`, `amountsHidden`, `setAmountsHidden`) and fires `aiw:theme` and
+  `aiw:amounts` events. It is a file because the CSP allows no inline script.
+- **`wwwroot/js/site.js`** (at the end of `<body>`) does everything else. Every page works without it; it only makes
+  pages friendlier:
+  - the AI assistant (`#copilot`, in the drawer or on a page). It calls `/AI/Insights` and `/AI/Ask`, keeps the last
+    12 turns, escapes all model output before applying minimal Markdown (paragraphs, bullets, bold), and frames each
+    answer as What I found / Data behind this (each tool call, and any unverified figures) / Important limitation.
+    `data-ask-ai="a question"` buttons open the drawer and ask; where there is no drawer they are hidden;
+  - hide amounts: wraps each ₹ figure in `<span class="amt">` once and swaps it for `₹ ••••` and back;
+  - the theme menu and the Profile page's theme and privacy choices;
+  - Ctrl+K (or /) search: a debounced `fetch` to `/Search?q=`, results grouped by kind, arrow keys and Enter;
+  - small page behaviours: the `data-confirm` dialog, success toasts that close after 6 seconds, tooltips, a busy
+    spinner on the submit button, `data-print`, `data-auto-submit` filter forms, goal presets, the explorer's compare
+    tray, the assisted-edit "Was: …" highlighting and change list, and the admin's `data-ai-summary` button;
+  - the charts, and the live SIP calculator, which asks `/Investment/CalculatorData` again (debounced) as the inputs
+    change and redraws its figures, chart and table.
 - **Charts** ([ADR-009](decisions/ADR-009-chartjs-for-data-charts.md)). Chart.js 4.5.0 is vendored at
   `wwwroot/lib/chartjs/chart.umd.min.js`, with no CDN. The layout loads it only when a view sets
   `ViewData["Charts"] = true`. Each chart is a `<canvas data-chart='…'>`. The view writes its JSON with
   `JsonSerializer.Serialize`:
   - `type`: `line`, `bar` or `doughnut`;
-  - `labels`, and `series` (each with `label`, `data`, and optional `colour`, `colours`, `fill`, `dashed`);
-  - `money` and `fromZero` flags.
+  - `labels`, and `series` (each with `label`, `data`, and optional `colour` (a hex value, or `"accent"` to follow the
+    theme), `colours`, `fill`, `dashed`);
+  - `money`, `percent`, `fromZero`, `stacked` and `legendOff` flags, and optional `ranges` (the first index for each
+    range button, chosen by `data-range` on the canvas).
 
-  `site.js` turns each one into a chart, with rupee tooltips and no animation when the user prefers reduced motion.
-  Charts appear on the admin dashboard (funnel, client types), the client dashboard and holdings (allocation), the
-  scheme page (NAV), the SIP calculator and the admin reports (AUM, funnel).
+  `site.js` turns each one into a chart, with colours read from the CSS tokens, rupee tooltips (masked when amounts
+  are hidden) and no animation when the user prefers reduced motion. It redraws every chart when the theme changes.
+  Charts appear on the admin dashboard (funnel, client types, verification status, registrations by month), the client
+  dashboard and holdings (value over time, allocation), the scheme page (NAV), compare (growth of 100), the SIP
+  calculator (principal and growth), the client report (allocation) and the admin reports (AUM, funnel).
 - **Server-rendered.** The planner's fan chart (`_FanChart`) is still SVG drawn in Razor. The planner's allocation bar
   (`_AllocationBar`) and the stress-test bars are HTML with inline widths. None of these need JavaScript. This is what
   remains of [ADR-004](decisions/ADR-004-server-rendered-svg-charts.md).

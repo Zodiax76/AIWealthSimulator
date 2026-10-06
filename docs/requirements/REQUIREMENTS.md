@@ -7,7 +7,7 @@ Status: ☐ not started · ◐ in progress · ☑ done and verified · ✎ chang
 
 Brief sections 19 and 20 set the way of working, not features. They are covered by the phase plan in [DESIGN.md](../DESIGN.md).
 
-Last audited 30 Sep 2026 against commit `5a32899`: `dotnet test AIWealthSimulator.slnx` passed 378 of 378, none skipped, with SQL Server Express running.
+Last audited 30 Sep 2026 against commit `5a32899`: `dotnet test AIWealthSimulator.slnx` passed 378 of 378, none skipped, with SQL Server Express running. After the version 1.3 redesign (6 Oct 2026) it passed 429 of 429; every test named below still passes.
 Test names are `Class.Method`. `WorkflowContractTests.*` are written once and run twice, as `InMemoryWorkflowTests` and
 `SqlWorkflowTests` (ADO.NET on a throwaway SQL Server database). `StatusMachineTests`, `RequirementsMatrixTests`,
 `DocumentValidatorTests`, `ScenarioCalculatorTests`, `NavGeneratorTests` and `DemoSeederTests` are in `RulesTests.cs`.
@@ -193,14 +193,51 @@ Test names are `Class.Method`. `WorkflowContractTests.*` are written once and ru
 
 ## 17. Beyond the brief
 
-Features added after the brief was complete (version 1.2, 30 Sep 2026). The brief didn't ask for them, so they are
-tracked here to keep every feature traceable. They follow the brief's rules: synthetic data only, investing only
-once investment-ready, and the AI explains but never decides (R12.1).
+Features added after the brief was complete (version 1.2, 30 Sep 2026, and version 1.3, 6 Oct 2026). The brief didn't
+ask for them, so they are tracked here to keep every feature traceable. They follow the brief's rules: synthetic data
+only, investing only once investment-ready, and the AI explains but never decides (R12.1).
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | R17.1 | **Synthetic stocks.** 15 fictional listed companies ("(Demo)" names, codes `AIW-ST-*`, riskometer Very High) in the same catalogue as the funds, told apart by `MutualFundSchemes.InstrumentType` (`'MutualFund'` or `'Stock'`, CHECK and default). They share the synthetic price formula, holdings, the ledger, P&L, stress tests, NAV top-up and SQL/demo seed parity. Traded in whole shares (amount = shares × today's price); selling more than is held is refused; no SIPs; the fund list shows funds only; own page `/Investment/Stocks` | ☑ | `SQL Scripts/02_CreateTables.sql`, `03_SeedDemoData.sql`, `Data/DemoSeeder.cs`, `Models/Constants.cs` (`InstrumentTypes`), `PortfolioService.TradeAsync`, `Views/Investment/Stocks.cshtml`; `SqlWorkflowTests.Stocks_are_bought_and_sold_in_whole_shares_at_the_days_price` and `SqlWorkflowTests.Stocks_are_listed_apart_from_funds_and_cannot_have_a_SIP` (both also run as `InMemoryWorkflowTests`), `WebAppTests.Stocks_have_their_own_page_are_bought_by_quantity_and_the_AI_suggestions_page_explains_itself`, `SqlSeedTests.Every_seeded_NAV_matches_the_CSharp_generator_exactly` (all 27 instruments) |
 | R17.2 | **AI suggestions.** Fixed, explainable rules (`Services/SuggestionEngine.cs`), never the model: a fund for each asset class of the risk profile's model mix (best 3-year, else 1-year, return after costs among funds the riskometer allows; no lock-in fund; flagged when nothing fits); rebalancing buys and sells in rupees for classes 5 or more points off the mix; the SIP each goal needs for an 80% chance; stocks only for Growth (10%) and Aggressive (20%) profiles. Page `/Investment/Suggestions`, AI tool `get_suggestions` (12 tools in all), mock-mode answers. Labelled "educational, not investment advice"; a suggested order is checked like any other | ☑ | `Services/SuggestionEngine.cs`, `PortfolioService.GetSuggestionsAsync`, `AdvisorToolbox.GetSuggestions`, `RulesAssistant.Suggest`, `Views/Investment/Suggestions.cshtml`; `SuggestionEngineTests.A_conservative_client_gets_no_direct_shares_and_only_funds_their_riskometer_allows`, `SuggestionEngineTests.When_no_fund_in_a_class_fits_the_profile_the_pick_says_so`, `SuggestionEngineTests.A_lock_in_fund_is_never_the_everyday_pick_and_the_note_gives_the_net_money`, `SuggestionEngineTests.A_portfolio_far_from_its_model_mix_gets_buy_and_sell_moves_in_rupees`, `SuggestionEngineTests.An_underfunded_goal_gets_the_SIP_it_needs_for_an_80_percent_chance`, `SuggestionEngineTests.An_aggressive_client_gets_up_to_three_stocks_from_new_sectors_within_the_budget`, `MockModeTests.A_what_should_I_do_question_is_answered_from_the_rule_based_suggestions`, `MockModeTests.Every_suggestion_button_is_answered_by_the_right_tool`, `AdvisorToolboxTests.Every_tool_has_a_valid_object_schema` (the 12 tools), `WebAppTests.Stocks_have_their_own_page_are_bought_by_quantity_and_the_AI_suggestions_page_explains_itself` |
+| R17.3 | **UI/UX redesign (version 1.3)**, from the owner's brief `Road map to built for the AiWealthSimulator.docx`. A token-based design system with dark mode, self-hosted Inter and Bootstrap Icons, a style guide at `/Home/Design`; a grouped sidebar and top bar with Ctrl+K search, hide amounts and an Ask AI drawer; a new landing page, split-screen sign-in, forgot password with an admin reset, and profile and settings; a dashboard with XIRR and a value chart, an AI insights page with a five-check health score, an explorer with filters, compare, a fund AI perspective, a live SIP calculator with a target mode, goal cards and transaction paging; an admin activity log, dashboard charts, a readiness pill and section jump bar, and "Was: …" highlighting on assisted edits. Same stack, no database change, and every new figure is worked out on the server | ☑ | `wwwroot/css/site.css`, `wwwroot/js/theme.js`, `wwwroot/js/site.js`, `Views/Shared/_Layout.cshtml`, `_Sidebar.cshtml`, `_AuthLayout.cshtml`, `ViewComponents/AiDrawerViewComponent.cs`, `Services/PortfolioAnalytics.cs`, `PortfolioHealth.cs`, `FundPerspective.cs`, `GoalCards.cs`, `SearchService.cs`, `ScenarioCalculator.RequiredSip`, `IAdminRepository.GetActivityFeedAsync`; [ADR-011](../decisions/ADR-011-design-system-and-sidebar-layout.md), [DESIGN.md §15](../DESIGN.md#15-design-system-13); `PortfolioAnalyticsTests.*`, `PortfolioHealthTests.*`, `FundPerspectiveTests.*`, `GoalCardTests.*`, `ScenarioTargetTests.*`, `WorkflowContractTests.The_activity_log_merges_workflow_events_and_admin_actions_newest_first_and_filters_them`, and the 13 new `WebAppTests` (TC-143 to TC-163); TC-164 to TC-172 are manual |
+
+### The redesign brief, section by section
+
+Where each section of `Road map to built for the AiWealthSimulator.docx` is met. Sections 38 and 40 set the way of
+working and were followed through the design in `docs/superpowers/specs/2026-10-06-ui-redesign-design.md`, approved
+before any page changed, and one commit per step.
+
+| Roadmap § | Asks for | Where it is met |
+|---|---|---|
+| 1, 35, 37 | Don't break the app, keep the stack, don't over-engineer | Same MVC, Razor, ADO.NET, SQL Server and Bootstrap; no schema change; no SPA, no new service; every earlier test still passes |
+| 2–4, 34 | An original fintech look; colour used semantically; a brand of its own | Tokens in `site.css`: sapphire accent, green and red only for gains and losses; name kept, new rising-bars mark (`_BrandMark`, `favicon.svg`); DESIGN §15.1 |
+| 5, 36 | A reusable design system, central stylesheet, partials, little inline code | `site.css` components, `_EmptyState`, `_Stepper`, `_ValueChart`; no inline script (CSP); the style guide `/Home/Design`; DESIGN §15.3 |
+| 6 | Navigation that matches real features | `_Sidebar.cshtml`, grouped per role, with Profile and settings in the user menu |
+| 7 | Client dashboard | `Views/Client/Dashboard.cshtml`: greeting, value / invested / returns / XIRR, value chart with only the ranges the data covers (1M, 6M, 1Y, 3Y, Max), allocation, AI insight card, recent transactions |
+| 8 | Portfolio page | `Views/Investment/Holdings.cshtml`: XIRR, today's change, value chart, average cost, actions menu |
+| 9 | Fund explorer | `Views/Investment/_Explorer.cshtml`: search, asset class, risk, fund house, sort by return and cost, cards. No ratings (no data) |
+| 10 | Fund detail with an AI explanation | `Views/Investment/Scheme.cshtml` and `FundPerspective`: performance, risk, category, cost and limitations, labelled not advice. No AUM or fund age (no data) |
+| 11 | A native AI layer, suggestion chips, explainable answers | The Ask AI drawer (`AiDrawerViewComponent`), suggestion buttons, answers framed as What I found / Data behind this / Important limitation ("Why it matters" is on the health cards) |
+| 12 | AI insights page | `/Investment/Insights`, `PortfolioHealth`: health, diversification, risk, concentration, contributors and detractors; no AI-made numbers |
+| 13 | Interactive SIP simulator with a target | `Views/Investment/Calculator.cshtml`, `/Investment/CalculatorData`, `ScenarioCalculator.RequiredSip`, principal and growth chart, labelled hypothetical |
+| 14 | Goal cards | `Views/Investment/Goals.cshtml`, `GoalCards`, presets for the six goal types |
+| 15 | Admin dashboard | `Views/Admin/Index.cshtml`: counts, funnel, verification status, registrations, recent activity, portfolio statistics |
+| 16 | Admin client management | Search, filters, sorting, paging, status badges and next-decision actions as in 1.0–1.2. No date filter (needs a stored-procedure change; the activity log has one instead) |
+| 17 | Admin client detail | `Views/Admin/Client.cshtml`: readiness pill, section jump bar with ✓ / ⚠ / ○ icons, the existing tabs, Reset password |
+| 18 | Onboarding stepper with states | `_Stepper.cshtml`: done, current, pending, changes required |
+| 19 | Obvious admin assistance, old and new values | The existing banner and audit log, plus "Was: …" on each changed field and a list of changes (`site.js`) |
+| 20 | Presentation-ready reports | `Views/Reports/Client.cshtml`: summary cards and an allocation chart; CSV and print as before |
+| 21–22 | Split sign-in, landing page | `_AuthLayout.cshtml`, `Views/Account/Login.cshtml` (remember me, forgot password), `Views/Home/Index.cshtml` |
+| 23 | Responsive | Offcanvas sidebar below 992px, responsive grids and scrolling tables; manual TC-170 |
+| 24, 30 | Subtle motion, toasts, skeletons | 120–200 ms transitions (off under reduced motion), toasts, skeletons while AI answers load |
+| 25 | One icon system | Bootstrap Icons only, self-hosted; no emoji |
+| 26–27, 31 | Tables, charts and number conventions | Right-aligned tabular numbers, signed and coloured gains and losses, pagination; Chart.js on the tokens (ADR-009) |
+| 28–29 | Empty and error states | `_EmptyState`; `/Home/Status/{code}` and `/Home/Error` with no technical detail |
+| 32 | Accessibility | Contrast, focus ring, skip link, labels, reduced motion, colour never alone; DESIGN §15.5 |
+| 33 | Security UX | "Simulation" badge, demo-data banner, AI labels and disclaimers |
+| 39, 41 | Review the result as a product designer | Screenshots in `docs/screenshots/` (24 onwards for the new pages; the earlier ones retaken in the new design); manual cases TC-164 to TC-172 |
 
 ## Decisions
 
@@ -219,3 +256,8 @@ Changes to the brief, with reasons. The owner asked for these calls to be made w
 | 2026-09-28 | R7.10: there is no exception or override path at all. Verify and Mark Investment Ready always run the full readiness check | Nothing can skip a check, so there is nothing to record. The only allowances are rules every client gets: nominee opt-out, the optional bank proof, and an optional PAN for a minor |
 | 2026-09-30 | R17.1: stocks are a second `InstrumentType` in `MutualFundSchemes`, not a new table | A stock needs everything a fund already has (daily synthetic prices, holdings, the ledger, P&L, stress tests, NAV top-up, seed parity). One table reuses all of it, and the ER diagram gains only one column. The table keeps its name, so every foreign key to it stays as it was |
 | 2026-09-30 | R17.2: suggestions are fixed rules in `SuggestionEngine`, labelled "educational, not investment advice", and the model only explains them | So R12.1 still holds: the AI never does the calculations and never approves. The same inputs always give the same suggestions, each with its reason, and a suggested order goes through the same server checks (readiness, minimums, holdings, the risk tick) as any other |
+| 2026-10-06 | R17.3: the redesign changes no table, column or constraint. The admin password reset is logged as an `AdminActivityLog` "Note"; theme and hide-amounts choices are kept in the browser | A schema change would force every existing database to be rebuilt. The CHECK constraint on `AdminActivityLog.Action` stays as it is |
+| 2026-10-06 | R17.3: no date filter on the admin client list; the new activity log has date filters instead | The filter needs a change to `usp_SearchClients`, which existing databases would only get from a rebuild |
+| 2026-10-06 | R17.3: AUM, fund launch date, ratings and benchmark indices are not shown | The data doesn't exist, and the redesign brief says to show only data that does |
+| 2026-10-06 | R17.3: the CSP stays `script-src 'self'`; the early theme script is a file (`theme.js`), and fonts and icons are self-hosted | No CSP exceptions, and the app still works offline (ADR-011) |
+| 2026-10-06 | R17.3: success messages are toasts; errors stay as an inline `alert alert-danger` | An error shouldn't disappear before it is read |

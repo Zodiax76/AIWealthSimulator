@@ -19,13 +19,13 @@
   --accent-ink: #ffffff;
   --accent-soft: #e8ebfc;
   --accent-rgb: 51, 70, 211;
-  --gold: #9a6700;            /* operations (admin) */
+  --gold: #875a00;            /* operations (admin) */
   --gold-soft: #fbf1dc;
   --gold-line: #ecd29a;
 
   --good: #0f7b45; --good-bg: #e3f4ea;
   --warn: #8f5b00; --warn-bg: #fdf0d5;
-  --bad: #c2362b;  --bad-bg: #fbe4e1;
+  --bad: #b52f25;  --bad-bg: #fbe4e1;
   --info: #2563a8; --info-bg: #e3edf9;
 
   --asset-equity: #2a78d6;
