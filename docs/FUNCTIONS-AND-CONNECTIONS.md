@@ -1139,6 +1139,48 @@ exposes `window.AIW` (`setTheme`, `setAmountsHidden` …).
 | Live SIP calculator | `form[data-live-calc]`, `data-sync` (slider ↔ box), `data-calc`, `data-calc-errors`, `data-calc-width`, `data-calc-target`, `data-calc-rows` | `GET /Investment/CalculatorData` |
 | Admin "Summarise with AI" | `data-ai-summary="/AI/ClientSummary/{id}"` | `POST /AI/ClientSummary/{id}` |
 
+### 4.13 Result records and private helpers
+
+The tables above describe what each class *does*. This section lists the small types those methods return and the
+private helpers inside them, so that every name in the code appears somewhere on this page. A *record* is a short
+C# class that only carries values.
+
+**Records and enums that services return**
+
+| Name | File | What it carries | Made by / used by |
+|---|---|---|---|
+| `AuthResult` | [AuthenticationService.cs](../Services/AuthenticationService.cs) | Whether sign-in or registration worked, the error for the user, the `User` and the client id. | `AuthenticationService.SignInAsync`, `RegisterAsync` → `AccountController` |
+| `DatabaseSetupOutcome`, `DatabaseSetupResult` | [DatabaseSetup.cs](../Data/DatabaseSetup.cs) | What setting up the database did (`Created`, `AlreadyThere`, `NoServer`, `Outdated`, `Rebuilt`) and a message to print. | `DatabaseSetup.EnsureAsync` → `Program.cs` `--setup-database` |
+| `LocalAiLayout` | [AppLayout.cs](../Launcher/AppLayout.cs) | Where the local AI's engine, models, logs and root folder are. | `AppLayout.FindLocalAi`, used by `AppLayout.LocalAiEnvironment` and the launcher |
+| `PerspectiveItem` | [FundPerspective.cs](../Services/FundPerspective.cs) | One "how this fund compares" note: title, icon, text. | `FundPerspective.Build` → `PortfolioService` (fund page) |
+| `GoalCard` | [GoalCards.cs](../Services/GoalCards.cs) | A goal's kind, icon, inflated target, money earmarked, progress, years left, chance of success and required SIP. | `GoalCards.Build` → `InvestmentController` (goals page) |
+| `KnowledgeArticle` | [KnowledgeBase.cs](../Services/KnowledgeBase.cs) | A built-in explainer article: id, title, keywords, body. | `KnowledgeBase.Search` → the knowledge tool in `AIService` (the rules assistant reads that tool's result) |
+| `ChatMessage`, `ModelToolCall` | [LocalChatModel.cs](../Services/LocalChatModel.cs) | One message in the AI conversation (role, text, tool calls, tool name) and one tool call the model asked for (name, JSON arguments). | `AIService` builds them; `OllamaChatModel.ChatAsync` sends and parses them |
+| `ValuePoint`, `PortfolioPerformance` | [PortfolioAnalytics.cs](../Services/PortfolioAnalytics.cs) | One day of portfolio value and money invested; the performance figures built from that series. | `PortfolioAnalytics.ValueSeries` → `PortfolioService` (portfolio chart) |
+| `HealthCheck`, `HealthReport` | [PortfolioHealth.cs](../Services/PortfolioHealth.cs) | One health check (status, what was found, why it matters) and the overall score. | `PortfolioHealth.Evaluate` → `PortfolioService` |
+| `ScenarioYear` | [ScenarioCalculator.cs](../Services/ScenarioCalculator.cs) | One year of the SIP calculator: SIP, invested so far, value, gain. | `ScenarioCalculator.Calculate` → `InvestmentController` calculator, `AIService` |
+| `FundPick`, `RebalanceMove`, `SipSuggestion`, `StockPick` | [SuggestionEngine.cs](../Services/SuggestionEngine.cs) | The four kinds of rule-based suggestion: a fund for an asset class, a rebalancing move, a SIP change for a goal, a stock idea; each with its reason. | `SuggestionEngine` → `get_suggestions` tool, `PortfolioHealth` |
+
+**Private helpers inside classes**
+
+| Helper | File | What it does |
+|---|---|---|
+| `ScalarAsync`, `ClientsAsync` | [DatabaseSetup.cs](../Data/DatabaseSetup.cs) | Run one parameterised scalar query; count the clients in an existing database for the setup message ("tables not readable" if it can't). |
+| `NextId` | [DemoDataStore.cs](../Data/DemoDataStore.cs) | The next id for a row in the in-memory store. |
+| `GoLine` | [SqlScriptRunner.cs](../Data/SqlScriptRunner.cs) | The regular expression that splits a SQL script into batches at `GO` lines. |
+| `BasicLimitInformation`, `IoCounters`, `ExtendedLimitInformation` | [ChildProcessJob.cs](../Launcher/ChildProcessJob.cs) | Windows API structures passed to `SetInformationJobObject`, so the job object kills its processes when the launcher ends. |
+| `ServerMissing`, `ServerDetails`, `LauncherException`, `GetConsoleProcessList` | [Launcher/Program.cs](../Launcher/Program.cs) | The message when the server program can't be found; what `/health/details` reports (data mode, AI available, model); the launcher's own error; and the Windows call `PauseIfDoubleClicked` uses to keep a double-clicked window open. |
+| `Kinds`, `Presets` | [GoalCards.cs](../Services/GoalCards.cs) | The goal kinds with their icons and keywords, and the example goals offered on the form. |
+| `Multiplier`, `FigurePattern`, `Figure` | [GroundingCheck.cs](../Services/GroundingCheck.cs) | Turn "lakh", "crore", "k" into a number; find the rupee amounts and percentages in an AI answer to check them against the tool results; `Figure` holds one found figure with its value and rounding tolerance. |
+| `StartOfIndiaDayUtc` | [AdminViewModels.cs](../ViewModels/AdminViewModels.cs) | Turns the client search's "from"/"to" dates into midnight India time in UTC, so the filter matches the day an admin means. |
+| `ParseObject`, `TextToolCall` | [LocalChatModel.cs](../Services/LocalChatModel.cs) | Parse a tool's JSON arguments; recognise a tool call that a small model wrote as plain text instead of a real tool call (`TryParseTextToolCall`). |
+| `Normal`, `Clean`, `NormalisePan`, `D` | [OnboardingService.cs](../Services/OnboardingService.cs) | Trim a value or make it null when blank; upper-case a PAN; format a date for the audit's old/new values. |
+| `Reports` | [ReportService.cs](../Services/ReportService.cs) | The list of downloadable reports (key and title). |
+| `SipWhatIf` (returns a `SipQuestion`: monthly amount, lump sum, years, return), `Amount`, `Scenario`, `TransactionType`, `Has`, `Knowledge`, `Names`, `Portfolio`, `Allocation`, `Json`, `D`, `N`, `DefinitionQuestion`, `GoalWords`, `YearsPattern`, `PercentPattern`, `AmountPattern` | [RulesAssistant.cs](../Services/RulesAssistant.cs) | The mock-mode assistant's pieces: read a "what if I invest ₹X for Y years" question and its numbers, pick a scenario or transaction type from the words, write answers from the knowledge, portfolio and allocation tool results, read numbers from JSON, and the regular expressions that recognise definitions, goals, years, percentages and amounts. |
+| `PageEntry` | [SearchService.cs](../Services/SearchService.cs) | One page in the Ctrl+K search list (title, URL, icon, keywords). |
+| `Mix` | [SimulationService.cs](../Services/SimulationService.cs) | In `GoalPlanner`: builds the target asset mix (equity, hybrid, debt, gold, liquid) for each risk profile, e.g. Conservative 20/10/55/5/10. |
+| `Clean` | [VerificationService.cs](../Services/VerificationService.cs) | Trim an admin's note or make it null when blank. |
+
 ---
 
 ## 5. Cross-cutting pieces
