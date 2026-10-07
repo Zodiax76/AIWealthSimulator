@@ -278,7 +278,7 @@ nothing else. Every AI call is logged in `AIAnalysisLogs` with the feature, the 
 ## 9. Testing
 
 **Q45. How did you test it?**
-445 automated xUnit tests, all passing. They fall into five layers:
+447 automated xUnit tests, all passing. They fall into five layers:
 - Rule tests: status machine, requirements matrix, readiness, trade maths, CSV, the suggestion rules, and (1.3) XIRR,
   the value chart, the health score, the fund perspective, goal cards and the SIP needed for a target.
 - Workflow contract tests: each scenario runs on both the in-memory store and a real SQL Server test database.

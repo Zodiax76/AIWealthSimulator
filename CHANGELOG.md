@@ -12,6 +12,12 @@ JavaScript does. No table, column or constraint changes.
 - **Admin sidebar:** "Awaiting review" shows how many applications are waiting, submitted or in review. The badge,
   the dashboard's "Awaiting verification" card and the quick filter all open the same list, through a new search
   filter, `status=AwaitingReview` (a filter, not a status), so the count and the list agree.
+- **Admin dashboard:** each part of the "Verification status" chart opens the clients in that status, and so does each
+  row of the list under it (the chart's `links`, read by `site.js`; the list is the keyboard way in).
+- **Why an application stopped:** a rejected or returned client's page opens with a panel, above the tabs, that says
+  why: the decision and its reason (who and when, from the verification history), each section that failed review
+  with the reviewer's remark and a link to that section, and each document turned down with its reason
+  (`ApplicationProblems`, `Views/Admin/_ApplicationProblems.cshtml`). Nothing new is stored; it reads what was saved.
 - **Client detail:** the onboarding tab has a tab per section (All sections, then KYC, Personal, Bank and so on, each
   with its verified, changes or pending icon). A section shows on its own (`?section=Bank`), and a section review
   comes back to that section.
@@ -25,17 +31,17 @@ JavaScript does. No table, column or constraint changes.
   theme and for hide-amounts. The standalone presentation page, `/demo/arthya.html`, uses the same saved choice and
   has its own ◐ switch, so it follows the app and the app follows it.
 - **Browser checks in Edge** (Playwright, outside `dotnet test`): `tools/check_ui.py` runs one check per JavaScript
-  test case (TC-164 to TC-172 and TC-175) and `tools/check_contrast.py` reads every visible text on 63 pages, as each
+  test case (TC-164 to TC-172 and TC-175) and `tools/check_contrast.py` reads every visible text on 65 pages, as each
   role, in light and dark, against WCAG AA. Both pass.
 - Test cases TC-173 to TC-177, and four AI evaluation questions on suggestions (84 in all).
 - **`project_goal` finds a goal by name.** It takes an optional `goal_name` and uses it when the model's `goal_id` isn't
   real; with one goal and no id it uses that goal; otherwise the error names each goal and asks for another call. Its
   rupee figures now have `_text` twins. The 7B evaluation went from 46 of 84 (54.8%) to 57 of 84 (67.9%); goal
   planning from 0% to 75% ([docs/ai-eval](docs/ai-eval/README.md)).
-- 445 tests (16 new): the date filter, the submitted date and the awaiting-review filter on both stores, the procedure
+- 447 tests (18 new): the date filter, the submitted date and the awaiting-review filter on both stores, the procedure
   refresh keeping the data and finding the configured database, the client list page (including dates at the ends
   of the calendar), the section tabs with the sidebar count, showing a stored time as its day in India, and
-  `project_goal` finding a goal by name and writing its figures out.
+  `project_goal` finding a goal by name and writing its figures out, the chart's links and the "why" panel.
 
 ### Fixed
 - Text contrast in dark mode: Bootstrap's `text-danger`, `text-success`, `text-warning-emphasis`, `btn-success`,

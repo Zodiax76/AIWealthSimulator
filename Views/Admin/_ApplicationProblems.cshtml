@@ -1,0 +1,66 @@
+@* Why a rejected or returned application stopped: the decision, the sections that failed review and the documents
+   turned down. Shown above the tabs, so it is there whichever tab is open. *@
+@model (int ClientId, ApplicationProblems Problems)
+@{
+    var (id, why) = Model;
+}
+<section class="panel why-panel @(why.IsRejection ? "bad" : "warn")" aria-labelledby="whyTitle">
+    <div class="panel-head">
+        <h2 id="whyTitle"><i class="bi bi-@(why.IsRejection ? "x-octagon" : "exclamation-triangle")" aria-hidden="true"></i>
+            @(why.IsRejection ? "Why this application was rejected" : "What the client needs to fix")</h2>
+        @if (why.DecidedAt is { } at)
+        {
+            <span class="sub">@(why.IsRejection ? "Rejected" : "Sent back") by @why.DecidedBy · @Ui.When(at)</span>
+        }
+    </div>
+
+    @if (why.Reason is { } reason)
+    {
+        <blockquote class="why-reason">@reason</blockquote>
+    }
+    else if (!why.IsRejection)
+    {
+        <p class="small text-muted-2">No summary was written when it was sent back; the section remarks below say what to change.</p>
+    }
+
+    @if (why.Sections.Count > 0)
+    {
+        <h3 class="why-head">Sections that failed review</h3>
+        <ul class="why-list">
+            @foreach (var s in why.Sections)
+            {
+                <li>
+                    <a href="/Admin/Client/@id?tab=onboarding&amp;section=@s.Code"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>@s.Label</a>
+                    <span class="what">@(s.Review.ReviewRemarks ?? "Marked \"changes required\" with no remark.")</span>
+                    @if (s.Review.ReviewedAt is { } reviewed)
+                    {
+                        <span class="when">@(s.Review.ReviewedBy is { } by ? by + " · " : "")@Ui.When(reviewed)</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (why.Documents.Count > 0)
+    {
+        <h3 class="why-head">Documents turned down</h3>
+        <ul class="why-list">
+            @foreach (var d in why.Documents)
+            {
+                <li>
+                    <span class="label"><i class="bi bi-file-earmark-x" aria-hidden="true"></i>@DocumentTypes.Label(d.DocumentType)</span>
+                    <span class="what">@(d.ReviewRemarks ?? "Rejected with no remark.")</span>
+                    <span class="when">@d.OriginalFileName@(d.ReviewedAt is { } dr ? " · " + Ui.When(dr) : "")</span>
+                </li>
+            }
+        </ul>
+    }
+
+    <div class="d-flex flex-wrap gap-3 small mt-2">
+        <a href="/Admin/Client/@id?tab=history"><i class="bi bi-clock-history" aria-hidden="true"></i> Full verification history</a>
+        @if (why.Sections.Count > 0)
+        {
+            <a href="/Admin/Client/@id?tab=onboarding"><i class="bi bi-list-check" aria-hidden="true"></i> All sections and their reviews</a>
+        }
+    </div>
+</section>

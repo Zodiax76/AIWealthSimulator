@@ -29,7 +29,7 @@ PAGES = {
     "arjun": ["/Client/Dashboard", "/Onboarding/Documents"],
     "sneha": ["/Onboarding/Kyc", "/Client/Dashboard"],
     "admin": ["/Admin", "/Admin/Clients", "/Admin/Activity", "/Admin/Client/4?tab=overview", "/Admin/Client/4?tab=onboarding",
-              "/Admin/Client/4?tab=history", "/Admin/Client/3?tab=assistance", "/Admin/Client/1?tab=activity", "/Admin/Client/1?tab=portfolio",
+              "/Admin/Client/4?tab=history", "/Admin/Client/8", "/Admin/Client/5?tab=history", "/Admin/Client/3?tab=assistance", "/Admin/Client/1?tab=activity", "/Admin/Client/1?tab=portfolio",
               "/Admin/Client/1?tab=ai", "/Admin/Assist/3/Bank", "/Admin/Assist/3/Personal", "/Reports/Admin", "/Reports/Admin/1",
               "/Account/Profile"],
 }

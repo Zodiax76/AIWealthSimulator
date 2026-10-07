@@ -111,6 +111,33 @@ public class AdminClientDetailViewModel
         or OnboardingStatuses.VerificationInProgress or OnboardingStatuses.ChangesRequested;
     public bool CanAssist => Profile.Onboarding.Status != OnboardingStatuses.Rejected;
     public bool CanReject => OnboardingStatusMachine.CanMove(Profile.Onboarding.Status, OnboardingStatuses.Rejected);
+
+    /// <summary>Why the application was rejected or sent back; null for every other status.</summary>
+    public ApplicationProblems? Problems => ApplicationProblems.For(Profile, Readiness, History);
+}
+
+/// <summary>
+/// Everything that explains a rejected or returned application, read from what is already saved: the decision and its
+/// reason (with who made it and when), the sections that failed review with the reviewer's remark, and the documents
+/// that were turned down with theirs.
+/// </summary>
+public record ApplicationProblems(
+    string Status, string? Reason, string? DecidedBy, DateTime? DecidedAt,
+    IReadOnlyList<SectionState> Sections, IReadOnlyList<ClientDocument> Documents)
+{
+    public bool IsRejection => Status == OnboardingStatuses.Rejected;
+
+    public static ApplicationProblems? For(ClientProfile profile, ReadinessResult readiness, IEnumerable<VerificationEvent> history)
+    {
+        var status = profile.Onboarding.Status;
+        if (status is not (OnboardingStatuses.Rejected or OnboardingStatuses.ChangesRequested)) return null;
+
+        var decision = history.Where(e => e.ToStatus == status).OrderByDescending(e => e.CreatedAt).FirstOrDefault();
+        var reason = status == OnboardingStatuses.Rejected ? profile.Onboarding.RejectionReason ?? decision?.Remarks : decision?.Remarks;
+        return new(status, string.IsNullOrWhiteSpace(reason) ? null : reason, decision?.ActorName, decision?.CreatedAt,
+            [.. readiness.Sections.Where(s => s.Applies && s.Review.ReviewStatus == ReviewStatuses.ChangesRequired)],
+            [.. profile.Documents.Where(d => d.IsCurrent && d.ReviewStatus == DocumentReviewStatuses.Rejected)]);
+    }
 }
 
 /// <summary>An assisted edit page: which client and section, the current data, and the reason box.</summary>

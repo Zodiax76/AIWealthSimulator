@@ -110,13 +110,13 @@
     </div>
     <div class="col-xl-4">
         <section class="panel h-100" aria-labelledby="statusTitle">
-            <div class="panel-head"><h2 id="statusTitle">Verification status</h2><span class="sub">Every client, right now</span></div>
+            <div class="panel-head"><h2 id="statusTitle">Verification status</h2><span class="sub">Every client, right now · click a status to see its clients</span></div>
             <div class="chart-box small"><canvas role="img" aria-label="Clients by onboarding status"
-                data-chart='@JsonSerializer.Serialize(new { type = "doughnut", legendOff = true, labels = statuses.Select(s => OnboardingStatuses.Label(s.Status)), series = new[] { new { label = "Clients", data = statuses.Select(s => s.Count), colours = statuses.Select(s => StatusHex(s.Status)) } } })'></canvas></div>
-            <ul class="alloc-list mt-3">
+                data-chart='@JsonSerializer.Serialize(new { type = "doughnut", legendOff = true, labels = statuses.Select(s => OnboardingStatuses.Label(s.Status)), links = statuses.Select(s => "/Admin/Clients?status=" + s.Status), series = new[] { new { label = "Clients", data = statuses.Select(s => s.Count), colours = statuses.Select(s => StatusHex(s.Status)) } } })'></canvas></div>
+            <ul class="alloc-list linked mt-3">
                 @foreach (var s in statuses)
                 {
-                    <li><span><span class="swatch" style="background:@StatusHex(s.Status)"></span>@OnboardingStatuses.Label(s.Status)</span><span class="num">@s.Count</span><span></span></li>
+                    <li><span><span class="swatch" style="background:@StatusHex(s.Status)"></span><a class="stretched-link" href="/Admin/Clients?status=@s.Status">@OnboardingStatuses.Label(s.Status)</a></span><span class="num">@s.Count</span><span><i class="bi bi-chevron-right" aria-hidden="true"></i></span></li>
                 }
             </ul>
         </section>

@@ -65,6 +65,7 @@ SHOTS = [
     ("36-profile-and-settings", "priya", "/Account/Profile", None, {}),
     ("37-stocks", "rohan", "/Investment/Stocks", None, {"full": True}),
     ("38-ai-suggestions", "rohan", "/Investment/Suggestions", None, {"full": True}),
+    ("39-why-rejected", "admin", "/Admin/Client/8", None, {}),
 ]
 
 

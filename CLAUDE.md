@@ -9,7 +9,7 @@ the college brief is tracked in `docs/requirements/REQUIREMENTS.md`.
 - Test: `dotnet test AIWealthSimulator.slnx` (SQL tests use a throwaway `AIWealthSimulatorDB_Tests` on `.\SQLEXPRESS` and skip without it)
 - Local AI: `.\LocalAI\start-ai.ps1`, `.\LocalAI\stop-ai.ps1`, `.\LocalAI\ai.ps1 list`
 - AI evaluation: `.\LocalAI\run-eval.ps1` (84 questions; reports in `docs/ai-eval/`). Quick check without a model: `dotnet run --project Tests/AIWealthSimulator.Eval -- --check`
-- Browser checks (app running on the seed data at `http://127.0.0.1:5098`, Development): `tools/check_ui.py` (the JavaScript behaviour, TC-164 to TC-172 and TC-175) and `tools/check_contrast.py` (WCAG AA text contrast on 63 pages in both themes; `--shots` saves dark screenshots). Both use Playwright with Edge from the venv in `..\AIWealthSimulator-env`
+- Browser checks (app running on the seed data at `http://127.0.0.1:5098`, Development): `tools/check_ui.py` (the JavaScript behaviour, TC-164 to TC-172 and TC-175) and `tools/check_contrast.py` (WCAG AA text contrast on 65 pages in both themes; `--shots` saves dark screenshots). Both use Playwright with Edge from the venv in `..\AIWealthSimulator-env`
 - Exe: `.\build-exe.ps1` builds `dist\AIWealthSimulator.exe`, `dist\server\` and the two macOS packages in `dist-macos\` (ADR-007, ADR-010). `AIWealthSimulator --setup` creates the database (if SQL Server is there) and the AI models
 
 ## Conventions

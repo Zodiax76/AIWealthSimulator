@@ -437,7 +437,7 @@ The choice is kept in step everywhere (1.3.1). `theme.js` listens for the browse
 one tab reaches every other open tab at once, and hide-amounts works the same way. The standalone presentation page,
 `/demo/arthya.html`, reads and writes the same `aiw-theme` setting (it is on the same site) and has its own ◐ button,
 so it follows the app and the app follows it. `tools/check_ui.py` checks this in Edge (TC-175), and
-`tools/check_contrast.py` reads every visible text on 63 pages in both themes against WCAG AA (TC-177).
+`tools/check_contrast.py` reads every visible text on 65 pages in both themes against WCAG AA (TC-177).
 
 ### 15.2 Type
 

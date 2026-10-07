@@ -611,6 +611,45 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task Each_part_of_the_verification_status_chart_opens_the_clients_in_that_status()
+    {
+        var admin = await AdminAsync();
+
+        var dashboard = WebUtility.HtmlDecode(await admin.GetAsync("/Admin"));
+        var rejected = await admin.GetAsync("/Admin/Clients?status=" + OnboardingStatuses.Rejected);
+
+        foreach (var status in new[] { OnboardingStatuses.Rejected, OnboardingStatuses.ChangesRequested, OnboardingStatuses.InvestmentReady })
+        {
+            Assert.Contains($"href=\"/Admin/Clients?status={status}\"", dashboard);           // the list under the chart
+            Assert.Contains($"\"/Admin/Clients?status={status}\"", Regex.Match(dashboard, "data-chart='([^']*doughnut[^']*)'").Groups[1].Value);   // the chart's slices
+        }
+        Assert.Contains("Farhan Qureshi", rejected);
+        Assert.Contains("1 match", rejected);
+    }
+
+    [Fact]
+    public async Task A_rejected_or_returned_application_says_why_on_the_client_page()
+    {
+        var admin = await AdminAsync();
+        var farhan = await ClientIdAsync(admin, "AIW100008");   // rejected: identity document of another person
+        var arjun = await ClientIdAsync(admin, "AIW100005");    // changes requested
+        var priya = await ClientIdAsync(admin, "AIW100001");    // investment ready
+
+        var rejected = WebUtility.HtmlDecode(await admin.GetAsync($"/Admin/Client/{farhan}"));
+        var returned = WebUtility.HtmlDecode(await admin.GetAsync($"/Admin/Client/{arjun}?tab=history"));
+        var ready = WebUtility.HtmlDecode(await admin.GetAsync($"/Admin/Client/{priya}"));
+
+        Assert.Contains("Why this application was rejected", rejected);
+        Assert.Contains("The identity document belongs to a different person. Please register again with your own documents.", rejected);
+        Assert.Contains("The identity document belongs to a different person.", rejected);         // the Documents section's review remark
+        Assert.Contains("The name on the document does not match the application.", rejected);    // the rejected document
+        Assert.Contains($"/Admin/Client/{farhan}?tab=onboarding&section={Sections.Documents}", rejected);
+        Assert.Contains("What the client needs to fix", returned);                                  // shown on every tab
+        Assert.DoesNotContain("Why this application was rejected", ready);
+        Assert.DoesNotContain("What the client needs to fix", ready);
+    }
+
+    [Fact]
     public async Task Gains_and_losses_keep_their_colour_inside_tables()
     {
         // Bootstrap colours every table cell with ".table > :not(caption) > * > *" (one class and one element), which

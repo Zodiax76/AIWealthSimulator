@@ -7,7 +7,7 @@ Status: ☐ not started · ◐ in progress · ☑ done and verified · ✎ chang
 
 Brief sections 19 and 20 set the way of working, not features. They are covered by the phase plan in [DESIGN.md](../DESIGN.md).
 
-Last audited 30 Sep 2026 against commit `5a32899`: `dotnet test AIWealthSimulator.slnx` passed 378 of 378, none skipped, with SQL Server Express running. After the version 1.3 redesign (6 Oct 2026) it passed 429 of 429, and after 1.3.1 (7 Oct 2026) 445 of 445; every test named below still passes.
+Last audited 30 Sep 2026 against commit `5a32899`: `dotnet test AIWealthSimulator.slnx` passed 378 of 378, none skipped, with SQL Server Express running. After the version 1.3 redesign (6 Oct 2026) it passed 429 of 429, and after 1.3.1 (7 Oct 2026) 447 of 447; every test named below still passes.
 Test names are `Class.Method`. `WorkflowContractTests.*` are written once and run twice, as `InMemoryWorkflowTests` and
 `SqlWorkflowTests` (ADO.NET on a throwaway SQL Server database). `StatusMachineTests`, `RequirementsMatrixTests`,
 `DocumentValidatorTests`, `ScenarioCalculatorTests`, `NavGeneratorTests` and `DemoSeederTests` are in `RulesTests.cs`.
@@ -223,9 +223,9 @@ before any page changed, and one commit per step.
 | 12 | AI insights page | `/Investment/Insights`, `PortfolioHealth`: health, diversification, risk, concentration, contributors and detractors; no AI-made numbers |
 | 13 | Interactive SIP simulator with a target | `Views/Investment/Calculator.cshtml`, `/Investment/CalculatorData`, `ScenarioCalculator.RequiredSip`, principal and growth chart, labelled hypothetical |
 | 14 | Goal cards | `Views/Investment/Goals.cshtml`, `GoalCards`, presets for the six goal types |
-| 15 | Admin dashboard | `Views/Admin/Index.cshtml`: counts, funnel, verification status, registrations, recent activity, portfolio statistics |
+| 15 | Admin dashboard | `Views/Admin/Index.cshtml`: counts, funnel, verification status (each part opens its clients, 1.3.1), registrations, recent activity, portfolio statistics |
 | 16 | Admin client management | Search, filters, sorting, paging, status badges and next-decision actions as in 1.0–1.2. From 1.3.1: a registration-date filter, quick-filter pills, a "waiting N days" chip on submitted applications, and the number awaiting review in the sidebar |
-| 17 | Admin client detail | `Views/Admin/Client.cshtml`: readiness pill, section tabs with ✓ / ⚠ / ○ icons (one section at a time, or all; 1.3.1), the existing tabs, Reset password |
+| 17 | Admin client detail | `Views/Admin/Client.cshtml`: a "why" panel for a rejected or returned application (1.3.1), readiness pill, section tabs with ✓ / ⚠ / ○ icons (one section at a time, or all; 1.3.1), the existing tabs, Reset password |
 | 18 | Onboarding stepper with states | `_Stepper.cshtml`: done, current, pending, changes required |
 | 19 | Obvious admin assistance, old and new values | The existing banner and audit log, plus "Was: …" on each changed field and a list of changes (`site.js`) |
 | 20 | Presentation-ready reports | `Views/Reports/Client.cshtml`: summary cards and an allocation chart; CSV and print as before |

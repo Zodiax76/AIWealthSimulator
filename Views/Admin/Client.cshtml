@@ -51,6 +51,11 @@
     </div>
 }
 
+@if (Model.Problems is { } problems)
+{
+    <partial name="_ApplicationProblems" model="(p.ClientId, problems)" />
+}
+
 <nav class="tabs" aria-label="Client record">
     @foreach (var t in tabs)
     {

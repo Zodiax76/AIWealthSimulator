@@ -178,7 +178,7 @@ def main() -> int:
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1"): wide.append(url)
         ctx.close()
         ctx, page = session("admin", viewport={"width": 390, "height": 844})
-        for url in ["/Admin", "/Admin/Clients", "/Admin/Activity", "/Admin/Client/1", "/Reports/Admin"]:
+        for url in ["/Admin", "/Admin/Clients", "/Admin/Activity", "/Admin/Client/1", "/Admin/Client/8", "/Reports/Admin"]:
             page.goto(base + url); page.wait_for_load_state("networkidle")
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1"): wide.append(url)
         ctx.close()
