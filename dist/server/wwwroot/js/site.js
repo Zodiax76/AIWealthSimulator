@@ -433,6 +433,9 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
         cutout: round ? "68%" : undefined,
         animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 450 },
         interaction: { mode: round ? "nearest" : "index", intersect: round },
+        // spec.links: one address per label, so a slice or bar opens its own list (the same links are in the page too).
+        onClick: spec.links ? (_, items) => { if (items.length) location.href = spec.links[items[0].index + start]; } : undefined,
+        onHover: spec.links ? (_, items) => { canvas.style.cursor = items.length ? "pointer" : "default"; } : undefined,
         plugins: {
           legend: { display: !spec.legendOff && (spec.series.length > 1 || round), position: "bottom", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: "rectRounded", padding: 14 } },
           tooltip: {
