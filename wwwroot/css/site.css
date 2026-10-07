@@ -851,3 +851,4 @@ details.explain summary:hover { color: var(--accent); }
 .why-list .what { grid-column: 2; }
 .why-list .when { grid-column: 2; color: var(--muted); font-size: .8rem; }
 @media (max-width: 575.98px) { .why-list li { grid-template-columns: 1fr; } .why-list .what, .why-list .when { grid-column: 1; } }
+.app-toast.info .toast-body > .bi { color: var(--info); }

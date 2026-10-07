@@ -24,6 +24,12 @@
     </div>
 </div>
 
+<div class="banner info mb-3" role="note">
+    <span><i class="bi bi-info-circle" aria-hidden="true"></i> <strong>Everything on this page is a sample.</strong>
+        It shows how each piece of the app looks, so the figures are made up, the red message is not a real error and the
+        buttons don't save anything. Click a button to see what that style is used for.</span>
+</div>
+
 <section class="panel mb-3" aria-labelledby="c">
     <div class="panel-head"><h2 id="c">Colour</h2><span class="sub">Green and red only ever mean gain and loss; the brand is sapphire.</span></div>
     <div class="swatches">
@@ -53,23 +59,25 @@
     </div>
     <div class="col-lg-6">
         <section class="panel h-100" aria-labelledby="b">
-            <div class="panel-head"><h2 id="b">Buttons and badges</h2></div>
+            <div class="panel-head"><h2 id="b">Buttons and badges</h2><span class="sub">Samples: click one to see what it's for</span></div>
             <div class="d-flex flex-wrap gap-2 mb-3">
-                <button class="btn btn-primary" type="button"><i class="bi bi-plus-lg"></i><span>Primary</span></button>
-                <button class="btn btn-outline-primary" type="button">Outline</button>
-                <button class="btn btn-outline-secondary" type="button">Secondary</button>
-                <button class="btn btn-outline-warning" type="button">Operations</button>
-                <button class="btn btn-outline-danger" type="button">Danger</button>
-                <button class="btn btn-ghost" type="button">Ghost</button>
+                <button class="btn btn-primary" type="button" data-demo="Primary: the one main action on a page, such as Place order or Save and continue."><i class="bi bi-plus-lg"></i><span>Primary</span></button>
+                <button class="btn btn-outline-primary" type="button" data-demo="Outline: a second action next to the main one, such as View or Compare.">Outline</button>
+                <button class="btn btn-outline-secondary" type="button" data-demo="Secondary: quiet actions such as Back, Reset or Reports.">Secondary</button>
+                <button class="btn btn-outline-warning" type="button" data-demo="Operations: what an admin does on a client's behalf, such as Assist client.">Operations</button>
+                <button class="btn btn-outline-danger" type="button" data-demo="Danger: actions that remove or end something, such as Reject or Remove nominee. They ask first.">Danger</button>
+                <button class="btn btn-ghost" type="button" data-demo="Ghost: small actions inside tables and menus, such as a row's ⋯ menu.">Ghost</button>
                 <button class="btn btn-primary" type="button" disabled>Disabled</button>
-                <button class="btn btn-primary is-busy" type="button">Busy</button>
+                <button class="btn btn-primary is-busy" type="button" data-demo="Busy: shown while a request is running, so it can't be clicked twice.">Busy</button>
             </div>
+            <p class="small text-muted-2 mb-2">Disabled means the action isn't allowed yet, with the reason next to it (for example, Verify until every section is verified).</p>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <span class="pill good">Verified</span><span class="pill info">In review</span><span class="pill warn">Changes required</span>
                 <span class="pill bad">Rejected</span><span class="pill accent">Client</span><span class="pill gold">Operations</span><span class="pill muted">Not started</span>
             </div>
+            <p class="small text-muted-2 mb-3">Badges only label a status, so they aren't clickable: green done, blue in review, amber needs attention, red rejected, gold the admin, grey not started.</p>
             <div class="d-flex flex-wrap gap-3 align-items-center">
-                <div class="seg" role="group" aria-label="Range example"><button type="button">1M</button><button type="button" aria-pressed="true">1Y</button><button type="button">3Y</button><button type="button">Max</button></div>
+                <div class="seg" role="group" aria-label="Range example" data-demo-seg><button type="button">1M</button><button type="button" aria-pressed="true">1Y</button><button type="button">3Y</button><button type="button">Max</button></div>
                 <button type="button" class="info-tip" data-bs-toggle="tooltip" title="Tooltips explain how a number is worked out." aria-label="How this is worked out"><i class="bi bi-info-circle"></i></button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-confirm="This is the confirmation dialog that replaces the browser's own. Continue?">Confirm dialog</button>
             </div>
@@ -125,10 +133,11 @@
     </div>
     <div class="col-lg-6">
         <section class="panel h-100" aria-labelledby="fb">
-            <div class="panel-head"><h2 id="fb">Feedback</h2></div>
-            <div class="alert alert-danger d-flex gap-2 py-2" role="note"><i class="bi bi-exclamation-octagon-fill"></i><div>Errors stay on the page until fixed.</div></div>
-            <div class="banner info mb-2"><span><i class="bi bi-info-circle"></i> An information banner.</span></div>
-            <div class="toast show app-toast good mb-3 position-static" role="note"><div class="toast-body"><i class="bi bi-check-circle-fill"></i><span>Success arrives as a toast and fades after six seconds.</span></div></div>
+            <div class="panel-head"><h2 id="fb">Feedback</h2><span class="sub">Samples of each kind of message, not real ones</span></div>
+            <div class="alert alert-danger d-flex gap-2 py-2" role="note"><i class="bi bi-exclamation-octagon-fill"></i><div><strong>Sample error.</strong> A real one says what went wrong on a form, such as "Enter a 10-digit Indian mobile number", and stays until it's fixed.</div></div>
+            <div class="banner info mb-2"><span><i class="bi bi-info-circle"></i> <strong>Sample information banner,</strong> for notes such as "Demo data: changes last until the server stops".</span></div>
+            <div class="toast show app-toast good mb-2 position-static" role="note"><div class="toast-body"><i class="bi bi-check-circle-fill"></i><span><strong>Sample success message.</strong> In the app it pops up in the corner and fades after six seconds.</span></div></div>
+            <button type="button" class="btn btn-sm btn-outline-secondary mb-3" data-demo="This is how a real success message arrives: it pops up here and fades after six seconds." data-demo-tone="good"><i class="bi bi-play"></i><span>Show one for real</span></button>
             <p class="small text-muted-2 mb-1">Loading placeholder</p>
             <span class="skeleton line-80"></span><span class="skeleton line-60"></span>
             <div class="progress-thin mt-3"><span style="width: 64%"></span></div>

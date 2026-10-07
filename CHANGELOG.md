@@ -65,6 +65,10 @@ JavaScript does. No table, column or constraint changes.
   - "waiting N days" counted 24-hour periods, and "Registered in the last 30 days" covered 31; both use India calendar
     days.
 
+- The style guide (`/Home/Design`) looked broken to a reader: its sample red error read like a real one, and its
+  sample buttons did nothing when clicked. It now says at the top that everything on it is a sample, labels each
+  sample message, and its buttons say in a toast what each style is used for; the sample range switch moves.
+
 ### Removed
 - CSS for the pre-1.3 landing page and navigation that no page uses any more (`.hero`, `.feature`, `.readiness`,
   `.check`, `.app-nav`).

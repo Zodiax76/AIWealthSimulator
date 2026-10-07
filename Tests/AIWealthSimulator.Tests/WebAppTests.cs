@@ -356,6 +356,9 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Contains("Design system", design);
         Assert.Contains("empty-state", design);
         Assert.Contains("data-confirm", design);
+        Assert.Contains("Everything on this page is a sample.", design);   // so a sample error isn't taken for a real one
+        Assert.Contains("Sample error.", design);
+        Assert.Contains("data-demo=\"Primary:", design);                    // the sample buttons say what each style is for
     }
 
     [Fact]
