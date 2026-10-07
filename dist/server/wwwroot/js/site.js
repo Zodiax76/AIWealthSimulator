@@ -364,6 +364,25 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     update();
   });
 
+  // The style guide's sample buttons (Home/Design) say what each style is for, in a toast like a real message.
+  const region = document.querySelector(".toast-region");
+  document.querySelectorAll("[data-demo]").forEach(button => button.addEventListener("click", () => {
+    if (!region || !window.bootstrap) return;
+    const good = button.dataset.demoTone === "good";
+    const toast = document.createElement("div");
+    toast.className = `toast app-toast ${good ? "good" : "info"}`;
+    toast.setAttribute("role", "status");
+    toast.innerHTML = `<div class="toast-body"><i class="bi bi-${good ? "check-circle-fill" : "info-circle-fill"}" aria-hidden="true"></i><span>${escapeHtml(button.dataset.demo)}</span><button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
+    region.append(toast);
+    toast.addEventListener("hidden.bs.toast", () => toast.remove());
+    window.bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();
+  }));
+  // A sample range switch: the pressed button moves, as on the real charts.
+  document.querySelectorAll("[data-demo-seg]").forEach(seg => seg.addEventListener("click", e => {
+    const picked = e.target.closest("button");
+    if (picked) seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === picked)));
+  }));
+
   if (window.bootstrap) {
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new window.bootstrap.Tooltip(el));
     document.querySelectorAll(".toast[data-autohide]").forEach(el => window.bootstrap.Toast.getOrCreateInstance(el, { delay: 6000 }).show());
