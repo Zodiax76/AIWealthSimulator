@@ -19,7 +19,9 @@ GGUF file that AIWealthSimulator's own Ollama (port 11535) runs on the PC.
    .\LocalAI\install-finetuned.ps1 -Gguf .\LocalAI\models\finetuned\<file>.gguf
    ```
    It adds the model as `aiwealth-advisor:3b-ft` and runs the 84-question evaluation. Switch
-   `LocalAi:Model` in `appsettings.json` only if it beats the current scores (61.2% for 3B, 72.5% for 7B).
+   `LocalAi:Model` in `appsettings.json` only if it beats the stock models on the same 84 questions: 7B passed
+   67.9% on 7 Oct 2026. The older 61.2% (3B) and 72.5% (7B) were on 80 questions and older data, so they
+   aren't comparable. `docs/finetune/RESULTS-TEMPLATE.md` has a table for the before and after.
 
 Expect 45–75 minutes in Colab, most of it training (about 4.2 million tokens per epoch).
 
