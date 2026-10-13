@@ -20,7 +20,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         LabFixtures.MlpRun(root);
         LabFixtures.Mlp7Run(root);
         LabFixtures.LoraRun(root, status: "completed", steps: 6);
-        LabFixtures.LoraRun(root, "qlora-test-1", status: "completed", steps: 6, kind: "QLoRA");   // trained on a cloud GPU
+        LabFixtures.LoraRun(root, "qlora-test-1", status: "completed", steps: 6, kind: "QLoRA",   // trained on a cloud GPU
+            notes: "The validation loss is about 4 times the training loss; it may be scaled by gradient accumulation.");
         return root;
     });
 
@@ -806,7 +807,9 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Contains("data-chart", mlp);
         Assert.Contains("LoRA fine-tuning", lora);
         Assert.Contains("QLoRA fine-tuning", training);                    // a QLoRA run is named as one
-        Assert.Contains("QLoRA fine-tuning", WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Run/qlora-test-1")));
+        var qlora = WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Run/qlora-test-1"));
+        Assert.Contains("QLoRA fine-tuning", qlora);
+        Assert.Matches(@"data-run-note[^>]*>[\s\S]*?may be scaled by gradient accumulation", qlora);   // the trainer's caveat, shown above its numbers
         Assert.Contains("8798208", lora);                                  // the trainer's own parameter count, from run.json
         Assert.Contains("2026-10-13T10:00:00+00:00", lora);                // run.json's own characters, not "+00:00"
         Assert.Matches(@"Aggressive</span><span class=""num"">\d", predict);    // a probability for each class

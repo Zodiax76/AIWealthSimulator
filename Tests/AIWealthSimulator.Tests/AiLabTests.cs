@@ -73,14 +73,14 @@ public static class LabFixtures
     }
 
     /// <summary>A LoRA run in train_lora.py's shape: train loss every step, validation every second step.</summary>
-    public static string LoraRun(string root, string runId = "lora-test-1", string status = "running", int steps = 4, string kind = "LoRA")
+    public static string LoraRun(string root, string runId = "lora-test-1", string status = "running", int steps = 4, string kind = "LoRA", string? notes = null)
     {
         var dir = Path.Combine(root, runId);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "run.json"), JsonSerializer.Serialize(new
         {
             run_id = runId, kind, status, started_at = "2026-10-13T10:00:00+00:00", base_model = "Qwen2.5-0.5B-Instruct",
-            last_step = steps, best_valid_loss = 0.5, parameters = new { trainable = 8798208, total = 502830976 },
+            last_step = steps, best_valid_loss = 0.5, parameters = new { trainable = 8798208, total = 502830976 }, notes,
         }));
         File.WriteAllLines(Path.Combine(dir, "metrics.jsonl"), Enumerable.Range(1, steps).SelectMany(s =>
             new[] { JsonSerializer.Serialize(new { step = s, epoch = s / 10.0, split = "train", loss = 1.0 / s, lr = 0.0002 }) }
