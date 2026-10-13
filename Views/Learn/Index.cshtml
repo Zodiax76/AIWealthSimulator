@@ -6,7 +6,7 @@
     <div>
         <p class="eyebrow mb-1">Learn</p>
         <h1 class="page-title mb-0">Learning assistant</h1>
-        <p class="lead">Ask about investing ideas or how this simulator works. Every answer comes only from the knowledge base and lists the passages it used; if they don't cover your question, it says so instead of guessing.</p>
+        <p class="lead">Ask about investing ideas or how this simulator works, test yourself with a quiz, or let the tutor guide you with questions. Everything comes only from the knowledge base and lists the passages it used; if they don't cover your question, it says so instead of guessing.</p>
     </div>
 </div>
 
@@ -20,6 +20,28 @@
                     <h2 id="learnTitle">Ask the knowledge base</h2>
                     <span class="pill @(live ? "good" : "muted")">@(live ? "Local AI" : "Quotes only")</span>
                 </div>
+            </div>
+            <div class="learn-modes" role="radiogroup" aria-label="What the assistant does">
+                <div class="btn-group btn-group-sm" role="group">
+                    <input type="radio" class="btn-check" name="learnMode" id="modeAsk" value="ask" checked>
+                    <label class="btn btn-outline-primary" for="modeAsk"><i class="bi bi-chat-left-text"></i> Ask</label>
+                    <input type="radio" class="btn-check" name="learnMode" id="modeQuiz" value="quiz">
+                    <label class="btn btn-outline-primary" for="modeQuiz"><i class="bi bi-ui-checks"></i> Quiz me</label>
+                    <input type="radio" class="btn-check" name="learnMode" id="modeTutor" value="socratic">
+                    <label class="btn btn-outline-primary" for="modeTutor"><i class="bi bi-signpost-split"></i> Tutor me</label>
+                </div>
+                <label class="learn-level d-none" data-learn-level>
+                    <span class="small text-muted-2">Level</span>
+                    <select class="form-select form-select-sm" name="learnLevel" aria-label="Quiz level (Bloom's taxonomy)">
+                        <option value="remember">Remember a fact</option>
+                        <option value="understand" selected>Understand an idea</option>
+                        <option value="apply">Apply a rule</option>
+                        <option value="analyze">Analyse a cause</option>
+                        <option value="evaluate">Evaluate a choice</option>
+                        <option value="create">Plan with several ideas</option>
+                    </select>
+                </label>
+                <p class="small text-muted-2 mb-0" data-learn-hint>Ask a question; the answer cites its sources.</p>
             </div>
             <div class="copilot-log" aria-live="polite">
                 <div class="msg ai">
@@ -59,6 +81,12 @@
                 <li>The model must reply in a fixed format, citing each passage it used with a short exact quote.</li>
                 <li>The app checks every citation points to a passage it was given and that the quote is in it; otherwise the answer isn't shown.</li>
             </ol>
+            <p class="small fw-semibold mt-3 mb-1">Quiz me and Tutor me</p>
+            <ul class="small mb-0 ps-3 d-grid gap-1">
+                <li>The tutor writes from the same retrieved passages, never from memory.</li>
+                <li>A quiz is shown only if it has four different options and its right answer is backed by a passage; the passages appear after you answer.</li>
+                <li>The tutor replies with one guiding question rather than the answer, and each turn stands alone.</li>
+            </ul>
         </section>
     </div>
 </div>

@@ -113,7 +113,12 @@ public sealed class ClassifyHook : IAiHook
         {
             AiFeatures.Insights => (AiRoutes.Insights, "insights feature: tools over the client's own portfolio"),
             AiFeatures.AdminSummary => (AiRoutes.AdminSummary, "admin summary: rewrites the system's facts, no tools"),
-            AiFeaturesExt.Learn => (AiRoutes.Knowledge, "learning assistant: cited answers from the knowledge base"),
+            AiFeaturesExt.Learn => c.LearnMode switch
+            {
+                Tutor.LearnModes.Quiz => (AiRoutes.Quiz, $"learning assistant: a {c.QuizLevel}-level quiz question from the knowledge base"),
+                Tutor.LearnModes.Socratic => (AiRoutes.Socratic, "learning assistant: one guiding question from the knowledge base"),
+                _ => (AiRoutes.Knowledge, "learning assistant: cited answers from the knowledge base"),
+            },
             _ => (AiRoutes.Portfolio, "copilot: tool calls over the client's own data"),
         };
         return Task.FromResult(HookOutcome.Pass($"{c.Route} ({c.RouteReason})"));
@@ -133,7 +138,7 @@ public sealed class RetrievalHook(IRetriever? retriever) : IAiHook
 
     public async Task<HookOutcome> RunAsync(AiRequestContext c, CancellationToken ct)
     {
-        if (c.Route != AiRoutes.Knowledge) return HookOutcome.Skip($"route {c.Route} doesn't use the knowledge base");
+        if (!AiRoutes.UsesKnowledge(c.Route)) return HookOutcome.Skip($"route {c.Route} doesn't use the knowledge base");
         if (retriever is null) return HookOutcome.Skip("no retriever configured");
         c.Retrieval = await retriever.RetrieveAsync(new RetrievalQuery(c.QuestionForModel), ct);
         var r = c.Retrieval;
@@ -257,8 +262,9 @@ public static class ToolArgumentValidator
 
 // ============================== Post-generation ==============================
 
-/// <summary>300 · The reply has the route's shape: for the knowledge route the JSON schema of a cited answer, otherwise
-/// non-empty text. Fails closed.</summary>
+/// <summary>300 · The reply has the route's shape: for the knowledge route the JSON schema of a cited answer, for a quiz
+/// the trained quiz JSON (four distinct options, one answer), for tutoring one guiding question, otherwise non-empty text.
+/// Fails closed.</summary>
 public sealed class OutputSchemaHook : IAiHook
 {
     public string Name => "OutputSchema";
@@ -273,12 +279,22 @@ public sealed class OutputSchemaHook : IAiHook
             c.Cited = GroundedAnswers.Parse(c.RawOutput ?? "", out var problem);
             return Task.FromResult(c.Cited is null ? HookOutcome.Block(problem!, "") : HookOutcome.Pass($"valid cited-answer JSON, {c.Cited.Citations.Count} citation(s){(c.Cited.Abstain ? ", abstains" : "")}"));
         }
+        if (c.Route == AiRoutes.Quiz)
+        {
+            c.Quiz = Tutor.Tutoring.ParseQuiz(c.RawOutput ?? "", out var problem);
+            if (c.Quiz is null) return Task.FromResult(HookOutcome.Block(problem!, ""));
+            c.Answer = Tutor.Tutoring.Text(c.Quiz);
+            return Task.FromResult(HookOutcome.Pass($"valid quiz JSON, level {c.Quiz.Level}, answer {(char)('A' + c.Quiz.AnswerIndex)}"));
+        }
+        if (c.Route == AiRoutes.Socratic)
+            return Task.FromResult(Tutor.Tutoring.CheckSocratic(c.Answer) is { } why ? HookOutcome.Block(why, "") : HookOutcome.Pass("one guiding question"));
         return Task.FromResult(string.IsNullOrWhiteSpace(c.Answer) ? HookOutcome.Block("empty answer", "") : HookOutcome.Pass($"{c.Answer.Length} characters of text"));
     }
 }
 
 /// <summary>310 · Citations checked against the passages retrieved for this request (§2): labels, quotes and sentence
-/// coverage. A reply that fails is not shown; an abstention is a valid outcome. Fails closed.</summary>
+/// coverage; for a quiz, the correct option must be supported by a passage. A reply that fails is not shown; an
+/// abstention is a valid outcome. Fails closed.</summary>
 public sealed class CitationValidationHook : IAiHook
 {
     public string Name => "CitationValidation";
@@ -288,7 +304,12 @@ public sealed class CitationValidationHook : IAiHook
 
     public Task<HookOutcome> RunAsync(AiRequestContext c, CancellationToken ct)
     {
-        if (c.Route != AiRoutes.Knowledge) return Task.FromResult(HookOutcome.Skip("no citations on this route"));
+        if (c.Route == AiRoutes.Quiz)
+        {
+            var (supported, why) = Tutor.Tutoring.CheckQuizAnswer(c.Quiz!, c.Retrieval?.Sources ?? []);
+            return Task.FromResult(supported ? HookOutcome.Pass(why) : HookOutcome.Block(why, ""));
+        }
+        if (c.Route != AiRoutes.Knowledge) return Task.FromResult(HookOutcome.Skip(c.Route == AiRoutes.Socratic ? "a guiding question states no facts to cite; its passages are listed" : "no citations on this route"));
         var v = GroundedAnswers.Validate(c.Cited!, c.Retrieval?.Sources ?? []);
         c.Validation = v;
         if (v.Abstained)
@@ -315,7 +336,7 @@ public sealed class NumericGroundingHook : IAiHook
 
     public Task<HookOutcome> RunAsync(AiRequestContext c, CancellationToken ct)
     {
-        if (c.Route == AiRoutes.Knowledge) return Task.FromResult(HookOutcome.Skip("knowledge answers are checked by their citations"));
+        if (AiRoutes.UsesKnowledge(c.Route)) return Task.FromResult(HookOutcome.Skip("knowledge-base replies are checked against their passages"));
         var outputs = c.Toolbox?.Calls.Select(x => x.Output).ToList() ?? [];
         if (c.Route == AiRoutes.AdminSummary && c.RawOutput is { } facts) outputs.Add(facts);
         c.UnverifiedFigures = GroundingCheck.FindUnsupportedFigures(c.Answer, outputs, c.QuestionForModel);

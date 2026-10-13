@@ -41,7 +41,10 @@ public interface IAIService
     /// <summary>For admins: a summary of one client's onboarding and reports. Read-only; it can't change anything.</summary>
     Task<AdvisorReply> SummariseClientAsync(int clientId, int adminUserId, CancellationToken ct = default, AiCaller? caller = null);
     /// <summary>The learning assistant: an answer from the knowledge base whose every citation is checked, or an abstention.</summary>
-    Task<AdvisorReply> LearnAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null);
+    /// <summary>The learning assistant: a cited answer (<paramref name="mode"/> "ask"), a quiz question at a Bloom's
+    /// <paramref name="level"/> ("quiz"), or one Socratic guiding question ("socratic", single-turn as the tutor was trained).</summary>
+    Task<AdvisorReply> LearnAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null,
+        string mode = Tutor.LearnModes.Ask, string? level = null);
 }
 
 /// <summary>One earlier chat message. Role is "user" or "assistant".</summary>
@@ -52,7 +55,8 @@ public record ChatTurn(string Role, string Text);
 /// UnverifiedFigures lists ₹ amounts or percentages in the answer that no tool produced.
 /// </summary>
 public record AdvisorReply(string Text, string Source, IReadOnlyList<ToolCallRecord> ToolCalls, string? Model = null, IReadOnlyList<string>? UnverifiedFigures = null,
-    IReadOnlyList<CitationCheck>? Citations = null, Guid? TraceId = null, string? Outcome = null, string? Route = null, IReadOnlyList<string>? Notes = null);
+    IReadOnlyList<CitationCheck>? Citations = null, Guid? TraceId = null, string? Outcome = null, string? Route = null, IReadOnlyList<string>? Notes = null,
+    Tutor.QuizItem? Quiz = null);
 
 public record ToolCallRecord(string Name, string Input, string Output, bool IsError);
 
@@ -815,13 +819,30 @@ public sealed class AIService(
         return reply;
     }
 
-    public async Task<AdvisorReply> LearnAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null)
+    public async Task<AdvisorReply> LearnAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null,
+        string mode = Tutor.LearnModes.Ask, string? level = null)
     {
+        mode = Tutor.LearnModes.All.Contains(mode) ? mode : Tutor.LearnModes.Ask;
         var c = new AiRequestContext
         {
             Feature = AiFeaturesExt.Learn, Caller = caller ?? new AiCaller(userId, Roles.Client, clientId), ClientId = clientId,
-            Question = question, History = [.. ChatHistory.Sanitize(history)],
+            Question = question, LearnMode = mode, QuizLevel = Tutor.TutorPrompts.Levels.Contains(level) ? level! : "understand",
+            // Quizzes and tutoring are single-turn, as the tutor was trained; only cited answers see the conversation.
+            History = mode == Tutor.LearnModes.Ask ? [.. ChatHistory.Sanitize(history)] : [],
         };
+        if (mode != Tutor.LearnModes.Ask)
+        {
+            await _pipeline.RunAsync(c, GenerateTutorAsync,
+                (ctx, _) =>
+                {
+                    ctx.Quiz = null;
+                    ctx.Answer = ctx.Route == AiRoutes.Quiz
+                        ? "I couldn't write a quiz question I could check against the knowledge base. Try another topic, or ask about it instead."
+                        : "I couldn't form a guiding question I could check. Try rephrasing, or switch to Ask for a cited answer.";
+                    return Task.CompletedTask;
+                }, ct);
+            return ToReply(c);
+        }
         await _pipeline.RunAsync(c, GenerateCitedAsync,
             (ctx, _) =>
             {
@@ -846,12 +867,7 @@ public sealed class AIService(
         }
         if (IsConfigured)
         {
-            var useModel = _o.Model;
-            if (!string.IsNullOrWhiteSpace(_o.TutorModel))
-            {
-                if (await model.IsModelAvailableAsync(_o.TutorModel, ct)) useModel = _o.TutorModel;
-                else c.Notes.Add($"The tutor model {_o.TutorModel} isn't installed, so {_o.Model} answered.");
-            }
+            var useModel = await TutorModelAsync(c, ct);
             try
             {
                 var reply = await model.ChatAsync(GroundedAnswers.Messages(c.QuestionForModel, sources), [], new ChatRequestOptions(Model: useModel, JsonSchema: GroundedAnswers.JsonSchema), ct);
@@ -868,6 +884,57 @@ public sealed class AIService(
         c.RawOutput = JsonSerializer.Serialize(GroundedAnswers.Extractive(c.QuestionForModel, sources));
         c.Source = "extractive";
         c.Notes.Add("The language model isn't running, so the answer quotes the best-matching passages word for word.");
+    }
+
+    /// <summary>Generation for quizzes and tutoring: the tutor's trained prompts (Services/Tutor/TutorPrompts.cs) over the
+    /// retrieved passages. No evidence, or no model, means no quiz or question is invented.</summary>
+    private async Task GenerateTutorAsync(AiRequestContext c, CancellationToken ct)
+    {
+        var sources = c.Retrieval?.Sources ?? [];
+        if (sources.Count == 0)
+        {
+            Withhold(c, GroundedAnswers.AbstainText + " " + (c.Retrieval?.DegradedReason ?? "No passage in the knowledge base matched that topic."), needsModel: false);
+            return;
+        }
+        if (!IsConfigured)
+        {
+            Withhold(c, "The local AI is switched off, so I can't write that now.", needsModel: true);
+            return;
+        }
+        var useModel = await TutorModelAsync(c, ct);
+        var quiz = c.Route == AiRoutes.Quiz;
+        var request = quiz ? $"Write one {c.QuizLevel}-level multiple-choice question about {c.QuestionForModel.Trim().TrimEnd('?', '.')}." : $"Learner: {c.QuestionForModel.Trim()}";
+        IReadOnlyList<ChatMessage> messages = [new("system", quiz ? Tutor.TutorPrompts.Quiz : Tutor.TutorPrompts.Socratic), new("user", Tutor.TutorPrompts.SourcesBlock(sources, request))];
+        try
+        {
+            var reply = await model.ChatAsync(messages, [], new ChatRequestOptions(Model: useModel, JsonSchema: quiz ? Tutor.TutorPrompts.QuizJsonSchema : null), ct);
+            c.RawOutput = reply.Content;
+            c.Answer = quiz ? "" : reply.Content.Trim();
+            c.Source = "local";
+            c.ModelName = useModel;
+        }
+        catch (LocalModelUnavailableException ex)
+        {
+            logger.LogWarning(ex, "Local AI unavailable for a quiz or tutoring reply");
+            Withhold(c, "The local AI isn't running, so I can't write that now.", needsModel: true);
+        }
+    }
+
+    private static void Withhold(AiRequestContext c, string answer, bool needsModel)
+    {
+        c.Outcome = AiOutcomes.Abstained;
+        c.Source = "pipeline";
+        c.Answer = answer;
+        if (needsModel) c.Notes.Add("A quiz or a guiding question needs the language model; Ask mode still quotes the passages.");
+    }
+
+    /// <summary>The tutor model when it's configured and installed, otherwise the main model (with a note saying so).</summary>
+    private async Task<string> TutorModelAsync(AiRequestContext c, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(_o.TutorModel)) return _o.Model;
+        if (await model.IsModelAvailableAsync(_o.TutorModel, ct)) return _o.TutorModel;
+        c.Notes.Add($"The tutor model {_o.TutorModel} isn't installed, so {_o.Model} answered.");
+        return _o.Model;
     }
 
     private async Task<PortfolioViewModel> LoadAsync(int clientId) =>
@@ -994,8 +1061,11 @@ public sealed class AIService(
     /// <summary>The reply the browser gets, built from what the pipeline did.</summary>
     private static AdvisorReply ToReply(AiRequestContext c) => new(
         c.Answer, c.Source, c.Toolbox?.Calls ?? [], c.Source == "local" ? c.ModelName : null, c.UnverifiedFigures,
-        c.Validation is { Accepted: true } v ? [.. v.Citations.Where(x => x.Valid).GroupBy(x => x.Label).Select(g => g.First())] : null,
-        c.TraceId, c.Outcome, c.Route, c.Notes.Count > 0 ? c.Notes : null);
+        c.Validation is { Accepted: true } v ? [.. v.Citations.Where(x => x.Valid).GroupBy(x => x.Label).Select(g => g.First())]
+            : c.Route is AiRoutes.Quiz or AiRoutes.Socratic && c.Outcome == AiOutcomes.Answered && c.Retrieval is { } r
+                ? Tutor.Tutoring.Sources(r.Sources, c.Quiz is { } q ? q.Options[q.AnswerIndex] + " " + q.Explanation : c.Answer + " " + c.QuestionForModel)
+                : null,
+        c.TraceId, c.Outcome, c.Route, c.Notes.Count > 0 ? c.Notes : null, c.Outcome == AiOutcomes.Answered ? c.Quiz : null);
 
     /// <summary>The ledger and each scheme's returns, worked out from the NAV history for the tools.</summary>
     public static async Task<AdvisorContext> BuildContextAsync(IInvestmentRepository investments, int clientId, IReadOnlyList<MutualFundScheme> funds, CancellationToken ct = default)
