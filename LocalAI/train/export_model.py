@@ -47,6 +47,9 @@ p.add_argument("--name", required=True, help="the Ollama model name, e.g. aiweal
 p.add_argument("--quantize", default="q8_0", help="'none' keeps the GGUF's own quantisation")
 p.add_argument("--gguf", help="import this already-exported GGUF instead of converting --base/--adapter")
 p.add_argument("--built-by", default="", help="with --gguf: what wrote it, e.g. 'unsloth 2026.10.4 on Kaggle'")
+p.add_argument("--param", action="append", default=[], metavar="NAME=VALUE",
+               help="an Ollama PARAMETER, repeatable; use the settings of the model it is compared with, so the "
+                    "comparison differs only in the weights (e.g. top_p=0.9 repeat_penalty=1.05 for aiwealth-advisor:3b)")
 p.add_argument("--ollama", default=str(OLLAMA))
 a = p.parse_args()
 
@@ -106,7 +109,9 @@ modelfile = out / "Modelfile"
 q3 = '"' * 3
 modelfile.write_text(
     f"FROM {gguf.as_posix() if a.gguf else './' + gguf.name}\nTEMPLATE {q3}{template}{q3}\n"
-    'PARAMETER stop "<|im_end|>"\nPARAMETER stop "<|endoftext|>"\n', encoding="utf-8", newline="\n")
+    'PARAMETER stop "<|im_end|>"\nPARAMETER stop "<|endoftext|>"\n'
+    + "".join(f"PARAMETER {kv.split('=', 1)[0]} {kv.split('=', 1)[1]}\n" for kv in a.param), encoding="utf-8", newline="\n")
+record["parameters"] = a.param
 env = dict(os.environ, OLLAMA_HOST="127.0.0.1:11535")      # AIWealth Advisor's own Ollama, never another project's
 run([a.ollama, "create", a.name, "-f", modelfile.name] + ([] if a.quantize == "none" else ["--quantize", a.quantize]), cwd=out, env=env)
 record["ollama"] = {"host": "127.0.0.1:11535", "model": a.name, "modelfile": str(modelfile)}
