@@ -42,7 +42,7 @@ The ready-built programs are in the repository. .NET is built into them, and SQL
 **Windows** (in `dist\`):
 1. Double-click **`Setup AIWealthSimulator.cmd`** once. It creates the SQL Server database if SQL Server is installed
    and the database isn't there yet (an existing one is never changed). It then offers to download the local AI's
-   models, about 6.6 GB; say no to use mock mode instead. It's safe to run again.
+   models, about 6.9 GB; say no to use mock mode instead. It's safe to run again.
 2. Double-click **`AIWealthSimulator.exe`**. It starts the local AI if it's set up, starts the site on
    `http://127.0.0.1:5080` (this PC only) and opens the browser. Close its window to stop everything.
 3. To stop it from anywhere else, double-click **`Stop AIWealthSimulator.cmd`**. It closes the launcher window and
@@ -106,7 +106,7 @@ to `Sql` or `Demo` to force one.
 ### Optional: the local AI
 
 ```powershell
-.\LocalAI\setup-ai.ps1    # once: downloads about 6.6 GB of models into LocalAI\models
+.\LocalAI\setup-ai.ps1    # once: downloads about 6.9 GB of models (chat and embedding) into LocalAI\models
 .\LocalAI\start-ai.ps1    # each session (the exe does this for you)
 ```
 
@@ -243,5 +243,6 @@ AIWealthSimulator/
 | [Viva questions](docs/college/VIVA.md) · [Report outline](docs/college/REPORT-OUTLINE.md) | Preparation for the viva and the project report |
 | [Simulation engine](docs/SIMULATION-ENGINE.md) | Goal projection, stress tests and risk maths |
 | [Local AI](LocalAI/README.md) · [AI evaluation](docs/ai-eval/README.md) | Running and scoring AIWealth Advisor |
+| [AI platform](docs/ai-platform/02-STAGE2-DESIGN.md) · [Demonstration guide](docs/ai-platform/03-DEMONSTRATION.md) | Retrieval with checked citations, the AI hook pipeline, fine-tuning, the AI Laboratory, and how to show each one |
 | [Decisions](docs/decisions/) · [Changelog](CHANGELOG.md) | Why it's built this way, and what changed |
 | [Chat history](docs/chat-history/chat-history.html) | The whole build conversation with Claude, as one page (rebuild it with `python docs/chat-history/build_chat_history.py`) |
