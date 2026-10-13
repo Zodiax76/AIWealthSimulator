@@ -21,6 +21,17 @@ public class TrainingRunRecord
 public record TrainingMetricRecord(string RunId, int Step, string Split, double? Epoch, double Loss, string? Extra);
 
 /// <summary>A RAG evaluation run (dbo.RagEvalRuns): the report JSON the evaluation wrote, kept whole.</summary>
+/// <summary>One model scored on a held-out dataset (the tutor evaluation): the whole report is kept as JSON.</summary>
+public class ModelEvalRecord
+{
+    public int ModelEvalId { get; set; }
+    public string ModelName { get; set; } = "";
+    public string DatasetVersion { get; set; } = "";
+    public string MetricsJson { get; set; } = "{}";
+    public string? ReportPath { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
 public class RagEvalRecord
 {
     public int EvalRunId { get; set; }

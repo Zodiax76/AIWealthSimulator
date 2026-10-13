@@ -88,6 +88,24 @@ public static class LabFixtures
         return dir;
     }
 
+    /// <summary>A tutor evaluation report in the shape the fine-tuning evaluation writes (Eval --tutor-eval).</summary>
+    public static string TutorReport(string folder, string model, double qa, double quiz, string finished = "2026-10-13T20:00:00+05:30")
+    {
+        var file = Path.Combine(folder, $"tutor-{model.Replace(':', '-')}.json");
+        File.WriteAllText(file, JsonSerializer.Serialize(new
+        {
+            kind = "tutor-eval", model, dataset = "tutor-ds-v1", split = "test", started = "2026-10-13T19:30:00+05:30", finished, examples = 4,
+            summary = new Dictionary<string, object>
+            {
+                ["qa"] = new { n = 2, pass_percent = qa, median_seconds = 3.5, accepted_percent = qa },
+                ["quiz"] = new { n = 2, pass_percent = quiz, median_seconds = 6.1, valid_json_percent = 100.0 },
+                ["overall_pass_percent"] = (qa + quiz) / 2, ["median_seconds"] = 4.2,
+            },
+            results = new[] { new { id = "qa-1", task = "qa", pass = qa > 0, why = "", seconds = 3.5, reply = "…", reference = "…" } },
+        }));
+        return file;
+    }
+
     public static ArtifactSync Sync(IAiLabRepository repo, string runsRoot, string reportsFolder) =>
         new(repo, new ArtifactSyncState(), Options.Create(new AiLabOptions { RunFolders = [runsRoot], ReportsFolder = reportsFolder }),
             new HostingEnvironment { ContentRootPath = Path.GetTempPath() }, NullLogger<ArtifactSync>.Instance);
@@ -192,6 +210,24 @@ public class ArtifactSyncTests
         Assert.Equal(("rag-v1", new DateTime(2026, 10, 13, 8, 34, 11)), (run.DatasetVersion, run.CreatedAt));
         Assert.Contains("0.65", run.ConfigJson);
     }
+
+    [Fact]
+    public async Task Tutor_evaluation_reports_are_stored_once_per_model_as_model_evaluations()
+    {
+        var store = new DemoDataStore();
+        var reports = LabFixtures.NewRoot();
+        LabFixtures.TutorReport(reports, "aiwealth-tutor:0.5b-base", qa: 40, quiz: 25);
+        LabFixtures.TutorReport(reports, "aiwealth-tutor:0.5b-ft", qa: 80, quiz: 75);
+
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), reports).SyncAsync();
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), reports).SyncAsync();     // the same files again
+
+        var runs = await store.GetModelEvalRunsAsync();
+        Assert.Equal(["aiwealth-tutor:0.5b-base", "aiwealth-tutor:0.5b-ft"], runs.Select(r => r.ModelName).Order());
+        Assert.All(runs, r => Assert.Equal(("tutor-ds-v1", new DateTime(2026, 10, 13, 14, 30, 0)), (r.DatasetVersion, r.CreatedAt)));
+        Assert.EndsWith("tutor-aiwealth-tutor-0.5b-ft.json", runs.Single(r => r.ModelName.EndsWith("-ft")).ReportPath);
+        Assert.Contains("\"overall_pass_percent\":77.5", runs.Single(r => r.ModelName.EndsWith("-ft")).MetricsJson);
+    }
 }
 
 /// <summary>The lab records on the demo store and on SQL Server.</summary>
@@ -233,6 +269,21 @@ public abstract class AiLabContract
         Assert.True(await repo.AddRagEvalRunAsync(run));
         Assert.False(await repo.AddRagEvalRunAsync(new RagEvalRecord { DatasetVersion = "rag-test", ConfigJson = "{}", MetricsJson = "{}", ModelName = "m", CreatedAt = at }));
         Assert.Single(await repo.GetRagEvalRunsAsync(), r => r.DatasetVersion == "rag-test" && r.CreatedAt == at);
+    }
+
+    [SkippableFact]
+    public async Task A_model_evaluation_is_stored_once_per_model_dataset_and_time()
+    {
+        SkipIfUnavailable();
+        var repo = NewRepository();
+        var at = new DateTime(2026, 10, 13, 12, 0, 0).AddSeconds(Random.Shared.Next(100_000));
+        var model = "test-tutor-" + Guid.NewGuid().ToString("N")[..8];
+        ModelEvalRecord Eval() => new() { ModelName = model, DatasetVersion = "tutor-test", MetricsJson = """{"summary":{}}""", ReportPath = "x.json", CreatedAt = at };
+
+        Assert.True(await repo.AddModelEvalRunAsync(Eval()));
+        Assert.False(await repo.AddModelEvalRunAsync(Eval()));
+        var back = Assert.Single(await repo.GetModelEvalRunsAsync(), r => r.ModelName == model);
+        Assert.Equal(("tutor-test", at, "x.json"), (back.DatasetVersion, back.CreatedAt, back.ReportPath));
     }
 }
 

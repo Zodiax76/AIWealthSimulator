@@ -123,6 +123,42 @@ public sealed class AiLabRepository(IDb db) : IAiLabRepository
         return list;
     }
 
+    public async Task<bool> AddModelEvalRunAsync(ModelEvalRecord run, CancellationToken ct = default)
+    {
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.Command("""
+            IF EXISTS (SELECT 1 FROM dbo.ModelEvalRuns WHERE ModelName = @Model AND DatasetVersion = @Dataset AND CreatedAt = @At)
+                SELECT CAST(0 AS BIT);
+            ELSE
+            BEGIN
+                INSERT dbo.ModelEvalRuns (ModelVersionId, ModelName, DatasetVersion, MetricsJson, ReportPath, CreatedAt)
+                VALUES ((SELECT ModelVersionId FROM dbo.ModelVersions WHERE Name = @Model), @Model, @Dataset, @Metrics, @Path, @At);
+                SELECT CAST(1 AS BIT);
+            END
+            """);
+        command.AddParam("@Model", SqlDbType.VarChar, WorkflowSql.Truncate(run.ModelName, 80), 80);
+        command.AddParam("@Dataset", SqlDbType.VarChar, WorkflowSql.Truncate(run.DatasetVersion, 20), 20);
+        command.AddParam("@Metrics", SqlDbType.NVarChar, run.MetricsJson, -1);
+        command.AddParam("@Path", SqlDbType.NVarChar, WorkflowSql.Truncate(run.ReportPath, 400), 400);
+        command.AddParam("@At", SqlDbType.DateTime2, run.CreatedAt);
+        return (bool)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    public async Task<List<ModelEvalRecord>> GetModelEvalRunsAsync(CancellationToken ct = default)
+    {
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.Command("SELECT * FROM dbo.ModelEvalRuns ORDER BY CreatedAt DESC, ModelEvalId DESC;");
+        await using var r = await command.ExecuteReaderAsync(ct);
+        var list = new List<ModelEvalRecord>();
+        while (await r.ReadAsync(ct))
+            list.Add(new ModelEvalRecord
+            {
+                ModelEvalId = r.Int("ModelEvalId"), ModelName = r.Str("ModelName"), DatasetVersion = r.Str("DatasetVersion"),
+                MetricsJson = r.Str("MetricsJson"), ReportPath = r.StrOrNull("ReportPath"), CreatedAt = r.Date("CreatedAt"),
+            });
+        return list;
+    }
+
     public async Task<int> UpsertModelVersionAsync(ModelVersionRecord m, CancellationToken ct = default)
     {
         await using var connection = await db.OpenAsync(ct);

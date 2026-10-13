@@ -92,6 +92,8 @@ public class AiLabEvaluationsViewModel
     public List<RagEvalRecord> Runs { get; set; } = [];
     public RagEvalRecord? Selected { get; set; }
     public JsonObject? Report { get; set; }
+    /// <summary>The latest tutor evaluation of each model, base models first, each with its parsed report.</summary>
+    public List<(ModelEvalRecord Run, JsonObject Report)> TutorEvals { get; set; } = [];
 }
 
 public class AiLabModelsViewModel

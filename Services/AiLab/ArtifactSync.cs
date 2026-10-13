@@ -16,8 +16,10 @@ public class AiLabOptions
     public const string Section = "AiLab";
     /// <summary>Folders holding run folders (each with run.json and metrics.jsonl): this session's and the fine-tuning work's.</summary>
     public string[] RunFolders { get; set; } = ["../AIWealthSimulator-env/ai-platform/runs"];
-    /// <summary>Where the evaluations write their JSON reports (rag-*.json).</summary>
+    /// <summary>Where the evaluations write their JSON reports (rag-*.json, and tutor-*.json from the fine-tuning evaluation).</summary>
     public string ReportsFolder { get; set; } = "docs/ai-eval";
+    /// <summary>More folders of reports to import, read after <see cref="ReportsFolder"/>.</summary>
+    public string[] ExtraReportFolders { get; set; } = [];
     /// <summary>The Python that trains the MLP classifier (the training venv beside the repository).</summary>
     public string PythonPath { get; set; } = "../AIWealthSimulator-env/train-venv/Scripts/python.exe";
     public string MlpScript { get; set; } = "LocalAI/ml/train_risk_mlp.py";
@@ -50,17 +52,35 @@ public sealed class ArtifactSync(IAiLabRepository lab, ArtifactSyncState state, 
                 }
             }
 
-        var reports = Resolve(_o.ReportsFolder);
-        if (Directory.Exists(reports))
-            foreach (var file in Directory.EnumerateFiles(reports, "rag-*.json"))
+        foreach (var reports in new[] { _o.ReportsFolder }.Concat(_o.ExtraReportFolders).Select(Resolve).Where(Directory.Exists).Distinct())
+            foreach (var file in Directory.EnumerateFiles(reports, "*.json"))
             {
-                if (!Changed(file)) continue;
-                try { await ImportRagReportAsync(file, ct); }
-                catch (Exception ex) when (ex is JsonException or IOException or InvalidOperationException)
+                var name = Path.GetFileName(file);
+                if (!(name.StartsWith("rag-", StringComparison.Ordinal) || name.StartsWith("tutor-", StringComparison.Ordinal)) || !Changed(file)) continue;
+                try
+                {
+                    if (name.StartsWith("rag-", StringComparison.Ordinal)) await ImportRagReportAsync(file, ct);
+                    else await ImportTutorReportAsync(file, ct);
+                }
+                catch (Exception ex) when (ex is JsonException or IOException or InvalidOperationException or FormatException)
                 {
                     logger.LogWarning(ex, "Couldn't import the evaluation report {File}", file);
                 }
             }
+    }
+
+    /// <summary>A tutor evaluation (Eval --tutor-eval): one model scored on the held-out split of the tutor dataset.</summary>
+    private async Task ImportTutorReportAsync(string file, CancellationToken ct)
+    {
+        var text = await File.ReadAllTextAsync(file, ct);
+        var report = JsonNode.Parse(text)!.AsObject();
+        if ((string?)report["kind"] != "tutor-eval") return;
+        var at = DateTimeOffset.Parse((string?)report["finished"] ?? (string)report["started"]!, CultureInfo.InvariantCulture).UtcDateTime;
+        await lab.AddModelEvalRunAsync(new ModelEvalRecord
+        {
+            ModelName = (string)report["model"]!, DatasetVersion = (string?)report["dataset"] ?? "?", MetricsJson = text, ReportPath = file,
+            CreatedAt = new DateTime(at.Ticks - at.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc),
+        }, ct);
     }
 
     /// <summary>True when the file is new or has changed since this app last imported it.</summary>

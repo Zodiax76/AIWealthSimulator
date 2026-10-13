@@ -8,6 +8,7 @@ public sealed partial class DemoDataStore : IAiLabRepository
     private readonly Dictionary<string, (TrainingRunRecord Run, List<TrainingMetricRecord> Metrics)> _runs = [];
     private readonly List<RagEvalRecord> _ragEvals = [];
     private readonly List<ModelVersionRecord> _models = [];
+    private readonly List<ModelEvalRecord> _modelEvals = [];
 
     public Task UpsertTrainingRunAsync(TrainingRunRecord run, IReadOnlyList<TrainingMetricRecord> metrics, CancellationToken ct = default)
     {
@@ -44,6 +45,22 @@ public sealed partial class DemoDataStore : IAiLabRepository
     public Task<List<RagEvalRecord>> GetRagEvalRunsAsync(CancellationToken ct = default)
     {
         lock (_gate) return Task.FromResult(_ragEvals.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.EvalRunId).ToList());
+    }
+
+    public Task<bool> AddModelEvalRunAsync(ModelEvalRecord run, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (_modelEvals.Any(r => r.ModelName == run.ModelName && r.DatasetVersion == run.DatasetVersion && r.CreatedAt == run.CreatedAt)) return Task.FromResult(false);
+            run.ModelEvalId = _modelEvals.Count + 1;
+            _modelEvals.Add(run);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<List<ModelEvalRecord>> GetModelEvalRunsAsync(CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(_modelEvals.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.ModelEvalId).ToList());
     }
 
     public Task<int> UpsertModelVersionAsync(ModelVersionRecord m, CancellationToken ct = default)

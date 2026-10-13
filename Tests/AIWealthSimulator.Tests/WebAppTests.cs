@@ -23,9 +23,19 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         return root;
     });
 
+    /// <summary>Tutor evaluation reports for a base and a fine-tuned model, beside the repository's real reports.</summary>
+    private static readonly Lazy<string> LabReports = new(() =>
+    {
+        var folder = LabFixtures.NewRoot();
+        LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-base", qa: 40, quiz: 25);
+        LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-ft", qa: 80, quiz: 75);
+        return folder;
+    });
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("AiLab:RunFolders:0", LabRuns.Value);
+        builder.UseSetting("AiLab:ExtraReportFolders:0", LabReports.Value);
         builder.UseEnvironment("Development");
         builder.UseSetting("Data:Mode", "Demo");
         builder.UseSetting("Hosting:LocalOnly", "true");
@@ -799,6 +809,9 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Matches(@"Aggressive</span><span class=""num"">\d", predict);    // a probability for each class
         Assert.Contains("Retrieval ranking", evaluations);                  // the repository's real report, docs/ai-eval/rag-retrieval.json
         Assert.Contains("Hybrid + MMR", evaluations);
+        Assert.Contains("Fine-tuned tutor", evaluations);                  // base and fine-tuned, task by task
+        Assert.Matches(@"aiwealth-tutor:0\.5b-base[\s\S]*aiwealth-tutor:0\.5b-ft", evaluations);
+        Assert.Contains("+40.0", evaluations);                             // qa: 80% against 40%
         Assert.Contains("risk-mlp/mlp-test-1", models);
     }
 
