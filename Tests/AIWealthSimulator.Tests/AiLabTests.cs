@@ -73,13 +73,13 @@ public static class LabFixtures
     }
 
     /// <summary>A LoRA run in train_lora.py's shape: train loss every step, validation every second step.</summary>
-    public static string LoraRun(string root, string runId = "lora-test-1", string status = "running", int steps = 4)
+    public static string LoraRun(string root, string runId = "lora-test-1", string status = "running", int steps = 4, string kind = "LoRA")
     {
         var dir = Path.Combine(root, runId);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "run.json"), JsonSerializer.Serialize(new
         {
-            run_id = runId, kind = "LoRA", status, started_at = "2026-10-13T10:00:00+00:00", base_model = "Qwen2.5-0.5B-Instruct",
+            run_id = runId, kind, status, started_at = "2026-10-13T10:00:00+00:00", base_model = "Qwen2.5-0.5B-Instruct",
             last_step = steps, best_valid_loss = 0.5, parameters = new { trainable = 8798208, total = 502830976 },
         }));
         File.WriteAllLines(Path.Combine(dir, "metrics.jsonl"), Enumerable.Range(1, steps).SelectMany(s =>
@@ -106,8 +106,30 @@ public static class LabFixtures
         return file;
     }
 
-    public static ArtifactSync Sync(IAiLabRepository repo, string runsRoot, string reportsFolder) =>
-        new(repo, new ArtifactSyncState(), Options.Create(new AiLabOptions { RunFolders = [runsRoot], ReportsFolder = reportsFolder }),
+    /// <summary>An exported model as export_model.py records it: a base folder, and for a fine-tuned model an adapter and a
+    /// merged folder, then the GGUF and the Ollama model.</summary>
+    public static string Export(string modelsRoot, string name, bool fineTuned)
+    {
+        var dir = Path.Combine(modelsRoot, name.Replace(':', '_'));
+        var baseDir = Path.Combine(modelsRoot, "..", "Qwen2.5-0.5B-Instruct");
+        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(baseDir);
+        File.WriteAllText(Path.Combine(baseDir, "LICENSE"), "                                 Apache License\n                           Version 2.0, January 2004");
+        var adapter = Path.Combine(dir, "..", "adapter-" + name.Replace(':', '_'));
+        if (fineTuned) { Directory.CreateDirectory(adapter); File.WriteAllText(Path.Combine(adapter, "adapter_model.safetensors"), "weights"); }
+        File.WriteAllText(Path.Combine(dir, "export.json"), JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["name"] = name, ["created_at"] = "2026-10-13T19:00:00+00:00", ["base"] = Path.GetFullPath(baseDir),
+            ["adapter"] = fineTuned ? Path.GetFullPath(adapter) : null, ["quantize"] = "q8_0",
+            ["merged"] = fineTuned ? Path.Combine(dir, "merged") : null,
+            ["gguf"] = new { path = Path.Combine(dir, "m-f16.gguf"), bytes = 994_156_544L, sha256 = new string('a', 64), llama_cpp_commit = "abc1234" },
+            ["ollama"] = new { host = "127.0.0.1:11535", model = name, modelfile = Path.Combine(dir, "Modelfile") },
+        }));
+        return dir;
+    }
+
+    public static ArtifactSync Sync(IAiLabRepository repo, string runsRoot, string reportsFolder, string? modelsRoot = null) =>
+        new(repo, new ArtifactSyncState(), Options.Create(new AiLabOptions { RunFolders = [runsRoot], ReportsFolder = reportsFolder, ModelFolders = modelsRoot is null ? [] : [modelsRoot] }),
             new HostingEnvironment { ContentRootPath = Path.GetTempPath() }, NullLogger<ArtifactSync>.Instance);
 }
 
@@ -209,6 +231,36 @@ public class ArtifactSyncTests
         var run = Assert.Single(await store.GetRagEvalRunsAsync());
         Assert.Equal(("rag-v1", new DateTime(2026, 10, 13, 8, 34, 11)), (run.DatasetVersion, run.CreatedAt));
         Assert.Contains("0.65", run.ConfigJson);
+    }
+
+    [Fact]
+    public async Task An_exported_model_is_recorded_as_a_chain_from_the_base_model_to_the_served_ollama_model()
+    {
+        var store = new DemoDataStore();
+        var models = Path.Combine(LabFixtures.NewRoot(), "models");
+        LabFixtures.Export(models, "aiwealth-tutor:0.5b-base", fineTuned: false);
+        LabFixtures.Export(models, "aiwealth-tutor:0.5b-ft", fineTuned: true);
+
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), "none", models).SyncAsync();
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), "none", models).SyncAsync();      // again: upserted, not duplicated
+        var all = await store.GetModelVersionsAsync();
+        ModelVersionRecord Named(string n) => all.Single(m => m.Name == n);
+
+        Assert.Equal(7, all.Count);                     // one shared base; GGUF → Ollama for the base export; adapter → merged → GGUF → Ollama for the fine-tuned one
+        var baseModel = Named("base/Qwen2.5-0.5B-Instruct");
+        Assert.Equal((ModelKinds.BaseModel, "Apache-2.0"), (baseModel.Kind, baseModel.Licence));
+        var adapter = Named("aiwealth-tutor:0.5b-ft/adapter");
+        var merged = Named("aiwealth-tutor:0.5b-ft/merged");
+        var gguf = Named("aiwealth-tutor:0.5b-ft/gguf");
+        var served = Named("aiwealth-tutor:0.5b-ft");
+        Assert.Equal((ModelKinds.LoraAdapter, baseModel.ModelVersionId), (adapter.Kind, adapter.ParentId));
+        Assert.Equal(64, adapter.Sha256!.Length);       // the adapter weights' own hash
+        Assert.Equal((ModelKinds.MergedModel, adapter.ModelVersionId), (merged.Kind, merged.ParentId));
+        Assert.Equal((ModelKinds.Gguf, merged.ModelVersionId, 994_156_544L), (gguf.Kind, gguf.ParentId, gguf.SizeBytes!.Value));
+        Assert.Contains("abc1234", gguf.Notes);
+        Assert.Equal((ModelKinds.OllamaModel, gguf.ModelVersionId), (served.Kind, served.ParentId));
+        Assert.Equal(Named("aiwealth-tutor:0.5b-base/gguf").ModelVersionId, Named("aiwealth-tutor:0.5b-base").ParentId);
+        Assert.Equal(baseModel.ModelVersionId, Named("aiwealth-tutor:0.5b-base/gguf").ParentId);
     }
 
     [Fact]

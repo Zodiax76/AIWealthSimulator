@@ -33,7 +33,7 @@
 <div class="page-head">
     <div>
         <p class="eyebrow mb-1"><a href="/AiLab/Training">Training runs</a> · <code>@r.RunId</code></p>
-        <h1 class="page-title mb-0">@(isMlp ? "MLP risk classifier" : "LoRA fine-tuning") · @(r.BaseModel ?? "")</h1>
+        <h1 class="page-title mb-0">@(isMlp ? "MLP risk classifier" : TrainingKinds.Label(r)) · @(r.BaseModel ?? "")</h1>
         <p class="lead">@r.Status · started @Ui.When(r.StartedAt)@(r.FinishedAt is { } f ? " · finished " + Ui.When(f) : "") · @Model.Metrics.Count logged values · <code class="small">@r.RunFolder</code></p>
     </div>
 </div>

@@ -145,6 +145,16 @@ that repeats a PAN; and the trace rows written for each.
 
 ## 4. Requirement C: fine-tuning and serving
 
+> **Revised on 13 Oct 2026 (the owner's decision).** The tutor is fine-tuned with **QLoRA on Qwen2.5-3B-Instruct on a
+> free cloud T4 GPU (Kaggle, Unsloth, loss on the assistant's tokens only)**, not with LoRA on the CPU. The brief names
+> QLoRA, which needs CUDA; the GT 710 can't run it, and the CPU pilot below (46 s per optimiser step for 0.5B) showed
+> local training would be slow and limited to a 0.5B model. Everything else stands: the dataset is `tutor-ds-v1`
+> (train 924 / valid 74 / test 140 after the app's own checks dropped the items it would reject), training writes
+> `run.json` and `metrics.jsonl` in the same shape (kind "QLoRA"), and the model is **served locally** by the project's
+> Ollama as `aiwealth-tutor:3b-ft` (Q4_K_M GGUF). Its baseline is the stock `qwen2.5:3b` on the same Ollama (same
+> quantisation and chat template). The evaluation is `Eval --tutor-eval`, which scores both models with the app's own
+> validators. Fine-tuning is documented in ADR-014. The original CPU plan follows, kept as the measured reason.
+
 **Base model.** Qwen2.5-0.5B-Instruct (Apache-2.0, chat template with tool support, supported by llama.cpp's converter and
 by Ollama). Qwen2.5-1.5B-Instruct is a second run only if the pilot (§7) says one epoch finishes in a reasonable time.
 Gemma models were considered and not chosen: Gemma's licence carries use restrictions and the 1B model is the only one
@@ -300,8 +310,8 @@ Long CPU jobs (embedding the corpus, training, evaluations) run in the backgroun
 
 ## 10. Not yet verifiable
 
-- Whether a 0.5B model learns the citation schema and Socratic style well enough to beat the base model. Only the
-  evaluation can say.
+- Whether the fine-tuned 3B tutor learns the citation schema and Socratic style well enough to beat the stock
+  `qwen2.5:3b`. Only the evaluation can say.
 - How long a full training run takes; the pilot gives an estimate, the real run gives the number.
 - Whether 1.5B fits in the time available.
 - GGUF conversion of the merged model with the pinned llama.cpp release, and Ollama 0.34.3 importing it with the right

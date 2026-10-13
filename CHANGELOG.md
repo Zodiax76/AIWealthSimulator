@@ -3,8 +3,8 @@
 ## [2.0.0] - Unreleased
 
 The AI engineering brief (the "FINAL MASTER PROMPT" in the roadmap document): retrieval with checked citations, an
-explicit AI hook pipeline with stored traces, an AI Laboratory, and local fine-tuning (built in a second session on the
-`finetune` branch). Design and measurements: `docs/ai-platform/02-STAGE2-DESIGN.md`; ADR-012 and ADR-013.
+explicit AI hook pipeline with stored traces, an AI Laboratory, and a fine-tuned tutor (QLoRA on a free cloud GPU, served
+locally; built in a second session on the `finetune` branch). Design and measurements: `docs/ai-platform/02-STAGE2-DESIGN.md`; ADR-012 and ADR-013.
 
 ### Added
 - **Knowledge base and RAG** (`KnowledgeBase/`, `Services/Rag`, script `06_AiPlatform.sql`): eleven documents written
@@ -26,7 +26,9 @@ explicit AI hook pipeline with stored traces, an AI Laboratory, and local fine-t
   a quiz's answer must be backed by a passage, and a tutor reply must be a single question.
 - **AI Laboratory** (admins): overview, knowledge base (documents, versions, chunks, upload, re-index), retrieval tester
   (every candidate with its scores and why it was kept or dropped), pipeline traces, evaluations, training runs with
-  their real loss curves, the risk classifier, and models (what Ollama serves and every recorded artifact).
+  their real loss curves (LoRA, QLoRA and the classifier), the risk classifier, models (what Ollama serves, and each
+  exported model's chain from base model to adapter, merged model, GGUF and Ollama model), and the tutor evaluated against
+  its base model task by task.
 - **MLP risk classifier** (`LocalAI/ml/train_risk_mlp.py`, `Services/AiLab/RiskMlp.cs`): a small PyTorch network
   trained on synthetic investors, exported as weights and run in C#; first run 95.1% test accuracy against the
   questionnaire rule's 87.2%. Experimental and separate from the language models.

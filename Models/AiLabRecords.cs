@@ -44,6 +44,16 @@ public class RagEvalRecord
 }
 
 /// <summary>A model artifact (dbo.ModelVersions): base model, adapter, merged model, GGUF, served model, classifier or embedder.</summary>
+public static class TrainingKinds
+{
+    /// <summary>How a run is named on the lab's pages: the database keeps LoRA or MLP; run.json can say QLoRA (LoRA on a
+    /// 4-bit base, trained on a GPU), which the pages show as such.</summary>
+    public static string Label(TrainingRunRecord run) =>
+        run.Kind == "MLP" ? "MLP classifier"
+        : System.Text.Json.Nodes.JsonNode.Parse(run.ConfigJson) is System.Text.Json.Nodes.JsonObject o && (string?)o["kind"] == "QLoRA" ? "QLoRA fine-tuning"
+        : "LoRA fine-tuning";
+}
+
 public class ModelVersionRecord
 {
     public int ModelVersionId { get; set; }

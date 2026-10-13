@@ -20,6 +20,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         LabFixtures.MlpRun(root);
         LabFixtures.Mlp7Run(root);
         LabFixtures.LoraRun(root, status: "completed", steps: 6);
+        LabFixtures.LoraRun(root, "qlora-test-1", status: "completed", steps: 6, kind: "QLoRA");   // trained on a cloud GPU
         return root;
     });
 
@@ -804,6 +805,8 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Contains("90.0%", mlp);
         Assert.Contains("data-chart", mlp);
         Assert.Contains("LoRA fine-tuning", lora);
+        Assert.Contains("QLoRA fine-tuning", training);                    // a QLoRA run is named as one
+        Assert.Contains("QLoRA fine-tuning", WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Run/qlora-test-1")));
         Assert.Contains("8798208", lora);                                  // the trainer's own parameter count, from run.json
         Assert.Contains("2026-10-13T10:00:00+00:00", lora);                // run.json's own characters, not "+00:00"
         Assert.Matches(@"Aggressive</span><span class=""num"">\d", predict);    // a probability for each class

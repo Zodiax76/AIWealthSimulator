@@ -47,12 +47,13 @@
     {
         <div class="table-scroll">
             <table class="table table-app">
-                <thead><tr><th>Name</th><th>Kind</th><th>Base</th><th class="num">Size</th><th>SHA-256</th><th>Licence</th><th>Notes</th></tr></thead>
+                <thead><tr><th>Name</th><th>Kind</th><th>Made from</th><th class="num">Size</th><th>SHA-256</th><th>Licence</th><th>Notes</th></tr></thead>
                 <tbody>
                     @foreach (var v in Model.Versions)
                     {
-                        <tr><td><code>@v.Name</code></td><td><span class="pill muted no-dot">@v.Kind</span></td><td class="small">@v.BaseModel</td><td class="num small">@Size(v.SizeBytes)</td>
-                            <td><code class="small">@(v.Sha256?[..12])…</code></td><td class="small">@v.Licence</td><td class="small text-ink-2">@v.Notes</td></tr>
+                        var from = Model.Versions.FirstOrDefault(p => p.ModelVersionId == v.ParentId)?.Name ?? v.BaseModel;
+                        <tr><td><code>@v.Name</code></td><td><span class="pill muted no-dot">@v.Kind</span></td><td class="small">@from</td><td class="num small">@Size(v.SizeBytes)</td>
+                            <td>@if (v.Sha256 is { } sha) { <code class="small">@sha[..12]…</code> }</td><td class="small">@v.Licence</td><td class="small text-ink-2">@v.Notes</td></tr>
                     }
                 </tbody>
             </table>

@@ -20,6 +20,8 @@ public class AiLabOptions
     public string ReportsFolder { get; set; } = "docs/ai-eval";
     /// <summary>More folders of reports to import, read after <see cref="ReportsFolder"/>.</summary>
     public string[] ExtraReportFolders { get; set; } = [];
+    /// <summary>Folders of exported models (one folder per Ollama model, each with the export.json export_model.py writes).</summary>
+    public string[] ModelFolders { get; set; } = ["../AIWealthSimulator-env/ai-platform/models"];
     /// <summary>The Python that trains the MLP classifier (the training venv beside the repository).</summary>
     public string PythonPath { get; set; } = "../AIWealthSimulator-env/train-venv/Scripts/python.exe";
     public string MlpScript { get; set; } = "LocalAI/ml/train_risk_mlp.py";
@@ -52,6 +54,19 @@ public sealed class ArtifactSync(IAiLabRepository lab, ArtifactSyncState state, 
                 }
             }
 
+        // Exports before evaluations, so an evaluation of a served model links to its model version.
+        foreach (var root in _o.ModelFolders.Select(Resolve).Where(Directory.Exists))
+            foreach (var dir in Directory.EnumerateDirectories(root))
+            {
+                var export = Path.Combine(dir, "export.json");
+                if (!File.Exists(export) || !Changed(export)) continue;
+                try { await ImportExportAsync(export, ct); }
+                catch (Exception ex) when (ex is JsonException or IOException or InvalidOperationException or FormatException)
+                {
+                    logger.LogWarning(ex, "Couldn't import the model export {File}", export);
+                }
+            }
+
         foreach (var reports in new[] { _o.ReportsFolder }.Concat(_o.ExtraReportFolders).Select(Resolve).Where(Directory.Exists).Distinct())
             foreach (var file in Directory.EnumerateFiles(reports, "*.json"))
             {
@@ -67,6 +82,59 @@ public sealed class ArtifactSync(IAiLabRepository lab, ArtifactSyncState state, 
                     logger.LogWarning(ex, "Couldn't import the evaluation report {File}", file);
                 }
             }
+    }
+
+    /// <summary>
+    /// An exported model (export_model.py's export.json) becomes a chain of model versions, each pointing at its parent:
+    /// the base model folder, the LoRA adapter and the merged model (fine-tuned only), the GGUF, and the Ollama model
+    /// under its served name, so an evaluation of that name links to it. Files stay where they are; only paths, sizes and
+    /// hashes are stored.
+    /// </summary>
+    private async Task ImportExportAsync(string file, CancellationToken ct)
+    {
+        var e = JsonNode.Parse(await File.ReadAllTextAsync(file, ct))!.AsObject();
+        var name = (string)e["name"]!;
+        var created = DateTimeOffset.Parse((string)e["created_at"]!, CultureInfo.InvariantCulture).UtcDateTime;
+        var basePath = (string)e["base"]!;
+        var baseName = "base/" + Path.GetFileName(basePath.TrimEnd('\\', '/'));
+
+        async Task<int> Add(string n, string kind, int? parent, string? path, string? sha = null, long? size = null, string? licence = null, string? notes = null) =>
+            await lab.UpsertModelVersionAsync(new ModelVersionRecord
+            {
+                Name = n, Kind = kind, BaseModel = baseName[5..], ParentId = parent, ArtifactPath = path, Sha256 = sha, SizeBytes = size,
+                Licence = licence, Notes = notes, CreatedAt = created,
+            }, ct);
+
+        var parent = await Add(baseName, ModelKinds.BaseModel, null, basePath, licence: Licence(basePath), notes: "Base model folder, never modified.");
+        if ((string?)e["adapter"] is { } adapter)
+        {
+            var weights = Path.Combine(adapter, "adapter_model.safetensors");
+            parent = await Add(name + "/adapter", ModelKinds.LoraAdapter, parent, adapter, File.Exists(weights) ? await Sha256Async(weights, ct) : null,
+                File.Exists(weights) ? new FileInfo(weights).Length : null, notes: "LoRA adapter with the lowest validation loss.");
+            if ((string?)e["merged"] is { } merged)
+                parent = await Add(name + "/merged", ModelKinds.MergedModel, parent, merged,
+                    notes: "Base and adapter merged (PEFT merge_and_unload)" + ((e["versions"] as JsonObject)?.ToJsonString() is { } v ? ": " + v : "."));
+        }
+        var gguf = e["gguf"]!;
+        parent = await Add(name + "/gguf", ModelKinds.Gguf, parent, (string?)gguf["path"], (string?)gguf["sha256"], (long?)gguf["bytes"],
+            notes: $"f16 GGUF from llama.cpp convert_hf_to_gguf.py (commit {(string?)gguf["llama_cpp_commit"]}).");
+        await Add(name, ModelKinds.OllamaModel, parent, (string?)e["ollama"]?["modelfile"],
+            notes: $"Served by the project Ollama ({(string?)e["ollama"]?["host"]}), quantised {(string?)e["quantize"]}.");
+    }
+
+    /// <summary>The base model's licence when its folder says (an Apache or MIT LICENSE file), otherwise unknown.</summary>
+    private static string? Licence(string folder)
+    {
+        var file = Path.Combine(folder, "LICENSE");
+        if (!File.Exists(file)) return null;
+        var head = string.Concat(File.ReadLines(file).Take(5));
+        return head.Contains("Apache License", StringComparison.Ordinal) ? "Apache-2.0" : head.Contains("MIT License", StringComparison.Ordinal) ? "MIT" : null;
+    }
+
+    private static async Task<string> Sha256Async(string file, CancellationToken ct)
+    {
+        await using var stream = File.OpenRead(file);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     }
 
     /// <summary>A tutor evaluation (Eval --tutor-eval): one model scored on the held-out split of the tutor dataset.</summary>

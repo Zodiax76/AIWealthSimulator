@@ -6,7 +6,7 @@
     <div>
         <p class="eyebrow mb-1">AI Laboratory</p>
         <h1 class="page-title mb-0">Training runs</h1>
-        <p class="lead">LoRA fine-tuning of the language model and the experimental MLP risk classifier. Each row is imported from the run folder the trainer wrote; the losses are the ones it logged.</p>
+        <p class="lead">LoRA and QLoRA fine-tuning of the language model and the experimental MLP risk classifier. Each row is imported from the run folder the trainer wrote; the losses are the ones it logged.</p>
     </div>
 </div>
 <partial name="_AiLabNav" model='"training"' />
@@ -29,7 +29,7 @@
                             {
                                 <tr>
                                     <td><a href="/AiLab/Run/@r.RunId" class="fw-semibold text-decoration-none"><code>@r.RunId</code></a></td>
-                                    <td><span class="pill @(r.Kind == "LoRA" ? "accent" : "info")">@(r.Kind == "LoRA" ? "LoRA fine-tuning" : "MLP classifier")</span></td>
+                                    <td><span class="pill @(r.Kind == "LoRA" ? "accent" : "info")">@TrainingKinds.Label(r)</span></td>
                                     <td class="small">@(r.BaseModel ?? "—")</td>
                                     <td><span class="pill @(r.Status switch { "completed" => "good", "running" => "info", "failed" => "bad", _ => "muted" })">@r.Status</span></td>
                                     <td class="num">@(r.Steps?.ToString() ?? "—")</td>
@@ -56,7 +56,7 @@
                 </div>
                 <button class="btn btn-primary w-100" type="submit" disabled="@Model.TrainerRunning"><i class="bi bi-play-fill"></i><span>@(Model.TrainerRunning ? "Training…" : "Start training")</span></button>
             </form>
-            <p class="small text-muted-2 mt-3 mb-0">A small neural network (PyTorch, CPU) learns synthetic investors' risk profiles from their questionnaire answers, age and income band, with early stopping on the validation loss. It is separate from the language model and experimental: the app's risk profile still comes from the questionnaire. LoRA fine-tuning takes hours and runs from <code>LocalAI/train</code>.</p>
+            <p class="small text-muted-2 mt-3 mb-0">A small neural network (PyTorch, CPU) learns synthetic investors' risk profiles from their questionnaire answers, age and income band, with early stopping on the validation loss. It is separate from the language model and experimental: the app's risk profile still comes from the questionnaire. Fine-tuning the tutor takes a GPU (QLoRA on a free cloud T4); its run folder is copied here afterwards and its model is served by the project's own Ollama.</p>
         </section>
     </div>
 </div>
