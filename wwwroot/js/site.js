@@ -102,7 +102,7 @@ function startChat(root, isDrawer) {
     }
     html += `<p class="ai-limit"><i class="bi bi-info-circle"></i> <strong>Important limitation:</strong> synthetic data and the simulator's own calculations. For learning, not investment advice.` +
       (reply.outcome === "Blocked" ? " Stopped by the app's checks before any model was asked."
-        : reply.outcome === "Abstained" && reply.source !== "local" ? " No model was asked: the knowledge base had nothing close enough to the question."
+        : reply.outcome === "Abstained" && reply.source !== "local" ? " No model was asked."
         : reply.source === "local" ? ` Answered on this PC by ${escapeHtml(reply.model || "AIWealth Advisor")}.` : " Answered by the rule-based mock mode.") + "</p>";
     el.querySelector(".body").innerHTML = html;
     log.scrollTop = log.scrollHeight;
