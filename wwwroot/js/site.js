@@ -3,13 +3,11 @@
 const AIW = window.AIW || {};
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// ------------------------------------------------------------------ AI assistant (drawer or page panel)
-(() => {
-  const root = document.getElementById("copilot");
-  if (!root) return;
-
-  const log = document.getElementById("copilotLog");
-  const input = document.getElementById("copilotInput");
+// ------------------------------------------------------------------ AI chats: the copilot drawer and the learning assistant
+// Each chat panel works the same way; the drawer (#copilot) also answers "Ask AI" buttons anywhere on the page.
+function startChat(root, isDrawer) {
+  const log = root.querySelector(".copilot-log");
+  const input = root.querySelector("textarea");
   const token = root.querySelector('input[name="__RequestVerificationToken"]').value;
   const history = [];
   let busy = false;
@@ -107,9 +105,9 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
   }
 
   const ask = question => run(question, root.dataset.askUrl, { question, history: history.slice(-12) });
-  AIW.ask = ask;
+  if (isDrawer) AIW.ask = ask;
 
-  root.querySelector("[data-copilot-insights]").addEventListener("click", () => run("Review my portfolio", root.dataset.insightsUrl));
+  root.querySelector("[data-copilot-insights]")?.addEventListener("click", () => run("Review my portfolio", root.dataset.insightsUrl));
   root.querySelectorAll("[data-copilot-ask]").forEach(b => b.addEventListener("click", () => ask(b.textContent.trim())));
   root.querySelector("[data-copilot-form]").addEventListener("submit", e => {
     e.preventDefault();
@@ -122,6 +120,7 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); root.querySelector("[data-copilot-form]").requestSubmit(); }
   });
 
+  if (!isDrawer) return;
   // "Ask AI" anywhere: open the drawer; with data-ask-ai="a question", ask it straight away;
   // data-ask-ai-insights runs "Explain my portfolio".
   const drawer = document.getElementById("aiDrawer");
@@ -134,7 +133,9 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     else if (b.dataset.askAi) ask(b.dataset.askAi);
     else setTimeout(() => input.focus(), 250);
   });
-})();
+}
+if (document.getElementById("copilot")) startChat(document.getElementById("copilot"), true);
+document.querySelectorAll("[data-ai-chat]").forEach(el => startChat(el, false));
 
 // ------------------------------------------------------------------ hide amounts (the eye in the top bar)
 (() => {

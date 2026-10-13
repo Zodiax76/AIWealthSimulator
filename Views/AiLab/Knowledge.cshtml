@@ -1,0 +1,89 @@
+@model AiLabKnowledgeViewModel
+@{
+    ViewData["Title"] = "Knowledge base";
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Laboratory</p>
+        <h1 class="page-title mb-0">Knowledge base</h1>
+        <p class="lead">The documents the learning assistant may cite. Each is validated, split into chunks, scanned for prompt injection and embedded; a changed file becomes a new version.</p>
+    </div>
+    <form action="/AiLab/Reindex" method="post">
+        @Html.AntiForgeryToken()
+        <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat"></i><span>Re-index the folder</span></button>
+    </form>
+</div>
+<partial name="_AiLabNav" model='"knowledge"' />
+
+<div class="row g-3 mb-3">
+    <div class="col-xl-8">
+        <section class="panel h-100" aria-labelledby="docsTitle">
+            <div class="panel-head"><h2 id="docsTitle">Documents</h2><span class="sub">@Model.Documents.Count(d => d.IsActive) searchable, from <code>@Model.KnowledgeFolder/</code> and uploads</span></div>
+            @if (Model.Documents.Count == 0)
+            {
+                <partial name="_EmptyState" model='new EmptyState("journal-text", "No documents yet", "Re-index the folder or add a file.")' />
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="table table-app">
+                        <thead><tr><th>Document</th><th>Type</th><th>Category</th><th class="num">Version</th><th class="num">Chunks</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in Model.Documents)
+                            {
+                                <tr>
+                                    <td><a href="/AiLab/Document/@d.DocumentId" class="fw-semibold text-decoration-none">@d.Title</a><span class="sub-line"><code>@d.DocKey</code></span></td>
+                                    <td class="small text-uppercase">@d.SourceType</td>
+                                    <td class="small">@(d.Category ?? "—")</td>
+                                    <td class="num">@(d.CurrentVersionNo == 0 ? "—" : "v" + d.CurrentVersionNo)</td>
+                                    <td class="num">@d.ChunkCount</td>
+                                    <td><span class="pill @(d.IsActive ? "good" : "muted")">@(d.IsActive ? "Searchable" : "Removed")</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="uploadTitle">
+            <div class="panel-head"><h2 id="uploadTitle">Add a document</h2></div>
+            <form action="/AiLab/Upload" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="mb-2"><label class="form-label small" for="file">Markdown, text, HTML or PDF, up to 5 MB</label>
+                    <input class="form-control" type="file" id="file" name="file" accept=".md,.txt,.html,.htm,.pdf" required /></div>
+                <div class="mb-3"><label class="form-label small" for="category">Category</label>
+                    <input class="form-control" id="category" name="category" maxlength="40" placeholder="uploads" /></div>
+                <button class="btn btn-outline-primary w-100" type="submit"><i class="bi bi-upload"></i><span>Add and index</span></button>
+            </form>
+            <p class="small text-muted-2 mt-3 mb-0">Uploaded text is untrusted: it is checked like any other document, a passage that tries to give instructions is flagged, and the model is told that sources are reference text, not instructions.</p>
+        </section>
+    </div>
+</div>
+
+<section class="panel" aria-labelledby="runsTitle">
+    <div class="panel-head"><h2 id="runsTitle">Ingestion runs</h2><span class="sub">Latest first</span></div>
+    @if (Model.Runs.Count == 0)
+    {
+        <p class="text-muted-2 mb-0">No runs yet.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table table-app">
+                <thead><tr><th>Started</th><th>By</th><th class="num">Files</th><th class="num">Added</th><th class="num">Updated</th><th class="num">Unchanged</th><th class="num">Removed</th><th class="num">Failed</th><th class="num">Embedded</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Runs)
+                    {
+                        <tr>
+                            <td class="small text-nowrap">@Ui.When(r.StartedAt)</td><td class="small">@r.Trigger</td><td class="num">@r.Seen</td><td class="num">@r.Added</td>
+                            <td class="num">@r.Updated</td><td class="num">@r.Unchanged</td><td class="num">@r.Removed</td>
+                            <td class="num @(r.Failed > 0 ? "loss" : "")">@r.Failed</td><td class="num">@r.ChunksEmbedded</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

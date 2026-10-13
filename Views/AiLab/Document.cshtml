@@ -1,0 +1,60 @@
+@model AiLabDocumentViewModel
+@{
+    var d = Model.Document;
+    ViewData["Title"] = d.Title;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1"><a href="/AiLab/Knowledge">Knowledge base</a> · <code>@d.DocKey</code></p>
+        <h1 class="page-title mb-0">@d.Title</h1>
+        <p class="lead">@d.SourceType.ToUpperInvariant() · @(d.Category ?? "no category") · @(d.CurrentVersionNo == 0 ? "never indexed" : $"version {d.CurrentVersionNo}, {d.ChunkCount} chunks") · @(d.IsActive ? "searchable" : "removed")</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"knowledge"' />
+
+<section class="panel mb-3" aria-labelledby="versionsTitle">
+    <div class="panel-head"><h2 id="versionsTitle">Versions</h2><span class="sub">A new SHA-256 means a new version</span></div>
+    <div class="table-scroll">
+        <table class="table table-app">
+            <thead><tr><th>Version</th><th>Status</th><th>Indexed</th><th>File</th><th class="num">Size</th><th class="num">Chunks</th><th>SHA-256</th></tr></thead>
+            <tbody>
+                @foreach (var v in Model.Versions)
+                {
+                    <tr>
+                        <td>v@(v.VersionNo)</td>
+                        <td><span class="pill @(v.Status == IngestionStatuses.Indexed ? "good" : v.Status == IngestionStatuses.Failed ? "bad" : "muted")">@v.Status</span>@if (v.Error is { } e) { <span class="sub-line small loss">@e</span> }</td>
+                        <td class="small text-nowrap">@Ui.When(v.IngestedAt)</td>
+                        <td class="small">@v.FileName</td>
+                        <td class="num small">@((v.SizeBytes / 1024.0).ToString("0.0")) KB</td>
+                        <td class="num">@v.ChunkCount</td>
+                        <td><code class="small">@v.ContentHash[..12]…</code></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel" aria-labelledby="chunksTitle">
+    <div class="panel-head"><h2 id="chunksTitle">Chunks of the current version</h2><span class="sub">What retrieval searches and what a citation points to</span></div>
+    @if (Model.Chunks.Count == 0)
+    {
+        <p class="text-muted-2 mb-0">No chunks: this document has no indexed version.</p>
+    }
+    else
+    {
+        <ol class="chunk-list">
+            @foreach (var c in Model.Chunks)
+            {
+                <li id="chunk-@c.ChunkId">
+                    <div class="chunk-head">
+                        <span class="fw-semibold">Chunk @c.ChunkId</span>
+                        <span class="text-muted-2 small">@(c.Section ?? "—")@(c.PageNumber is { } p ? $" · page {p}" : "") · @c.TokenCount words · @(c.Embedding is null ? "not embedded" : $"{c.EmbeddingModel}, {c.Embedding.Length} dims")</span>
+                        @if (c.InjectionFlag) { <span class="pill bad">Flagged: possible injection</span> }
+                    </div>
+                    <p class="mb-0 small">@c.Text</p>
+                </li>
+            }
+        </ol>
+    }
+</section>

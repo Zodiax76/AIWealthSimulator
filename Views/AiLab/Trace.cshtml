@@ -1,0 +1,47 @@
+@model AiTrace
+@{
+    ViewData["Title"] = "Trace";
+    static (string Icon, string Tone) Mark(string outcome) => outcome switch
+    {
+        "Passed" => ("check-circle-fill", "good"), "Modified" => ("pencil-fill", "info"), "Blocked" => ("x-octagon-fill", "bad"), _ => ("dash-circle", "muted"),
+    };
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1"><a href="/AiLab/Traces">Pipeline traces</a> · <code>@Model.TraceId</code></p>
+        <h1 class="page-title mb-0">@Model.Feature · @(Model.Route ?? "no route")</h1>
+        <p class="lead">@Ui.When(Model.CreatedAt) · @Model.Outcome · @Model.DurationMs ms@(Model.ModelName is { } m ? " · " + m : "")@(Model.ClientId is { } c ? $" · client {c}" : "")</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"traces"' />
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <section class="panel" aria-labelledby="stagesTitle">
+            <div class="panel-head"><h2 id="stagesTitle">Stages</h2><span class="sub">In the order they ran</span></div>
+            <ol class="stage-list">
+                @foreach (var s in Model.Stages)
+                {
+                    var (icon, tone) = Mark(s.Outcome);
+                    <li class="@tone">
+                        <span class="stage-icon" aria-hidden="true"><i class="bi bi-@icon"></i></span>
+                        <div>
+                            <div class="d-flex flex-wrap gap-2 align-items-baseline"><strong>@s.HookName</strong><span class="small text-muted-2">@s.Stage · @s.DurationMs ms</span><span class="pill @tone">@s.Outcome</span></div>
+                            @if (s.Detail is { } d) { <div class="small text-ink-2 stage-detail">@d</div> }
+                        </div>
+                    </li>
+                }
+            </ol>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="panel mb-3" aria-labelledby="qTitle">
+            <div class="panel-head"><h2 id="qTitle">Question, as stored</h2></div>
+            <p class="mb-0">@(Model.Question ?? "—")</p>
+        </section>
+        <section class="panel" aria-labelledby="aTitle">
+            <div class="panel-head"><h2 id="aTitle">Answer shown</h2></div>
+            <p class="mb-0 small" style="white-space: pre-line">@(Model.Answer ?? "—")</p>
+        </section>
+    </div>
+</div>

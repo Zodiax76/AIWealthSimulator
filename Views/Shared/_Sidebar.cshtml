@@ -18,6 +18,13 @@
             [
                 new("Reports", "bar-chart-line", "/Reports/Admin", Is("Reports")),
             ]),
+            ("AI Laboratory",
+            [
+                new("Overview", "cpu", "/AiLab", Is("AiLab", "Index")),
+                new("Knowledge base", "journal-text", "/AiLab/Knowledge", Is("AiLab", "Knowledge", "Document")),
+                new("Retrieval tester", "search", "/AiLab/Retrieval", Is("AiLab", "Retrieval")),
+                new("Pipeline traces", "diagram-3", "/AiLab/Traces", Is("AiLab", "Traces", "Trace")),
+            ]),
         ]
         :
         [
@@ -25,6 +32,7 @@
             [
                 new("Dashboard", "grid-1x2", "/Client/Dashboard", Is("Client")),
                 new("AI insights", "stars", "/Investment/Insights", Is("Investment", "Insights")),
+                new("Learning assistant", "mortarboard", "/Learn", Is("Learn")),
                 new("AI suggestions", "magic", "/Investment/Suggestions", Is("Investment", "Suggestions")),
             ]),
             ("Invest",

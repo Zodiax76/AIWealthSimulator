@@ -1,0 +1,17 @@
+@* The AI Laboratory's tabs. Each page reads only stored results or runs the real component. *@
+@model string
+@{
+    var tabs = new (string Key, string Title, string Icon, string Url)[]
+    {
+        ("index", "Overview", "speedometer2", "/AiLab"),
+        ("knowledge", "Knowledge base", "journal-text", "/AiLab/Knowledge"),
+        ("retrieval", "Retrieval tester", "search", "/AiLab/Retrieval"),
+        ("traces", "Pipeline traces", "diagram-3", "/AiLab/Traces"),
+    };
+}
+<nav class="tabs" aria-label="AI Laboratory">
+    @foreach (var t in tabs)
+    {
+        <a href="@t.Url" class="@(t.Key == Model ? "active" : "")" aria-current="@(t.Key == Model ? "page" : null)"><i class="bi bi-@t.Icon" aria-hidden="true"></i> @t.Title</a>
+    }
+</nav>
