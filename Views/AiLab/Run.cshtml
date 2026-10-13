@@ -113,6 +113,7 @@
 }
 
 <section class="panel" aria-labelledby="cfgTitle">
-    <div class="panel-head"><h2 id="cfgTitle">run.json</h2><span class="sub">Exactly as the trainer wrote it</span></div>
-    <pre class="small mb-0 code-block">@info.ToJsonString(new JsonSerializerOptions { WriteIndented = true })</pre>
+    <div class="panel-head"><h2 id="cfgTitle">run.json</h2><span class="sub">The trainer's own record, re-indented</span></div>
+    @* Relaxed escaping keeps "+" and quotes as the trainer wrote them; Razor still HTML-encodes the text. *@
+    <pre class="small mb-0 code-block">@info.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })</pre>
 </section>

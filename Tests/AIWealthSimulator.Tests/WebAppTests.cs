@@ -772,6 +772,7 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Contains("data-chart", mlp);
         Assert.Contains("LoRA fine-tuning", lora);
         Assert.Contains("8798208", lora);                                  // the trainer's own parameter count, from run.json
+        Assert.Contains("2026-10-13T10:00:00+00:00", lora);                // run.json's own characters, not "+00:00"
         Assert.Matches(@"Aggressive</span><span class=""num"">\d", predict);    // a probability for each class
         Assert.Contains("Retrieval ranking", evaluations);                  // the repository's real report, docs/ai-eval/rag-retrieval.json
         Assert.Contains("Hybrid + MMR", evaluations);

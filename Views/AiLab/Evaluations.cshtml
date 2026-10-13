@@ -32,7 +32,7 @@ else
         var cfg = rep["config"];
         <div class="kpi-row mb-3">
             <div class="kpi kpi-primary"><div class="label">Questions</div><div class="value num">@rep["datasetVersion"]</div><div class="note">@rep["corpus"]?["chunks"] chunks from @rep["corpus"]?["files"] files</div></div>
-            <div class="kpi"><div class="label">Evidence floor (dev)</div><div class="value num">@D(cfg?["chosenFloor"]).ToString("0.000")</div><div class="note">configured @D(cfg?["configuredFloor"]).ToString("0.00")</div></div>
+            <div class="kpi"><div class="label">Evidence floor (dev)</div><div class="value num">@D(cfg?["chosenFloor"]).ToString("0.000")</div><div class="note">the app's setting when this ran: @D(cfg?["configuredFloor"]).ToString("0.00")</div></div>
             <div class="kpi"><div class="label">Test: answerable kept</div><div class="value num">@D(rep["floorOnTest"]?["answerableWithEvidence"]).ToString("P0")</div><div class="note">had a relevant passage after the floor</div></div>
             <div class="kpi"><div class="label">Test: unanswerable rejected</div><div class="value num">@D(rep["floorOnTest"]?["unanswerableWithout"]).ToString("P0")</div><div class="note">left with no evidence</div></div>
         </div>
