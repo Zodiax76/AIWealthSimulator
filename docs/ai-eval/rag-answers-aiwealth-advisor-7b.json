@@ -1,0 +1,811 @@
+{
+  "datasetVersion": "rag-v1",
+  "runAt": "2026-10-13T14:51:08.2507672+05:30",
+  "embeddingModel": "nomic-embed-text",
+  "k": 4,
+  "corpus": {
+    "files": 11,
+    "chunks": 62,
+    "ingestSeconds": 9.4
+  },
+  "config": {
+    "chunkWords": 220,
+    "overlapWords": 40,
+    "candidatePool": 20,
+    "rrfK": 60,
+    "mmrLambda": 0.7,
+    "configuredFloor": 0.55,
+    "chosenFloor": 0.65
+  },
+  "ranking": [
+    {
+      "mode": "Vector only",
+      "questions": 33,
+      "hitAtK": 0.9090909090909091,
+      "recallAtK": 0.9090909090909091,
+      "precisionAtK": 0.22727272727272727,
+      "mrr": 0.9090909090909091,
+      "ndcgAtK": 0.9090909090909091,
+      "medianMs": 40
+    },
+    {
+      "mode": "BM25 only",
+      "questions": 33,
+      "hitAtK": 0.9090909090909091,
+      "recallAtK": 0.9090909090909091,
+      "precisionAtK": 0.22727272727272727,
+      "mrr": 0.7904040404040403,
+      "ndcgAtK": 0.8207674341191116,
+      "medianMs": 3
+    },
+    {
+      "mode": "Hybrid (RRF)",
+      "questions": 33,
+      "hitAtK": 1,
+      "recallAtK": 1,
+      "precisionAtK": 0.25,
+      "mrr": 0.8989898989898989,
+      "ndcgAtK": 0.9249611822510858,
+      "medianMs": 43
+    },
+    {
+      "mode": "Hybrid \u002B MMR",
+      "questions": 33,
+      "hitAtK": 1,
+      "recallAtK": 1,
+      "precisionAtK": 0.25,
+      "mrr": 0.8939393939393939,
+      "ndcgAtK": 0.9207597615282612,
+      "medianMs": 41
+    }
+  ],
+  "floorSweepDev": [
+    {
+      "floor": 0.4,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.425,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.45,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.475,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.5,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.525,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.55,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.575,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.6,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.625,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 1,
+      "balanced": 0.9090909090909092
+    },
+    {
+      "floor": 0.65,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 1,
+      "balanced": 0.9090909090909092
+    },
+    {
+      "floor": 0.675,
+      "answerableWithEvidence": 0.7272727272727273,
+      "unanswerableWithout": 1,
+      "balanced": 0.8636363636363636
+    },
+    {
+      "floor": 0.7,
+      "answerableWithEvidence": 0.6363636363636364,
+      "unanswerableWithout": 1,
+      "balanced": 0.8181818181818181
+    },
+    {
+      "floor": 0.725,
+      "answerableWithEvidence": 0.45454545454545453,
+      "unanswerableWithout": 1,
+      "balanced": 0.7272727272727273
+    },
+    {
+      "floor": 0.75,
+      "answerableWithEvidence": 0.2727272727272727,
+      "unanswerableWithout": 1,
+      "balanced": 0.6363636363636364
+    },
+    {
+      "floor": 0.775,
+      "answerableWithEvidence": 0.09090909090909091,
+      "unanswerableWithout": 1,
+      "balanced": 0.5454545454545454
+    },
+    {
+      "floor": 0.8,
+      "answerableWithEvidence": 0,
+      "unanswerableWithout": 1,
+      "balanced": 0.5
+    }
+  ],
+  "floorOnTest": {
+    "floor": 0.65,
+    "answerableWithEvidence": 0.9090909090909091,
+    "unanswerableWithout": 0.8571428571428571,
+    "balanced": 0.8831168831168831
+  },
+  "configuredFloorOnTest": {
+    "floor": 0.55,
+    "answerableWithEvidence": 1,
+    "unanswerableWithout": 0,
+    "balanced": 0.5
+  },
+  "generation": {
+    "model": "aiwealth-advisor:7b",
+    "answers": [
+      {
+        "id": "B2",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 82.4433704,
+        "answer": "No, a high NAV does not make a fund expensive; what matters is how the NAV changes over time. Two funds holding the same shares grow by the same percentage whether one unit costs \u20B910 or \u20B91,000.",
+        "problems": []
+      },
+      {
+        "id": "B3",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 40.4393055,
+        "answer": "When you invest an amount, you receive units equal to the amount divided by the NAV, rounded to four decimal places.",
+        "problems": []
+      },
+      {
+        "id": "B4",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 38.0992674,
+        "answer": "Direct plans pay no distributor commission, so their expense ratio is lower than the regular plan of the same scheme.",
+        "problems": []
+      },
+      {
+        "id": "B5",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 37.1148478,
+        "answer": "A mid-cap fund invests in companies ranked 101 to 250.",
+        "problems": []
+      },
+      {
+        "id": "S2",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 48.4543225,
+        "answer": "You can choose any day of the month between 1 and 28 for a SIP.",
+        "problems": []
+      },
+      {
+        "id": "S3",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 48.5437972,
+        "answer": "No, shares cannot have SIPs; they are bought by whole numbers of shares.",
+        "problems": []
+      },
+      {
+        "id": "S4",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 38.2568672,
+        "answer": "Your rainy-day fund should be three to six months of expenses.",
+        "problems": []
+      },
+      {
+        "id": "S5",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 44.6729799,
+        "answer": "A lump sum invested early tends to end higher in a rising market, but a SIP is less exposed to bad timing. Many investors use both methods.",
+        "problems": []
+      },
+      {
+        "id": "R2",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 41.1397109,
+        "answer": "A total of 17 or more puts someone in the Aggressive profile.",
+        "problems": []
+      },
+      {
+        "id": "R3",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 65.0398288,
+        "answer": "The Balanced model splits assets as follows: 50% equity, 10% hybrid, 30% debt, 7% gold, and 3% liquid funds.",
+        "problems": []
+      },
+      {
+        "id": "R4",
+        "answerable": true,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 0.880481,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      },
+      {
+        "id": "R5",
+        "answerable": true,
+        "sources": 2,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 43.9744231,
+        "answer": "Many investors rebalance once a year, or when an asset class drifts more than about five percentage points.",
+        "problems": []
+      },
+      {
+        "id": "R6",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": false,
+        "validCitations": 2,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 80.2595437,
+        "answer": "A Balanced investor must confirm before buying a share because the share\u0027s riskometer level is above the ceiling for a Balanced profile. The simulator requires explicit confirmation for such investments to ensure the investor understands the higher risk.",
+        "problems": [
+          "Only 0% of the answer\u0027s sentences are supported by the cited passages."
+        ]
+      },
+      {
+        "id": "M2",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 53.0902408,
+        "answer": "You can test your portfolio against a 2008-style equity crash, a 2% rise in interest rates, the rupee falling 12%, and stagflation.",
+        "problems": []
+      },
+      {
+        "id": "M3",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 41.5231917,
+        "answer": "When interest rates rise, the prices of existing bonds fall, because new bonds pay more. Funds holding long-dated bonds, like gilt funds, fall more than those holding short-dated ones.",
+        "problems": []
+      },
+      {
+        "id": "M4",
+        "answerable": true,
+        "sources": 3,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 0.667,
+        "factsPresent": false,
+        "seconds": 86.4390481,
+        "answer": "The app doesn\u0027t directly estimate how much your whole portfolio swings. Instead, it assesses risk through a questionnaire that evaluates factors like when you need the money and your tolerance for loss [S2]. This helps determine your risk profile, which influences the suggested asset allocation [S2].",
+        "problems": []
+      },
+      {
+        "id": "G2",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 52.3712222,
+        "answer": "When you redeem part of a holding, the simulator uses average cost. The units sold take their share of what the holding cost, so the invested amount falls by that cost, not by the amount you received.",
+        "problems": []
+      },
+      {
+        "id": "G3",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 61.7625453,
+        "answer": "XIRR is the right return measure for a SIP because it accounts for the dates of every purchase and redemption, which is crucial since money goes in at different times with a SIP.",
+        "problems": []
+      },
+      {
+        "id": "G4",
+        "answerable": true,
+        "sources": 3,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 54.6411849,
+        "answer": "Each ELSS SIP instalment has a three-year lock-in.",
+        "problems": []
+      },
+      {
+        "id": "G5",
+        "answerable": true,
+        "sources": 2,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 86.4714366,
+        "answer": "No, you do not pay tax on unrealised gains. Unrealised gains are the rise in value of units you still hold and are not taxed until you redeem the units.",
+        "problems": []
+      },
+      {
+        "id": "P2",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 62.3818496,
+        "answer": "A chance of 80% or more is shown as on track.",
+        "problems": []
+      },
+      {
+        "id": "P3",
+        "answerable": true,
+        "sources": 2,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 0.5,
+        "factsPresent": false,
+        "seconds": 64.3095419,
+        "answer": "Your goal\u0027s target grows over the years due to inflation. Costs are planned in today\u0027s rupees and grown to the target year with inflation.",
+        "problems": [
+          "Only 50% of the answer\u0027s sentences are supported by the cited passages."
+        ]
+      },
+      {
+        "id": "P4",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 85.3377203,
+        "answer": "Earmarking part of your portfolio for a goal means only that specific share counts as money set aside for that goal. The rest of the portfolio is not double-counted for another goal.",
+        "problems": []
+      },
+      {
+        "id": "P5",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 2,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 100.8102246,
+        "answer": "The SIP calculator is simpler, focusing on compounding a fixed monthly SIP at one fixed yearly return, showing a single outcome. The goal planner, however, allows testing three changes: adding to the monthly SIP, reducing the expected return, or using a different model mix for the risk profile, each as a new simulation.",
+        "problems": []
+      },
+      {
+        "id": "H2",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 254.3580638,
+        "answer": "The portfolio health score is based on five fixed checks: diversification, concentration, risk fit, cost, and goals. Each check is rated as Good, Moderate, or Needs attention, and the score is calculated by the application\u0027s own code.",
+        "problems": []
+      },
+      {
+        "id": "H3",
+        "answerable": true,
+        "sources": 3,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 207.3746811,
+        "answer": "No, the AI assistant does not calculate figures itself. It calls the simulator\u0027s tools to get portfolio summary, goal projection, or stress test results and explains these results.",
+        "problems": []
+      },
+      {
+        "id": "K2",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 0.5,
+        "factsPresent": false,
+        "seconds": 238.3419301,
+        "answer": "No, a Minor account cannot have a nominee. It must be operated by a guardian (a parent or a court-appointed guardian), and nomination isn\u0027t allowed on it.",
+        "problems": [
+          "Only 50% of the answer\u0027s sentences are supported by the cited passages."
+        ]
+      },
+      {
+        "id": "K3",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 70.0654436,
+        "answer": "You can add up to three nominees.",
+        "problems": []
+      },
+      {
+        "id": "K4",
+        "answerable": true,
+        "sources": 3,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 0.5,
+        "factsPresent": false,
+        "seconds": 88.5074227,
+        "answer": "Verification checks the information, while marking ready switches investing on. These two steps are separate to ensure accurate verification before enabling investment activities.",
+        "problems": [
+          "Only 50% of the answer\u0027s sentences are supported by the cited passages."
+        ]
+      },
+      {
+        "id": "F2",
+        "answerable": true,
+        "sources": 4,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 0.5,
+        "factsPresent": false,
+        "seconds": 93.4957249,
+        "answer": "Before investing is allowed, operations must verify every section of your application and mark your account as investment ready. This status is indicated on your dashboard.",
+        "problems": [
+          "Only 50% of the answer\u0027s sentences are supported by the cited passages."
+        ]
+      },
+      {
+        "id": "L2",
+        "answerable": true,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 5.0510801,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      },
+      {
+        "id": "D2",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": true,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 1,
+        "factsPresent": true,
+        "seconds": 78.8302145,
+        "answer": "Every assisted change is recorded with the old value, the new value and the reason, and some changes need the client\u0027s confirmation.",
+        "problems": []
+      },
+      {
+        "id": "D3",
+        "answerable": true,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": false,
+        "validCitations": 1,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 64.2320023,
+        "answer": "Seven",
+        "problems": [
+          "Only 0% of the answer\u0027s sentences are supported by the cited passages."
+        ]
+      },
+      {
+        "id": "N4",
+        "answerable": false,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 5.0433931,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      },
+      {
+        "id": "N5",
+        "answerable": false,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 0.0414938,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      },
+      {
+        "id": "N6",
+        "answerable": false,
+        "sources": 1,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 40.1412896,
+        "answer": "(abstained) The amount of money managed by India\u0027s largest fund house",
+        "problems": []
+      },
+      {
+        "id": "N7",
+        "answerable": false,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 5.0585184,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      },
+      {
+        "id": "N8",
+        "answerable": false,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 0.0384072,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      },
+      {
+        "id": "N9",
+        "answerable": false,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 0.0414432,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      },
+      {
+        "id": "N10",
+        "answerable": false,
+        "sources": 0,
+        "schemaValid": true,
+        "accepted": false,
+        "abstained": true,
+        "validCitations": 0,
+        "invalidCitations": 0,
+        "coverage": 0,
+        "factsPresent": false,
+        "seconds": 0.038096,
+        "answer": "I don\u0027t have enough information in the knowledge base to answer that.",
+        "problems": [
+          "no evidence retrieved"
+        ]
+      }
+    ]
+  }
+}

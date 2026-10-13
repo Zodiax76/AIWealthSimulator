@@ -251,6 +251,15 @@ alone, 91% for BM25 alone and **100% for the hybrid**; MMR leaves hit@4 at 100% 
 unanswerable test question through); at 0.65 the test split keeps a relevant passage for 91% of answerable questions and
 rejects 86% of unanswerable ones.
 
+**Grounded answers** (`docs/ai-eval/rag-answers-aiwealth-advisor-7b.md`, the 7B copilot model through the same prompt,
+schema and validator the app uses, at the 0.65 floor, 40 test questions): every reply was in the JSON schema (40/40);
+every citation pointed at a retrieved passage containing its quote (33/33); 25 of 33 answerable questions passed
+validation and 24 of them contained the expected facts; 2 wrongly abstained; all 7 unanswerable questions abstained or
+were withheld. The 8 answerable misses are the validator doing its job: six answers had only 50% (one 0%) of their
+sentences backed by a quote, under the 60% bar, so they were withheld rather than shown, and one question (L2) found no
+passage above the floor. Median 53 s a question, much of it the model swapping with the embedder
+(`OLLAMA_MAX_LOADED_MODELS` was 1; now 2).
+
 **LoRA pilot** (Qwen2.5-0.5B-Instruct, rank 16, α 32, all attention and MLP projections: 8,798,208 trainable of
 502,830,976 parameters, 1.75%; fp32; 8 threads; batch 1 × 8 accumulated; examples of about 390 tokens): with the CPU
 otherwise idle, **46 s per optimiser step**, about 5.8 s or 67 tokens per second per example forward and backward; a

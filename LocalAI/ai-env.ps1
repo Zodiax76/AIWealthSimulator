@@ -15,7 +15,7 @@ $env:OLLAMA_HOST              = "127.0.0.1:$AiPort"
 $env:OLLAMA_MODELS            = $AiModels
 $env:OLLAMA_KEEP_ALIVE        = "30m"    # keep the model in memory between questions
 $env:OLLAMA_NUM_PARALLEL      = "1"      # one request at a time: best latency on a 4-core CPU
-$env:OLLAMA_MAX_LOADED_MODELS = "1"
+$env:OLLAMA_MAX_LOADED_MODELS = "2"      # a chat model and the embedder together, so RAG doesn't reload a model per question
 # Browser pages allowed to call the AI: only pages served from this PC (the web app serves the
 # dashboard at /demo/arthya). Not "*": that would let any website you visit use the model.
 $env:OLLAMA_ORIGINS           = "http://localhost:*,http://127.0.0.1:*"

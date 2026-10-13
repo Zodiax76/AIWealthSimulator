@@ -346,6 +346,36 @@ rebalance" and "how much SIP should I do", and only explains what it returns.
 - **Evaluation.** `Tests/AIWealthSimulator.Eval` scores a model on a fixed question set. See
   [ai-eval/README.md](ai-eval/README.md).
 
+## The AI platform (version 2.0)
+
+Three subsystems added for the professor's brief, each inside the existing app (design:
+[02-STAGE2-DESIGN.md](ai-platform/02-STAGE2-DESIGN.md)).
+
+```mermaid
+flowchart LR
+    Q[Question] --> PRE[Pre hooks<br/>validate · authorise · injection · redact · route]
+    PRE --> RET[Retrieval<br/>vector + BM25, RRF, floor, MMR] --> BUD[Token budget]
+    BUD --> GEN[Generation<br/>tool loop with ToolPolicy per call,<br/>or cited JSON answer]
+    GEN --> POST[Post hooks<br/>schema · citations · figures · identifiers · policy]
+    POST -->|pass| A[Answer + trace]
+    POST -->|block| F[Fallback: rules answer or abstention] --> A
+    KB[(KnowledgeChunks VECTOR 768)] --- RET
+    ING[Ingestion: validate, extract, chunk, scan, embed, version] --> KB
+```
+
+- **RAG** (`Services/Rag`, [ADR-012](decisions/ADR-012-rag-in-sql-server-with-citation-validation.md)):
+  `DocumentIngestion` reads `KnowledgeBase/` at start-up (`KnowledgeStartupIngestion`) and on demand; `Retriever`
+  searches SQL Server's `VECTOR_DISTANCE` and BM25; `GroundedAnswers` holds the prompt, the JSON schema, the validator
+  and the extractive fallback. The demo store does the same in memory.
+- **Middleware** (`Services/Pipeline`, [ADR-013](decisions/ADR-013-ai-middleware-hook-pipeline.md)): every
+  `AIService` entry point builds an `AiRequestContext` and runs `IAiPipeline`; the tool loop asks
+  `CheckToolAsync` before each call. Hooks are scoped services, registered in order in `Program.cs`.
+- **AI Laboratory** (`Controllers/AiLabController.cs`, `Services/AiLab`): reads the knowledge base and traces, and
+  `ArtifactSync` imports training run folders and evaluation reports into script 06's tables before each page.
+- **Models**: all served by the project's own Ollama (port 11535): the copilot (`LocalAi:Model`), the embedder
+  (`Rag:EmbeddingModel`) and, once trained, the tutor (`LocalAi:TutorModel`). The MLP classifier runs in C# from its
+  exported weights.
+
 ## Front end
 
 - **Bootstrap 5.3** grid and forms, with the design system in `wwwroot/css/site.css`: colour, type, radius, shadow and
