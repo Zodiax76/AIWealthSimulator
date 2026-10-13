@@ -448,7 +448,9 @@ document.querySelectorAll("[data-ai-chat]").forEach(el => startChat(el, false));
               : colour,
             fill: !!s.fill,
             borderWidth: round ? 2 : 2,
-            pointRadius: 0,
+            // A sparse series (a loss logged every few steps) shows its points and joins them across the gaps.
+            pointRadius: s.points ? 3 : 0,
+            spanGaps: !!s.points,
             pointHoverRadius: 4,
             pointHoverBackgroundColor: colour,
             tension: 0.2,

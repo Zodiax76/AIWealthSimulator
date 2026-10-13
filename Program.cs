@@ -131,6 +131,7 @@ if (dataMode.IsDemo)
     builder.Services.AddSingleton<IAiLogRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IKnowledgeRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IAiTraceRepository>(sp => sp.GetRequiredService<DemoDataStore>());
+    builder.Services.AddSingleton<IAiLabRepository>(sp => sp.GetRequiredService<DemoDataStore>());
 }
 else
 {
@@ -144,6 +145,7 @@ else
     builder.Services.AddScoped<IAiLogRepository, AiLogRepository>();
     builder.Services.AddScoped<IKnowledgeRepository, KnowledgeRepository>();
     builder.Services.AddScoped<IAiTraceRepository, AiTraceRepository>();
+    builder.Services.AddScoped<IAiLabRepository, AiLabRepository>();
 }
 builder.Services.AddHostedService<NavTopUpService>();
 
@@ -196,6 +198,18 @@ builder.Services.AddScoped<IAiHook, SensitiveOutputHook>();
 builder.Services.AddScoped<IAiHook, ResponsePolicyHook>();
 builder.Services.AddScoped<IToolCallHook, ToolPolicyHook>();
 builder.Services.AddScoped<IAiPipeline, AiPipeline>();
+
+// The AI Laboratory: imports training runs and evaluation reports, trains the MLP classifier, reads the serving status.
+builder.Services.Configure<AIWealthSimulator.Services.AiLab.AiLabOptions>(builder.Configuration.GetSection(AIWealthSimulator.Services.AiLab.AiLabOptions.Section));
+builder.Services.AddSingleton<AIWealthSimulator.Services.AiLab.ArtifactSyncState>();
+builder.Services.AddScoped<AIWealthSimulator.Services.AiLab.ArtifactSync>();
+builder.Services.AddScoped<AIWealthSimulator.Services.AiLab.MlpTrainer>();
+builder.Services.AddHttpClient<AIWealthSimulator.Services.AiLab.OllamaStatus>((sp, http) =>
+{
+    var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalAiOptions>>().Value;
+    http.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(5);
+});
 
 var app = builder.Build();
 app.Logger.LogInformation("Data: {Mode}", dataMode.IsDemo ? "built-in demo data (changes last until the server stops)" : "SQL Server");

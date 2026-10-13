@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using AIWealthSimulator.Models;
+using AIWealthSimulator.Services.AiLab;
 using AIWealthSimulator.Services.Rag;
 
 namespace AIWealthSimulator.ViewModels;
@@ -51,4 +53,53 @@ public class AiLabTracesViewModel
     public List<AiTrace> Traces { get; set; } = [];
     public string? Outcome { get; set; }
     public string? Route { get; set; }
+}
+
+public class AiLabTrainingViewModel
+{
+    public List<TrainingRunRecord> Runs { get; set; } = [];
+    public bool TrainerRunning { get; set; }
+}
+
+public class AiLabTrainingRunViewModel
+{
+    public TrainingRunRecord Run { get; set; } = new();
+    public List<TrainingMetricRecord> Metrics { get; set; } = [];
+    /// <summary>The run.json the trainer wrote.</summary>
+    public JsonObject Info { get; set; } = [];
+}
+
+/// <summary>The MLP classifier on one set of answers, next to the questionnaire rule. Experimental: the app's risk
+/// profile always comes from the rule.</summary>
+public class AiLabPredictViewModel
+{
+    public RiskMlpModel? Model { get; set; }
+    public string? ModelProblem { get; set; }
+    public int Horizon { get; set; } = 3;
+    public int Reaction { get; set; } = 3;
+    public int Experience { get; set; } = 2;
+    public int IncomeStability { get; set; } = 3;
+    public int Goal { get; set; } = 3;
+    public int Age { get; set; } = 35;
+    public int IncomeBand { get; set; } = 2;
+    public double[]? Probabilities { get; set; }
+    public int? RuleScore { get; set; }
+    public string? RuleProfile { get; set; }
+}
+
+public class AiLabEvaluationsViewModel
+{
+    public List<RagEvalRecord> Runs { get; set; } = [];
+    public RagEvalRecord? Selected { get; set; }
+    public JsonObject? Report { get; set; }
+}
+
+public class AiLabModelsViewModel
+{
+    public bool OllamaUp { get; set; }
+    public List<ServedModel> Served { get; set; } = [];
+    public List<ModelVersionRecord> Versions { get; set; } = [];
+    public string ChatModel { get; set; } = "";
+    public string EmbeddingModel { get; set; } = "";
+    public string? TutorModel { get; set; }
 }

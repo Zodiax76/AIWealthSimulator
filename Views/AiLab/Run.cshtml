@@ -1,0 +1,118 @@
+@model AiLabTrainingRunViewModel
+@using System.Text.Json
+@using System.Text.Json.Nodes
+@{
+    var r = Model.Run;
+    var info = Model.Info;
+    ViewData["Title"] = r.RunId;
+    ViewData["Charts"] = true;
+    var steps = Model.Metrics.Select(m => m.Step).Distinct().OrderBy(s => s).ToList();
+    double? At(string split, int step) => Model.Metrics.FirstOrDefault(m => m.Split == split && m.Step == step)?.Loss;
+    double? Acc(string split, int step) => Model.Metrics.FirstOrDefault(m => m.Split == split && m.Step == step)?.Extra is { } e && JsonNode.Parse(e)?["accuracy"] is { } a ? (double)a : null;
+    var isMlp = r.Kind == "MLP";
+    var lossChart = JsonSerializer.Serialize(new
+    {
+        type = "line", labels = steps, fromZero = true,
+        series = new object[]
+        {
+            new { label = "Training loss", data = steps.Select(s => At("train", s)), colour = "accent" },
+            new { label = "Validation loss", data = steps.Select(s => At("valid", s)), points = !isMlp },
+        },
+    });
+    var accChart = isMlp ? JsonSerializer.Serialize(new
+    {
+        type = "line", labels = steps, percent = false,
+        series = new object[]
+        {
+            new { label = "Training accuracy", data = steps.Select(s => Acc("train", s)), colour = "accent" },
+            new { label = "Validation accuracy", data = steps.Select(s => Acc("valid", s)) },
+        },
+    }) : null;
+    string? S(string key) => info[key]?.ToString();
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1"><a href="/AiLab/Training">Training runs</a> · <code>@r.RunId</code></p>
+        <h1 class="page-title mb-0">@(isMlp ? "MLP risk classifier" : "LoRA fine-tuning") · @(r.BaseModel ?? "")</h1>
+        <p class="lead">@r.Status · started @Ui.When(r.StartedAt)@(r.FinishedAt is { } f ? " · finished " + Ui.When(f) : "") · @Model.Metrics.Count logged values · <code class="small">@r.RunFolder</code></p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"training"' />
+
+<div class="row g-3 mb-3">
+    <div class="col-xl-8">
+        <section class="panel h-100" aria-labelledby="lossTitle">
+            <div class="panel-head"><h2 id="lossTitle">Loss</h2><span class="sub">@(isMlp ? "Per epoch" : "Per optimiser step") · cross-entropy</span></div>
+            @if (steps.Count == 0)
+            {
+                <p class="text-muted-2 mb-0">Nothing logged yet.</p>
+            }
+            else
+            {
+                <div class="chart-box"><canvas role="img" aria-label="Training and validation loss" data-chart='@lossChart'></canvas></div>
+            }
+        </section>
+    </div>
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="sumTitle">
+            <div class="panel-head"><h2 id="sumTitle">Summary</h2></div>
+            <dl class="row small mb-0">
+                <dt class="col-6">Best validation loss</dt><dd class="col-6 num">@(r.BestValidLoss?.ToString("0.0000") ?? "—")</dd>
+                @if (S("initial_valid_loss") is { } first) { <dt class="col-6">Validation loss before training</dt><dd class="col-6 num">@first</dd> }
+                @if ((S("best_step") ?? S("best_epoch")) is { } best) { <dt class="col-6">Best at @(isMlp ? "epoch" : "step")</dt><dd class="col-6 num">@best</dd> }
+                <dt class="col-6">@(isMlp ? "Epochs run" : "Steps")</dt><dd class="col-6 num">@(r.Steps?.ToString() ?? "—")</dd>
+                @if (S("elapsed_seconds") is { } secs) { <dt class="col-6">Time</dt><dd class="col-6 num">@secs s</dd> }
+                @if (S("seconds_per_step") is { } sps) { <dt class="col-6">Seconds per step</dt><dd class="col-6 num">@sps</dd> }
+                @if (info["parameters"] is JsonObject p) { <dt class="col-6">Trainable parameters</dt><dd class="col-6 num">@p["trainable"] of @p["total"]</dd> }
+                else if (S("parameters") is { } pc) { <dt class="col-6">Parameters</dt><dd class="col-6 num">@pc</dd> }
+                @if (info["versions"] is JsonObject v) { <dt class="col-6">Software</dt><dd class="col-6">@string.Join(", ", v.Select(kv => $"{kv.Key} {kv.Value}"))</dd> }
+            </dl>
+        </section>
+    </div>
+</div>
+
+@if (isMlp && info["test"] is JsonObject test)
+{
+    var classes = (info["classes"] as JsonArray)?.Select(c => c!.ToString()).ToList() ?? [];
+    var confusion = test["confusion"] as JsonArray;
+    var baseline = info["baseline_rule"] as JsonObject;
+    <div class="row g-3 mb-3">
+        <div class="col-xl-5">
+            <section class="panel h-100" aria-labelledby="testTitle">
+                <div class="panel-head"><h2 id="testTitle">Held-out test</h2><span class="sub">@info["data"]?["test"] synthetic investors never seen in training</span></div>
+                <div class="kpi-row two">
+                    <div class="kpi kpi-primary"><div class="label">MLP accuracy</div><div class="value num">@(((double)test["accuracy"]!).ToString("P1"))</div><div class="note">macro F1 @(((double)test["macro_f1"]!).ToString("0.000"))</div></div>
+                    <div class="kpi"><div class="label">Questionnaire rule</div><div class="value num">@(((double)baseline!["accuracy"]!).ToString("P1"))</div><div class="note">macro F1 @(((double)baseline["macro_f1"]!).ToString("0.000"))</div></div>
+                </div>
+                <p class="small text-muted-2 mt-3 mb-0">The labels come from a documented generator: the questionnaire's bands, adjusted for age (over 60 capped at Balanced; under 30 with a long horizon one step up), with 6% of labels moved one step as advisers might disagree. The rule can't see age; the network can, which is what it learned.</p>
+            </section>
+        </div>
+        <div class="col-xl-7">
+            <section class="panel h-100" aria-labelledby="cmTitle">
+                <div class="panel-head"><h2 id="cmTitle">Confusion matrix</h2><span class="sub">Rows: true profile · columns: predicted</span></div>
+                <div class="table-scroll">
+                    <table class="table table-app">
+                        <thead><tr><th></th>@foreach (var c in classes) { <th class="num small">@c</th> }</tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < classes.Count; i++)
+                            {
+                                <tr><th class="small">@classes[i]</th>
+                                    @for (var j = 0; j < classes.Count; j++) { <td class="num @(i == j ? "fw-semibold gain" : "")">@confusion?[i]?[j]</td> }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+    <section class="panel mb-3" aria-labelledby="accTitle">
+        <div class="panel-head"><h2 id="accTitle">Accuracy</h2><span class="sub">Per epoch</span></div>
+        <div class="chart-box small"><canvas role="img" aria-label="Training and validation accuracy" data-chart='@accChart'></canvas></div>
+    </section>
+}
+
+<section class="panel" aria-labelledby="cfgTitle">
+    <div class="panel-head"><h2 id="cfgTitle">run.json</h2><span class="sub">Exactly as the trainer wrote it</span></div>
+    <pre class="small mb-0 code-block">@info.ToJsonString(new JsonSerializerOptions { WriteIndented = true })</pre>
+</section>

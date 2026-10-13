@@ -1,0 +1,75 @@
+@model AiLabPredictViewModel
+@{
+    ViewData["Title"] = "Risk classifier";
+    var m = Model.Model;
+    string[] incomeBands = ["1 · lowest", "2", "3", "4 · highest"];
+    int Value(string property) => property switch
+    {
+        nameof(RiskProfileInput.Horizon) => Model.Horizon, nameof(RiskProfileInput.Reaction) => Model.Reaction, nameof(RiskProfileInput.Experience) => Model.Experience,
+        nameof(RiskProfileInput.IncomeStability) => Model.IncomeStability, _ => Model.Goal,
+    };
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Laboratory · experimental</p>
+        <h1 class="page-title mb-0">MLP risk classifier</h1>
+        <p class="lead">A small neural network, separate from the language model, predicting a risk profile from questionnaire answers, age and income band. Shown next to the questionnaire's own rule, which is what the app uses.</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"predict"' />
+
+@if (m is null)
+{
+    <section class="panel"><partial name="_EmptyState" model='new EmptyState("bullseye", "No classifier yet", Model.ModelProblem ?? "Train one first.", "Training runs", "/AiLab/Training")' /></section>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-xl-6">
+            <form class="panel" method="get" action="/AiLab/Predict" aria-labelledby="inTitle">
+                <div class="panel-head"><h2 id="inTitle">An investor</h2><span class="sub">Synthetic: try any answers</span></div>
+                @foreach (var (property, question, answers) in RiskProfileInput.Questions)
+                {
+                    <div class="mb-2"><label class="form-label small" for="@property">@question</label>
+                        <select class="form-select form-select-sm" id="@property" name="@property">
+                            @for (var i = 0; i < answers.Length; i++) { <option value="@(i + 1)" selected="@(Value(property) == i + 1)">@answers[i]</option> }
+                        </select></div>
+                }
+                <div class="row g-2 mb-3">
+                    <div class="col"><label class="form-label small" for="Age">Age</label><input class="form-control form-control-sm num" type="number" id="Age" name="Age" value="@Model.Age" min="18" max="90" /></div>
+                    <div class="col"><label class="form-label small" for="IncomeBand">Income band</label>
+                        <select class="form-select form-select-sm" id="IncomeBand" name="IncomeBand">@for (var i = 0; i < 4; i++) { <option value="@(i + 1)" selected="@(Model.IncomeBand == i + 1)">@incomeBands[i]</option> }</select></div>
+                </div>
+                <button class="btn btn-primary w-100" type="submit"><i class="bi bi-cpu"></i><span>Predict</span></button>
+            </form>
+        </div>
+        <div class="col-xl-6">
+            <section class="panel mb-3" aria-labelledby="outTitle">
+                <div class="panel-head"><h2 id="outTitle">Prediction</h2><span class="sub">Model <code>@m.RunId</code></span></div>
+                @if (Model.Probabilities is { } probs)
+                {
+                    var best = Array.IndexOf(probs, probs.Max());
+                    <div class="kpi-row two mb-3">
+                        <div class="kpi kpi-primary"><div class="label">MLP</div><div class="value">@m.Classes[best]</div><div class="note">@probs[best].ToString("P0") confidence</div></div>
+                        <div class="kpi"><div class="label">Questionnaire rule</div><div class="value">@Model.RuleProfile</div><div class="note">score @Model.RuleScore of 20</div></div>
+                    </div>
+                    <ul class="alloc-list">
+                        @for (var i = 0; i < m.Classes.Length; i++)
+                        {
+                            <li><span>@m.Classes[i]</span><span class="num">@probs[i].ToString("P1")</span><span class="progress-thin"><span style="width:@((probs[i] * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span></span></li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="text-muted-2 mb-0">Choose answers and press Predict.</p>
+                }
+            </section>
+            <section class="panel" aria-labelledby="aboutTitle">
+                <div class="panel-head"><h2 id="aboutTitle">This model</h2></div>
+                <p class="small mb-1">Held-out test accuracy <strong>@m.TestAccuracy.ToString("P1")</strong> against <strong>@m.BaselineAccuracy.ToString("P1")</strong> for the questionnaire rule, on synthetic investors whose labels also depend on age.</p>
+                <p class="small text-muted-2 mb-0">Layers @string.Join(" → ", new[] { m.Features.Length }.Concat(m.Layers.Select(l => l.Bias.Length))), weights exported to JSON and run here in C#. Experimental, not used for any decision.</p>
+            </section>
+        </div>
+    </div>
+}

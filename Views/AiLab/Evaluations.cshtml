@@ -1,0 +1,85 @@
+@model AiLabEvaluationsViewModel
+@using System.Text.Json.Nodes
+@{
+    ViewData["Title"] = "Evaluations";
+    var rep = Model.Report;
+    double D(JsonNode? n) => n is null ? 0 : (double)n;
+    var answers = rep?["generation"]?["answers"] as JsonArray;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Laboratory</p>
+        <h1 class="page-title mb-0">Evaluations</h1>
+        <p class="lead">RAG evaluation runs on a versioned question set: retrieval quality per search method, the evidence floor tuned on a dev split, and, when a model was run, how many answers passed citation checks.</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"evaluations"' />
+
+@if (Model.Runs.Count == 0)
+{
+    <section class="panel"><partial name="_EmptyState" model='new EmptyState("clipboard-data", "No evaluation runs yet", "Run: dotnet run --project Tests/AIWealthSimulator.Eval -- --rag [--generate]")' /></section>
+}
+else
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach (var r in Model.Runs)
+        {
+            <a class="pill @(r.EvalRunId == Model.Selected?.EvalRunId ? "accent" : "muted") no-dot text-decoration-none" href="/AiLab/Evaluations?id=@r.EvalRunId">@r.DatasetVersion · @(r.ModelName ?? "retrieval") · @Ui.When(r.CreatedAt)</a>
+        }
+    </div>
+    @if (rep is not null)
+    {
+        var cfg = rep["config"];
+        <div class="kpi-row mb-3">
+            <div class="kpi kpi-primary"><div class="label">Questions</div><div class="value num">@rep["datasetVersion"]</div><div class="note">@rep["corpus"]?["chunks"] chunks from @rep["corpus"]?["files"] files</div></div>
+            <div class="kpi"><div class="label">Evidence floor (dev)</div><div class="value num">@D(cfg?["chosenFloor"]).ToString("0.000")</div><div class="note">configured @D(cfg?["configuredFloor"]).ToString("0.00")</div></div>
+            <div class="kpi"><div class="label">Test: answerable kept</div><div class="value num">@D(rep["floorOnTest"]?["answerableWithEvidence"]).ToString("P0")</div><div class="note">had a relevant passage after the floor</div></div>
+            <div class="kpi"><div class="label">Test: unanswerable rejected</div><div class="value num">@D(rep["floorOnTest"]?["unanswerableWithout"]).ToString("P0")</div><div class="note">left with no evidence</div></div>
+        </div>
+        <section class="panel mb-3" aria-labelledby="rankTitle">
+            <div class="panel-head"><h2 id="rankTitle">Retrieval ranking</h2><span class="sub">Answerable test questions, k = @rep["k"], no floor</span></div>
+            <div class="table-scroll">
+                <table class="table table-app">
+                    <thead><tr><th>Method</th><th class="num">Hit@k</th><th class="num">Recall@k</th><th class="num">Precision@k</th><th class="num">MRR</th><th class="num">nDCG@k</th><th class="num">Median time</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in rep["ranking"] as JsonArray ?? [])
+                        {
+                            <tr><td>@row!["mode"]</td><td class="num">@D(row["hitAtK"]).ToString("P0")</td><td class="num">@D(row["recallAtK"]).ToString("P0")</td><td class="num">@D(row["precisionAtK"]).ToString("P0")</td>
+                                <td class="num">@D(row["mrr"]).ToString("0.000")</td><td class="num">@D(row["ndcgAtK"]).ToString("0.000")</td><td class="num">@D(row["medianMs"]).ToString("0") ms</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        @if (answers is not null)
+        {
+            var list = answers.Select(a => a!.AsObject()).ToList();
+            var ans = list.Where(a => (bool)a["answerable"]!).ToList();
+            var un = list.Where(a => !(bool)a["answerable"]!).ToList();
+            var cites = list.Sum(a => (int)a["validCitations"]! + (int)a["invalidCitations"]!);
+            <section class="panel" aria-labelledby="genTitle">
+                <div class="panel-head"><h2 id="genTitle">Grounded answers from <code>@rep["generation"]?["model"]</code></h2><span class="sub">Test split</span></div>
+                <div class="kpi-row mb-3">
+                    <div class="kpi kpi-primary"><div class="label">Answerable: accepted with the facts</div><div class="value num">@ans.Count(a => (bool)a["factsPresent"]!) / @ans.Count</div><div class="note">@ans.Count(a => (bool)a["accepted"]!) passed the citation checks</div></div>
+                    <div class="kpi"><div class="label">Unanswerable: not answered</div><div class="value num">@un.Count(a => (bool)a["abstained"]! || !(bool)a["accepted"]!) / @un.Count</div><div class="note">abstained or withheld</div></div>
+                    <div class="kpi"><div class="label">Valid citations</div><div class="value num">@list.Sum(a => (int)a["validCitations"]!) / @cites</div><div class="note">point at a retrieved passage holding the quote</div></div>
+                    <div class="kpi"><div class="label">Replies in the schema</div><div class="value num">@list.Count(a => (bool)a["schemaValid"]!) / @list.Count</div><div class="note">Ollama structured output</div></div>
+                </div>
+                <div class="table-scroll">
+                    <table class="table table-app">
+                        <thead><tr><th>Case</th><th>Answer shown</th><th>Checks</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in list)
+                            {
+                                var ok = (bool)a["answerable"]! ? (bool)a["factsPresent"]! : ((bool)a["abstained"]! || !(bool)a["accepted"]!);
+                                <tr><td><span class="pill @(ok ? "good" : "bad")">@a["id"]</span></td>
+                                    <td class="small">@a["answer"]</td>
+                                    <td class="small text-muted-2">@string.Join("; ", (a["problems"] as JsonArray ?? []).Select(p => p!.ToString()))</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+}

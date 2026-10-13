@@ -1,0 +1,62 @@
+@model AiLabTrainingViewModel
+@{
+    ViewData["Title"] = "Training runs";
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Laboratory</p>
+        <h1 class="page-title mb-0">Training runs</h1>
+        <p class="lead">LoRA fine-tuning of the language model and the experimental MLP risk classifier. Each row is imported from the run folder the trainer wrote; the losses are the ones it logged.</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"training"' />
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <section class="panel h-100" aria-labelledby="runsTitle">
+            <div class="panel-head"><h2 id="runsTitle">Runs</h2><span class="sub">Newest first</span></div>
+            @if (Model.Runs.Count == 0)
+            {
+                <partial name="_EmptyState" model='new EmptyState("graph-down", "No training runs yet", "Train the risk classifier here, or run the LoRA trainer; its run folder is picked up automatically.")' />
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="table table-app">
+                        <thead><tr><th>Run</th><th>Kind</th><th>Model</th><th>Status</th><th class="num">Steps</th><th class="num">Best valid loss</th><th>Started</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.Runs)
+                            {
+                                <tr>
+                                    <td><a href="/AiLab/Run/@r.RunId" class="fw-semibold text-decoration-none"><code>@r.RunId</code></a></td>
+                                    <td><span class="pill @(r.Kind == "LoRA" ? "accent" : "info")">@(r.Kind == "LoRA" ? "LoRA fine-tuning" : "MLP classifier")</span></td>
+                                    <td class="small">@(r.BaseModel ?? "—")</td>
+                                    <td><span class="pill @(r.Status switch { "completed" => "good", "running" => "info", "failed" => "bad", _ => "muted" })">@r.Status</span></td>
+                                    <td class="num">@(r.Steps?.ToString() ?? "—")</td>
+                                    <td class="num">@(r.BestValidLoss?.ToString("0.0000") ?? "—")</td>
+                                    <td class="small text-nowrap">@Ui.When(r.StartedAt)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+    <div class="col-xl-4">
+        <section class="panel h-100" aria-labelledby="trainTitle">
+            <div class="panel-head"><h2 id="trainTitle">Train the risk classifier</h2></div>
+            <form action="/AiLab/TrainMlp" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-2"><label class="form-label small" for="hidden">Hidden layers (units, comma-separated)</label>
+                    <input class="form-control" id="hidden" name="hidden" value="32,16" maxlength="20" /></div>
+                <div class="row g-2 mb-3">
+                    <div class="col"><label class="form-label small" for="epochs">Epochs (at most)</label><input class="form-control num" type="number" id="epochs" name="epochs" value="200" min="5" max="1000" /></div>
+                    <div class="col"><label class="form-label small" for="lr">Learning rate</label><input class="form-control num" type="number" id="lr" name="lr" value="0.001" step="0.0001" min="0.00001" max="0.1" /></div>
+                </div>
+                <button class="btn btn-primary w-100" type="submit" disabled="@Model.TrainerRunning"><i class="bi bi-play-fill"></i><span>@(Model.TrainerRunning ? "Training…" : "Start training")</span></button>
+            </form>
+            <p class="small text-muted-2 mt-3 mb-0">A small neural network (PyTorch, CPU) learns synthetic investors' risk profiles from their questionnaire answers, age and income band, with early stopping on the validation loss. It is separate from the language model and experimental: the app's risk profile still comes from the questionnaire. LoRA fine-tuning takes hours and runs from <code>LocalAI/train</code>.</p>
+        </section>
+    </div>
+</div>

@@ -13,8 +13,19 @@ namespace AIWealthSimulator.Tests;
 /// <summary>Hosts the real app in memory on the built-in demo data, with an AI that behaves as if it isn't running.</summary>
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
+    /// <summary>Run folders for the AI Laboratory's pages: one MLP run and one LoRA run, as the trainers write them.</summary>
+    private static readonly Lazy<string> LabRuns = new(() =>
+    {
+        var root = LabFixtures.NewRoot();
+        LabFixtures.MlpRun(root);
+        LabFixtures.Mlp7Run(root);
+        LabFixtures.LoraRun(root, status: "completed", steps: 6);
+        return root;
+    });
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("AiLab:RunFolders:0", LabRuns.Value);
         builder.UseEnvironment("Development");
         builder.UseSetting("Data:Mode", "Demo");
         builder.UseSetting("Hosting:LocalOnly", "true");
@@ -740,6 +751,31 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Contains("uploads/" + name, after);
         Assert.Contains("Practice notes", search);
+    }
+
+    [Fact]
+    public async Task The_lab_shows_training_runs_with_their_losses_the_classifier_evaluations_and_models()
+    {
+        var admin = await AdminAsync();
+
+        var training = await admin.GetAsync("/AiLab/Training");
+        var mlp = WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Run/mlp-test-1"));
+        var lora = WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Run/lora-test-1"));
+        var predict = WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Predict?Horizon=4&Reaction=4&Experience=3&IncomeStability=3&Goal=4&Age=30&IncomeBand=2"));
+        var evaluations = WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Evaluations"));
+        var models = await admin.GetAsync("/AiLab/Models");
+
+        Assert.Contains("mlp-test-1", training);
+        Assert.Contains("lora-test-1", training);
+        Assert.Contains("Confusion matrix", mlp);
+        Assert.Contains("90.0%", mlp);
+        Assert.Contains("data-chart", mlp);
+        Assert.Contains("LoRA fine-tuning", lora);
+        Assert.Contains("8798208", lora);                                  // the trainer's own parameter count, from run.json
+        Assert.Matches(@"Aggressive</span><span class=""num"">\d", predict);    // a probability for each class
+        Assert.Contains("Retrieval ranking", evaluations);                  // the repository's real report, docs/ai-eval/rag-retrieval.json
+        Assert.Contains("Hybrid + MMR", evaluations);
+        Assert.Contains("risk-mlp/mlp-test-1", models);
     }
 
     [Fact]

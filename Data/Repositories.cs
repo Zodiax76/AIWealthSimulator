@@ -115,6 +115,22 @@ public interface IAiLogRepository
     Task<List<AiLogEntry>> GetRecentAsync(int? clientId, int take = 20, CancellationToken ct = default);
 }
 
+/// <summary>The AI Laboratory's records (script 06): training runs and their losses, RAG evaluations, model versions.</summary>
+public interface IAiLabRepository
+{
+    /// <summary>Creates or replaces a run and all its metrics (a run folder is re-imported while it is still training).</summary>
+    Task UpsertTrainingRunAsync(TrainingRunRecord run, IReadOnlyList<TrainingMetricRecord> metrics, CancellationToken ct = default);
+    Task<List<TrainingRunRecord>> GetTrainingRunsAsync(CancellationToken ct = default);
+    Task<TrainingRunRecord?> GetTrainingRunAsync(string runId, CancellationToken ct = default);
+    Task<List<TrainingMetricRecord>> GetTrainingMetricsAsync(string runId, CancellationToken ct = default);
+    /// <summary>Adds an evaluation run unless one with the same dataset, model and creation time is already stored.</summary>
+    Task<bool> AddRagEvalRunAsync(RagEvalRecord run, CancellationToken ct = default);
+    Task<List<RagEvalRecord>> GetRagEvalRunsAsync(CancellationToken ct = default);
+    /// <summary>Creates or updates a model version by its unique name; returns its id.</summary>
+    Task<int> UpsertModelVersionAsync(ModelVersionRecord model, CancellationToken ct = default);
+    Task<List<ModelVersionRecord>> GetModelVersionsAsync(CancellationToken ct = default);
+}
+
 /// <summary>The AI pipeline's execution traces: one per request, with one stage per hook (script 06).</summary>
 public interface IAiTraceRepository
 {
