@@ -95,7 +95,9 @@ else:
     gguf = out / f"{a.name.replace(':', '_')}-f16.gguf"
     llama_commit = subprocess.run(["git", "-C", str(LLAMA), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     run([sys.executable, LLAMA / "convert_hf_to_gguf.py", source, "--outtype", "f16", "--outfile", gguf])
-record["gguf"] = {"path": str(gguf), "bytes": gguf.stat().st_size, "sha256": sha256(gguf), "llama_cpp_commit": llama_commit}
+gguf_type = next((t for t in ("Q4_K_M", "Q5_K_M", "Q8_0", "F16", "BF16") if t.lower() in gguf.name.lower()), "unknown")
+record["gguf"] = {"path": str(gguf), "bytes": gguf.stat().st_size, "sha256": sha256(gguf), "type": gguf_type,
+                  "llama_cpp_commit": llama_commit}
 
 template = TEMPLATE.read_text(encoding="utf-8").rstrip("\n")
 modelfile = out / "Modelfile"
