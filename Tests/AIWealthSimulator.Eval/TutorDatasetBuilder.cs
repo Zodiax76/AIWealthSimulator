@@ -24,7 +24,8 @@ public static partial class TutorDatasetBuilder
 
     public static string SplitOf(string doc) => TestDocs.Contains(doc) ? "test" : ValidDocs.Contains(doc) ? "valid" : "train";
 
-    private sealed record Example(string Task, string Id, string Split, string Origin, IReadOnlyList<ChatMessage> Messages, string Target, string? Format, string? Doc);
+    private sealed record Example(string Task, string Id, string Split, string Origin, IReadOnlyList<ChatMessage> Messages, string Target, string? Format, string? Doc,
+        JsonObject? Meta = null);
 
     public static async Task<int> BuildAsync(string repoRoot, string outDir, int seed)
     {
@@ -36,6 +37,7 @@ public static partial class TutorDatasetBuilder
         var rng = new Random(seed);
         var examples = new List<Example>();
         var failures = new List<string>();
+        var rejectedByApp = new List<string>();
 
         RetrievedSource[] Sources(IReadOnlyList<KnowledgeChunk> gold, string split, int k, KnowledgeChunk? near = null)
         {
@@ -109,17 +111,23 @@ public static partial class TutorDatasetBuilder
                             ["options"] = new JsonArray([.. item["options"]!.AsArray().Select(o => JsonValue.Create((string)o!))]),
                             ["answer_index"] = (int)item["answer_index"]!, ["explanation"] = (string)item["explanation"]!,
                         };
+                        // The app's own check (Tutoring.CheckQuizAnswer): a training target it would reject teaches the model
+                        // to write replies the app throws away, so it isn't trained on; held-out items stay as references.
+                        if (splitOf == "train" && Tutoring.ParseQuiz(target.ToJsonString(Out), out _) is { } gq
+                            && !Tutoring.CheckQuizAnswer(gq, sources).Supported) { rejectedByApp.Add(id); break; }
                         examples.Add(new("quiz", id, splitOf, "kb", [new("system", TutorPrompts.Quiz),
                             new("user", TutorPrompts.SourcesBlock(sources, $"Write one {level}-level multiple-choice question about {section}."))],
-                            target.ToJsonString(Out), "quiz", doc));
+                            target.ToJsonString(Out), "quiz", doc, new JsonObject { ["level"] = level }));
                         break;
                     }
                 case "socratic":
                     {
                         var sources = Sources(goldChunks, splitOf, 2);
+                        if (Tutoring.CheckSocratic((string)item["tutor"]!) is { } why) { failures.Add($"{id}: the app's Socratic check rejects the gold turn: {why}"); break; }
                         examples.Add(new("socratic", id, splitOf, "kb", [new("system", TutorPrompts.Socratic),
                             new("user", TutorPrompts.SourcesBlock(sources, $"Learner: {(string)item["learner"]!}"))],
-                            (string)item["tutor"]!, null, doc));
+                            (string)item["tutor"]!, null, doc,
+                            new JsonObject { ["state"] = (string)item["state"]!, ["reveal"] = item["reveal"]!.DeepClone() }));
                         break;
                     }
                 case "structured":
@@ -171,6 +179,7 @@ public static partial class TutorDatasetBuilder
             },
             ["wikipedia"] = new JsonObject { ["licence"] = "CC BY-SA 4.0", ["attribution"] = "LocalAI/train/content/wiki/SOURCES.md", ["used_in"] = "train split only", ["examples"] = wiki.Examples.Count, ["skipped"] = wiki.Skipped },
             ["dropped_near_duplicates"] = dropped,
+            ["dropped_rejected_by_app_quiz_check"] = new JsonArray([.. rejectedByApp.Select(x => JsonValue.Create(x))]),
         };
         var counts = new JsonObject();
         foreach (var split in new[] { "train", "valid", "test" })
@@ -181,7 +190,7 @@ public static partial class TutorDatasetBuilder
                 foreach (var e in rows)
                     await w.WriteLineAsync(JsonSerializer.Serialize(new
                     {
-                        task = e.Task, id = e.Id, split = e.Split, origin = e.Origin, format = e.Format, doc = e.Doc,
+                        task = e.Task, id = e.Id, split = e.Split, origin = e.Origin, format = e.Format, doc = e.Doc, meta = e.Meta,
                         messages = e.Messages.Select(m => new { role = m.Role, content = m.Content }).Append(new { role = "assistant", content = e.Target }),
                     }, Out));
             counts[split] = new JsonObject(rows.GroupBy(r => r.Task).OrderBy(g => g.Key).Select(g => KeyValuePair.Create(g.Key, (JsonNode?)JsonValue.Create(g.Count())))
@@ -190,7 +199,7 @@ public static partial class TutorDatasetBuilder
         manifest["counts"] = counts;
         await File.WriteAllTextAsync(Path.Combine(outDir, "manifest.json"), manifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine(counts.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        Console.WriteLine($"wiki: {wiki.Examples.Count} examples, {wiki.Skipped} skipped; near-duplicates dropped from train: {dropped}");
+        Console.WriteLine($"wiki: {wiki.Examples.Count} examples, {wiki.Skipped} skipped; near-duplicates dropped from train: {dropped}; quiz targets the app rejects, dropped from train: {string.Join(", ", rejectedByApp)}");
         return 0;
     }
 

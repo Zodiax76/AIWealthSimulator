@@ -1,7 +1,7 @@
 {
   "version": "tutor-ds-v1",
   "seed": 42,
-  "generated": "2026-10-13T16:05:51.0651867\u002B05:30",
+  "generated": "2026-10-13T16:29:52.8727621\u002B05:30",
   "splits": {
     "test_docs": [
       "guides/goal-planning.md",
@@ -27,16 +27,25 @@
     "skipped": 1
   },
   "dropped_near_duplicates": 0,
+  "dropped_rejected_by_app_quiz_check": [
+    "faq-quiz-4",
+    "hsw-quiz-5",
+    "mrk-quiz-4",
+    "rsk-quiz-9",
+    "rsk-quiz-11",
+    "sip-quiz-4",
+    "sip-quiz-8"
+  ],
   "counts": {
     "train": {
       "abstain": 195,
       "qa": 374,
-      "quiz": 122,
+      "quiz": 115,
       "risk": 120,
       "socratic": 80,
       "structured": 40,
-      "total": 931,
-      "sha256": "415d2f4157aed76817ce3c6a041c980e270bd0ad2366f0137107b2ad9cc3ad85"
+      "total": 924,
+      "sha256": "6eb3008b5be54738897b881a9bb59580b0597b4d545af4f0e8dee200bd9d0ea7"
     },
     "valid": {
       "abstain": 18,
@@ -46,7 +55,7 @@
       "socratic": 10,
       "structured": 5,
       "total": 74,
-      "sha256": "f05e87ca6c1276c37bda9f5d9e16e19907518d0fa5f467ebb1819903a70880ca"
+      "sha256": "9f69eac0e3cf11dde9713ec5c6a9eb86788c50cc8849d3cf4fa0204f69ccad7d"
     },
     "test": {
       "abstain": 38,
@@ -56,7 +65,7 @@
       "socratic": 22,
       "structured": 11,
       "total": 140,
-      "sha256": "bdbe36247df9e842461a07805b9a622786282f5096d604bd9864f7193350f20c"
+      "sha256": "924912cec6a834cfa9db70dbbafa0043d847d2cc21e0845ca44ec6f037be38ed"
     }
   }
 }
