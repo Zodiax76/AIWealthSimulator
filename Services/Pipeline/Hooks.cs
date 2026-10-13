@@ -208,9 +208,11 @@ public sealed class ToolPolicyHook : IToolCallHook
 
         // Ownership: a goal id must be one of this client's goals, unless a goal name is given for the tool to resolve.
         using var args = JsonDocument.Parse(string.IsNullOrWhiteSpace(call.ArgumentsJson) ? "{}" : call.ArgumentsJson);
-        if (args.RootElement.TryGetProperty("goal_id", out var g) && g.TryGetInt32(out var goalId) && !c.ClientGoalIds.Contains(goalId)
+        if (args.RootElement.TryGetProperty("goal_id", out var g) && g.TryGetInt32(out var goalId) && !c.ClientGoals.ContainsKey(goalId)
             && !(args.RootElement.TryGetProperty("goal_name", out var n) && n.ValueKind == JsonValueKind.String && n.GetString()!.Length > 0))
-            return Task.FromResult(HookOutcome.Block($"goal_id {goalId} is not one of this client's goals ({string.Join(", ", c.ClientGoalIds)})", ""));
+            // The refusal says which goals there are, in the tool's own words, so the model can retry instead of giving up.
+            return Task.FromResult(HookOutcome.Block($"goal_id {goalId} is not one of this client's goals. " + (c.ClientGoals.Count == 0 ? "This client has no saved goals."
+                : $"Which goal? {string.Join("; ", c.ClientGoals.Select(x => $"goal_id {x.Key} = {x.Value}"))}. Call project_goal again with the goal_id of the goal the client asked about."), ""));
         return Task.FromResult(HookOutcome.Pass("allowed, arguments valid"));
     }
 }

@@ -86,7 +86,8 @@ public sealed class AiRequestContext
     public IReadOnlyList<AdvisorToolDefinition> AllowedTools { get; set; } = [];
     public AdvisorToolbox? Toolbox { get; set; }
     public int ToolCallsChecked { get; set; }
-    public HashSet<int> ClientGoalIds { get; set; } = [];
+    /// <summary>This client's goals (id → name), for the tool policy's ownership check and its message to the model.</summary>
+    public Dictionary<int, string> ClientGoals { get; set; } = [];
 
     /// <summary>What generation produced: the model's raw text (JSON for cited answers), its source and model.</summary>
     public string? RawOutput { get; set; }

@@ -182,6 +182,22 @@ public class AiPipelineTests
         Assert.Contains(why, (await TraceAsync(reply.TraceId)).Stages.Single(s => s.HookName == "ToolPolicy").Detail);
     }
 
+    // The 13 Oct 2026 evaluation lost goal questions when a refusal named only ids: the model gave up instead of retrying.
+    [Fact]
+    public async Task A_refused_goal_id_tells_the_model_which_goals_there_are_so_it_can_retry()
+    {
+        _model.Replies.Enqueue(ScriptedChatModel.Call("project_goal", """{"goal_id":1}"""));
+        _model.Replies.Enqueue(ScriptedChatModel.Call("project_goal", $$"""{"goal_id":{{_goalId}}}"""));
+        _model.Replies.Enqueue(ScriptedChatModel.Text("Here is the chance."));
+
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "What is my chance of retiring?", [], caller: Me);
+        var refusal = _model.Requests[1].Last(m => m.Role == "tool").Content;
+
+        Assert.Contains($"goal_id {_goalId} = Retire at 55", refusal);
+        Assert.Contains("Call project_goal again", refusal);
+        Assert.Single(reply.ToolCalls, c => c.Name == "project_goal" && !c.IsError);
+    }
+
     [Fact]
     public async Task A_valid_call_runs_and_a_goal_named_by_the_client_is_allowed_even_with_a_guessed_id()
     {

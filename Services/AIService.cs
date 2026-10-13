@@ -948,7 +948,7 @@ public sealed class AIService(
             Feature = feature, Caller = caller, ClientId = portfolio.ClientId,
             ClientCanInvest = portfolio.OnboardingStatus == OnboardingStatuses.InvestmentReady,
             Question = question, History = [.. ChatHistory.Sanitize(history)],
-            Toolbox = toolbox, AllowedTools = toolbox.Definitions, ClientGoalIds = [.. portfolio.Goals.Select(g => g.GoalId)],
+            Toolbox = toolbox, AllowedTools = toolbox.Definitions, ClientGoals = portfolio.Goals.ToDictionary(g => g.GoalId, g => g.Name),
         };
     }
 
