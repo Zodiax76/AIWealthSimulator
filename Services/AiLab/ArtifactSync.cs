@@ -119,7 +119,8 @@ public sealed class ArtifactSync(IAiLabRepository lab, ArtifactSyncState state, 
         parent = await Add(name + "/gguf", ModelKinds.Gguf, parent, (string?)gguf["path"], (string?)gguf["sha256"], (long?)gguf["bytes"],
             notes: $"GGUF{((string?)gguf["type"] is { } type ? " " + type : "")}, built with {((string?)gguf["llama_cpp_commit"] is { } c && !c.Contains(' ') ? "llama.cpp " + c : (string?)gguf["llama_cpp_commit"] ?? "an unrecorded tool")}.");
         await Add(name, ModelKinds.OllamaModel, parent, (string?)e["ollama"]?["modelfile"],
-            notes: $"Served by the project Ollama ({(string?)e["ollama"]?["host"]}), quantised {(string?)e["quantize"]}.");
+            notes: $"Served by the project Ollama ({(string?)e["ollama"]?["host"]}), "
+                + ((string?)e["quantize"] is { } q && q != "none" ? $"quantised to {q} by Ollama." : "with the GGUF's own weights."));
     }
 
     /// <summary>The base model's licence when its folder says (an Apache or MIT LICENSE file), otherwise unknown.</summary>
