@@ -239,6 +239,21 @@ before any page changed, and one commit per step.
 | 33 | Security UX | "Simulation" badge, demo-data banner, AI labels and disclaimers |
 | 39, 41 | Review the result as a product designer | Screenshots in `docs/screenshots/` (24 onwards for the new pages; the earlier ones retaken in the new design); browser checks TC-164 to TC-172 and TC-175 (`tools/check_ui.py`) |
 
+## 18. AI engineering upgrade (the professor's brief, 13 Oct 2026)
+
+From the "FINAL MASTER PROMPT" in `Road map to built for the AiWealthSimulator.docx` (page 29 on). Audit:
+[01-STAGE1-AUDIT.md](../ai-platform/01-STAGE1-AUDIT.md); design: [02-STAGE2-DESIGN.md](../ai-platform/02-STAGE2-DESIGN.md).
+
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| R18.1 | **Advanced RAG with citation grounding**: ingestion (validation, extraction, chunking with overlap, metadata, versions, duplicates, re-indexing, removal, run reports), local embeddings, hybrid retrieval with thresholds, deduplication and traces, structured citations validated against the retrieved chunks, abstention, a RAG evaluation | ☑ | `Services/Rag/*`, `Data/KnowledgeRepository.cs` (VECTOR(768), VECTOR_DISTANCE), `SQL Scripts/06_AiPlatform.sql`, `KnowledgeBase/`, [ADR-012](../decisions/ADR-012-rag-in-sql-server-with-citation-validation.md); `RagTests.cs` (extraction, chunking, BM25, guards, citations, the knowledge contract on both stores), `Tests/AIWealthSimulator.Eval --rag` with `rag-cases.v1.json`; reports `docs/ai-eval/rag-retrieval.md` and `rag-answers-*.md` |
+| R18.2 | **AI middleware and hooks**: pre-processing guardrails (validation, authorisation, injection, sensitive data, routing, budget), tool-calling hooks (allowlist, argument validation, ownership), post-generation validation (schema, citations, figures, sensitive output, policy), fallback, stored execution traces shown to admins | ☑ | `Services/Pipeline/*`, `Data/AiTraceRepository.cs`, `AIService` (every feature runs through `IAiPipeline`), [ADR-013](../decisions/ADR-013-ai-middleware-hook-pipeline.md); `AiPipelineTests.cs` (22 tests: every blocked path, the order, the trace on both stores), `WebAppTests.The_learning_assistant_answers_with_checked_citations_refuses_injection_and_each_request_leaves_a_trace` |
+| R18.3 | **Local LoRA fine-tuning and serving**: versioned six-task dataset, CPU LoRA on a compatible open model, real training and validation loss, adapters and checkpoints, held-out base-versus-fine-tuned evaluation, GGUF conversion and an Ollama model | ◐ | In progress, built by a second Claude session on the `finetune` branch (design §4 and §7). Done here: hardware audit (LoRA on the CPU; no QLoRA without CUDA), the base model (Qwen2.5-0.5B-Instruct, Apache-2.0), a timed pilot (46 s per step of 8 examples), the serving hook (`LocalAi:TutorModel`) and the lab pages that import its runs |
+| R18.4 | **AI Laboratory**: knowledge base, retrieval tester, traces, evaluations, training runs with real losses, model versions, serving status, predictions; every number from a real execution | ☑ | `Controllers/AiLabController.cs`, `Views/AiLab/*`, `Services/AiLab/ArtifactSync.cs`, `Data/AiLabRepository.cs`; `WebAppTests.The_AI_laboratory_*`, `The_lab_shows_training_runs_*`, `AiLabTests.cs` |
+| R18.5 | **MLP risk classifier** (extra, kept separate from the language model) | ☑ | `LocalAI/ml/train_risk_mlp.py`, `Services/AiLab/RiskMlp.cs` (forward pass in C#), `/AiLab/Predict`; first run: test accuracy 95.1% against the questionnaire rule's 87.2% on synthetic investors; `RiskMlpTests` |
+| R18.6 | **Client learning assistant** with cited answers (quizzes and Socratic tutoring come with the fine-tuned tutor) | ◐ | `/Learn`, `POST /AI/Learn`, `AIService.LearnAsync`; cited answers are done; quiz and tutoring modes wait for the tutor model (R18.3) |
+| R18.7 | WealthNest visual reference applied selectively; operations modules (tickets, mandates, bank approval, RM master, family accounts) | ☐ | Deferred by the owner's priorities (13 Oct 2026): after the three mandatory requirements |
+
 ## Decisions
 
 Changes to the brief, with reasons. The owner asked for these calls to be made without waiting.
@@ -261,4 +276,9 @@ Changes to the brief, with reasons. The owner asked for these calls to be made w
 | 2026-10-07 | R17.3: the admin client list gets its date filter after all; the app updates an existing database's stored procedures at start-up | Script 04 is all `CREATE OR ALTER` and holds no data, so rerunning it is safe. The app reruns it only when `usp_SearchClients` lacks `@CreatedFrom`, and logs that no data changed. No table changes |
 | 2026-10-06 | R17.3: AUM, fund launch date, ratings and benchmark indices are not shown | The data doesn't exist, and the redesign brief says to show only data that does |
 | 2026-10-06 | R17.3: the CSP stays `script-src 'self'`; the early theme script is a file (`theme.js`), and fonts and icons are self-hosted | No CSP exceptions, and the app still works offline (ADR-011) |
+| 2026-10-13 | R18.1: vectors live in SQL Server 2025 (`VECTOR(768)`, `VECTOR_DISTANCE`), BM25 in C#; embeddings from `nomic-embed-text` on the project Ollama | One database through ADO.NET; full-text search isn't installed on Express; nomic was best on a measured comparison (ADR-012) |
+| 2026-10-13 | R18.1: the evidence floor is 0.65 cosine similarity | Chosen on the RAG dev split; the first guess, 0.55, let every unanswerable test question through |
+| 2026-10-13 | R18.2: the copilot keeps its tool-calling route; the learning assistant is the RAG route | The 84-question tool evaluation keeps measuring what it measured; both routes run the same pipeline (ADR-013) |
+| 2026-10-13 | R18.2: the copilot is refused by the server for a client who can't invest yet | It was only hidden by the UI before; DESIGN.md already said it never answers for such an account |
+| 2026-10-13 | R18.3: LoRA in full precision on the CPU, Qwen2.5-0.5B-Instruct; fine-tuning is built by a second session | The GT 710 can't run current PyTorch CUDA builds, so QLoRA (4-bit, CUDA) isn't possible; the pilot puts one epoch of ~1,500 examples at 3–4 hours |
 | 2026-10-06 | R17.3: success messages are toasts; errors stay as an inline `alert alert-danger` | An error shouldn't disappear before it is read |

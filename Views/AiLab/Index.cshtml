@@ -1,0 +1,61 @@
+@model AiLabOverviewViewModel
+@{
+    ViewData["Title"] = "AI Laboratory";
+    var embeddedPct = Model.Chunks == 0 ? 0 : 100.0 * Model.EmbeddedChunks / Model.Chunks;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Laboratory</p>
+        <h1 class="page-title mb-0">How the AI works, from stored evidence</h1>
+        <p class="lead">The knowledge base the assistant cites, the checks every request goes through, and the models that answer. Every figure here comes from a real run.</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"index"' />
+
+<div class="kpi-row mb-3">
+    <div class="kpi kpi-primary"><div class="label">Documents indexed</div><div class="value num">@Model.ActiveDocuments</div><div class="note">@(Model.Documents - Model.ActiveDocuments) inactive</div></div>
+    <div class="kpi"><div class="label">Searchable chunks</div><div class="value num">@Model.Chunks</div><div class="note">@Model.EmbeddedChunks embedded (@embeddedPct.ToString("0")%) with @Model.EmbeddingModel</div></div>
+    <div class="kpi"><div class="label">Flagged chunks</div><div class="value num">@Model.FlaggedChunks</div><div class="note">possible prompt injection, kept inside the reference block</div></div>
+    <div class="kpi"><div class="label">Evidence floor</div><div class="value num">@Model.MinSimilarity.ToString("0.00")</div><div class="note">cosine similarity, tuned on the RAG dev split</div></div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-5">
+        <section class="panel h-100" aria-labelledby="servingTitle">
+            <div class="panel-head"><h2 id="servingTitle">Models on this PC</h2><span class="sub">Project Ollama, port 11535</span></div>
+            <ul class="list-unstyled mb-0 d-grid gap-2">
+                <li class="d-flex justify-content-between"><span><i class="bi bi-chat-dots"></i> Copilot <code>@Model.ChatModel</code></span><span class="pill @(Model.ChatModelAvailable ? "good" : "muted")">@(Model.ChatModelAvailable ? "Serving" : "Not running")</span></li>
+                <li class="d-flex justify-content-between"><span><i class="bi bi-vector-pen"></i> Embeddings <code>@Model.EmbeddingModel</code></span><span class="pill @(Model.EmbedderAvailable ? "good" : "muted")">@(Model.EmbedderAvailable ? "Serving" : "Not running")</span></li>
+                <li class="d-flex justify-content-between"><span><i class="bi bi-mortarboard"></i> Tutor <code>@(Model.TutorModel ?? "not set")</code></span>
+                    <span class="pill @(Model.TutorAvailable == true ? "good" : "muted")">@(Model.TutorAvailable switch { true => "Serving", false => "Not installed", null => "Uses the copilot model" })</span></li>
+            </ul>
+            <p class="small text-muted-2 mt-3 mb-0">When a model isn't running, the copilot answers from the simulator's rules and the learning assistant quotes the best passages word for word, so nothing unchecked is shown.</p>
+        </section>
+    </div>
+    <div class="col-lg-7">
+        <section class="panel h-100" aria-labelledby="ingestTitle">
+            <div class="panel-head"><h2 id="ingestTitle">Last ingestion</h2><a class="sub" href="/AiLab/Knowledge">Knowledge base <i class="bi bi-arrow-right"></i></a></div>
+            @if (Model.LastIngestion is { } run)
+            {
+                <p class="mb-2"><strong>@run.Seen files</strong> on @Ui.When(run.StartedAt) (@run.Trigger): @run.Added added, @run.Updated updated, @run.Unchanged unchanged, @run.Removed removed, @run.Failed failed; @run.ChunksEmbedded chunks embedded.</p>
+                <p class="small text-muted-2 mb-0">Files are read from <code>KnowledgeBase/</code> at start-up and on demand. A file's SHA-256 decides whether anything changed: a changed file becomes a new version and its old chunks stop being searched.</p>
+            }
+            else
+            {
+                <partial name="_EmptyState" model='new EmptyState("journal-text", "Nothing indexed yet", "Ingestion runs at start-up; you can also run it now.", "Open the knowledge base", "/AiLab/Knowledge")' />
+            }
+        </section>
+    </div>
+</div>
+
+<section class="panel" aria-labelledby="tracesTitle">
+    <div class="panel-head"><h2 id="tracesTitle">Latest AI requests</h2><a class="sub" href="/AiLab/Traces">All traces <i class="bi bi-arrow-right"></i></a></div>
+    @if (Model.RecentTraces.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyState("diagram-3", "No AI requests yet", "Ask the copilot or the learning assistant something; each request leaves a trace here.")' />
+    }
+    else
+    {
+        <partial name="_TraceTable" model="Model.RecentTraces" />
+    }
+</section>

@@ -1,0 +1,64 @@
+@{
+    ViewData["Title"] = "Learning assistant";
+    var live = ViewData["Live"] is true;
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Learn</p>
+        <h1 class="page-title mb-0">Learning assistant</h1>
+        <p class="lead">Ask about investing ideas or how this simulator works. Every answer comes only from the knowledge base and lists the passages it used; if they don't cover your question, it says so instead of guessing.</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <section class="copilot learn-chat no-print" data-ai-chat data-ask-url="@Url.Action("Learn", "AI")" aria-labelledby="learnTitle">
+            @Html.AntiForgeryToken()
+            <div class="copilot-head">
+                <span class="ai-mark" aria-hidden="true"><i class="bi bi-mortarboard"></i></span>
+                <div class="me-auto">
+                    <h2 id="learnTitle">Ask the knowledge base</h2>
+                    <span class="pill @(live ? "good" : "muted")">@(live ? "Local AI" : "Quotes only")</span>
+                </div>
+            </div>
+            <div class="copilot-log" aria-live="polite">
+                <div class="msg ai">
+                    <span class="who">Assistant</span>
+                    <div class="body">
+                        <p>I answer from the simulator's knowledge base: guides on funds, SIPs, risk, returns, tax as the simulator models it, goals, and how onboarding works. Each answer lists its sources, and the app checks that every quote is really in the passage it cites before showing it.</p>
+                        @if (!live)
+                        {
+                            <p class="text-muted-2 small">The local AI isn't running, so answers quote the best-matching passages word for word.</p>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="copilot-foot">
+                <div class="suggestions">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>What is an exit load, and does the simulator charge one?</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>How does rupee cost averaging work?</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>Why is XIRR used for SIP returns?</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-copilot-ask>What does the status Changes requested mean?</button>
+                </div>
+                <form class="d-flex gap-2" data-copilot-form>
+                    <label class="visually-hidden" for="learnInput">Your question</label>
+                    <textarea class="form-control" id="learnInput" rows="2" maxlength="1000" placeholder="Ask about an investing idea or the simulator…"></textarea>
+                    <button class="btn btn-primary" type="submit" aria-label="Ask"><i class="bi bi-send"></i></button>
+                </form>
+                <p class="small text-muted-2 mt-2 mb-0"><i class="bi bi-info-circle"></i> Education about a simulator, not investment advice.</p>
+            </div>
+        </section>
+    </div>
+    <div class="col-xl-4">
+        <section class="panel" aria-labelledby="howTitle">
+            <div class="panel-head"><h2 id="howTitle">How an answer is checked</h2></div>
+            <ol class="small mb-0 ps-3 d-grid gap-1">
+                <li>Your question is checked for instructions aimed at the AI and for personal identifiers, which are removed.</li>
+                <li>The knowledge base is searched two ways (meaning and keywords) and only passages similar enough count as evidence.</li>
+                <li>With no evidence, the assistant says so without asking the model.</li>
+                <li>The model must reply in a fixed format, citing each passage it used with a short exact quote.</li>
+                <li>The app checks every citation points to a passage it was given and that the quote is in it; otherwise the answer isn't shown.</li>
+            </ol>
+        </section>
+    </div>
+</div>

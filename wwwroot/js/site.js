@@ -3,13 +3,11 @@
 const AIW = window.AIW || {};
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// ------------------------------------------------------------------ AI assistant (drawer or page panel)
-(() => {
-  const root = document.getElementById("copilot");
-  if (!root) return;
-
-  const log = document.getElementById("copilotLog");
-  const input = document.getElementById("copilotInput");
+// ------------------------------------------------------------------ AI chats: the copilot drawer and the learning assistant
+// Each chat panel works the same way; the drawer (#copilot) also answers "Ask AI" buttons anywhere on the page.
+function startChat(root, isDrawer) {
+  const log = root.querySelector(".copilot-log");
+  const input = root.querySelector("textarea");
   const token = root.querySelector('input[name="__RequestVerificationToken"]').value;
   const history = [];
   let busy = false;
@@ -71,7 +69,9 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
       html += "</div>";
     }
     html += `<p class="ai-limit"><i class="bi bi-info-circle"></i> <strong>Important limitation:</strong> synthetic data and the simulator's own calculations. For learning, not investment advice.` +
-      (reply.source === "local" ? ` Answered on this PC by ${escapeHtml(reply.model || "AIWealth Advisor")}.` : " Answered by the rule-based mock mode.") + "</p>";
+      (reply.outcome === "Blocked" ? " Stopped by the app's checks before any model was asked."
+        : reply.outcome === "Abstained" && reply.source !== "local" ? " No model was asked: the knowledge base had nothing close enough to the question."
+        : reply.source === "local" ? ` Answered on this PC by ${escapeHtml(reply.model || "AIWealth Advisor")}.` : " Answered by the rule-based mock mode.") + "</p>";
     el.querySelector(".body").innerHTML = html;
     log.scrollTop = log.scrollHeight;
     document.dispatchEvent(new Event("aiw:content"));
@@ -107,9 +107,9 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
   }
 
   const ask = question => run(question, root.dataset.askUrl, { question, history: history.slice(-12) });
-  AIW.ask = ask;
+  if (isDrawer) AIW.ask = ask;
 
-  root.querySelector("[data-copilot-insights]").addEventListener("click", () => run("Review my portfolio", root.dataset.insightsUrl));
+  root.querySelector("[data-copilot-insights]")?.addEventListener("click", () => run("Review my portfolio", root.dataset.insightsUrl));
   root.querySelectorAll("[data-copilot-ask]").forEach(b => b.addEventListener("click", () => ask(b.textContent.trim())));
   root.querySelector("[data-copilot-form]").addEventListener("submit", e => {
     e.preventDefault();
@@ -122,6 +122,7 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); root.querySelector("[data-copilot-form]").requestSubmit(); }
   });
 
+  if (!isDrawer) return;
   // "Ask AI" anywhere: open the drawer; with data-ask-ai="a question", ask it straight away;
   // data-ask-ai-insights runs "Explain my portfolio".
   const drawer = document.getElementById("aiDrawer");
@@ -134,7 +135,9 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     else if (b.dataset.askAi) ask(b.dataset.askAi);
     else setTimeout(() => input.focus(), 250);
   });
-})();
+}
+if (document.getElementById("copilot")) startChat(document.getElementById("copilot"), true);
+document.querySelectorAll("[data-ai-chat]").forEach(el => startChat(el, false));
 
 // ------------------------------------------------------------------ hide amounts (the eye in the top bar)
 (() => {
@@ -447,7 +450,9 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
               : colour,
             fill: !!s.fill,
             borderWidth: round ? 2 : 2,
-            pointRadius: 0,
+            // A sparse series (a loss logged every few steps) shows its points and joins them across the gaps.
+            pointRadius: s.points ? 3 : 0,
+            spanGaps: !!s.points,
             pointHoverRadius: 4,
             pointHoverBackgroundColor: colour,
             tension: 0.2,

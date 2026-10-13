@@ -1,5 +1,8 @@
 # Normalise line endings in the repository; Windows scripts always check out with CRLF so they run on any clone.
 * text=auto
+# C# keeps LF everywhere: prompts are raw-string literals, which take their newlines from the file, so a CRLF checkout
+# would send the model (and the fine-tuning dataset) different text than an LF one.
+*.cs text eol=lf
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 *.cmd text eol=crlf

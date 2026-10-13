@@ -1,0 +1,69 @@
+@model AiLabRetrievalViewModel
+@{
+    ViewData["Title"] = "Retrieval tester";
+    var r = Model.Result;
+    var modes = new (RetrievalMode Mode, string Label)[] { (RetrievalMode.Hybrid, "Hybrid + MMR (the app)"), (RetrievalMode.HybridNoMmr, "Hybrid, no MMR"), (RetrievalMode.VectorOnly, "Vector only"), (RetrievalMode.Bm25Only, "BM25 only") };
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Laboratory</p>
+        <h1 class="page-title mb-0">Retrieval tester</h1>
+        <p class="lead">Runs a question through the real retriever and shows every candidate: its vector similarity, BM25 score, fused rank, and why it was kept or dropped.</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"retrieval"' />
+
+<form class="panel mb-3" method="get" action="/AiLab/Retrieval" role="search">
+    <div class="row g-2 align-items-end">
+        <div class="col-lg-6"><label class="form-label small" for="q">Question</label>
+            <input class="form-control" id="q" name="q" value="@Model.Q" maxlength="500" placeholder="For example: what fee is charged when I redeem early?" required /></div>
+        <div class="col-sm-6 col-lg-3"><label class="form-label small" for="mode">Search</label>
+            <select class="form-select" id="mode" name="mode">@foreach (var (m, label) in modes) { <option value="@m" selected="@(Model.Mode == m)">@label</option> }</select></div>
+        <div class="col-sm-6 col-lg-3 d-flex gap-2 align-items-center">
+            <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="noFloor" name="noFloor" value="true" checked="@Model.NoFloor" />
+                <label class="form-check-label small" for="noFloor">Ignore the evidence floor (@Model.MinSimilarity.ToString("0.00"))</label></div>
+            <button class="btn btn-primary ms-auto" type="submit"><i class="bi bi-search"></i><span>Search</span></button>
+        </div>
+    </div>
+</form>
+
+@if (r is not null)
+{
+    <div class="kpi-row mb-3">
+        <div class="kpi kpi-primary"><div class="label">Sources kept</div><div class="value num">@r.Sources.Count</div><div class="note">@(r.HasEvidence ? "the model would get these" : "no evidence: the assistant would abstain")</div></div>
+        <div class="kpi"><div class="label">Candidates</div><div class="value num">@r.Candidates.Count</div><div class="note">from vector and BM25 search</div></div>
+        <div class="kpi"><div class="label">Vector search</div><div class="value">@(r.VectorSearchUsed ? "Used" : "Not used")</div><div class="note">@(r.DegradedReason ?? r.Mode.ToString())</div></div>
+        <div class="kpi"><div class="label">Time</div><div class="value num">@r.ElapsedMs ms</div><div class="note">embedding the question and both searches</div></div>
+    </div>
+    <section class="panel" aria-labelledby="candTitle">
+        <div class="panel-head"><h2 id="candTitle">Candidates</h2><span class="sub">Ordered by reciprocal rank fusion</span></div>
+        @if (r.Candidates.Count == 0)
+        {
+            <p class="text-muted-2 mb-0">No candidates.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-app">
+                    <thead><tr><th>Passage</th><th class="num">Similarity</th><th class="num">Vector rank</th><th class="num">BM25</th><th class="num">BM25 rank</th><th class="num">Fused</th><th>Decision</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in r.Candidates)
+                        {
+                            <tr class="@(c.Selected ? "row-selected" : "")">
+                                <td><a href="/AiLab/Document/@c.Chunk.DocumentId#chunk-@c.Chunk.ChunkId" class="fw-semibold text-decoration-none">@c.Chunk.DocumentTitle</a>
+                                    <span class="sub-line small">@(c.Chunk.Section ?? "")@(c.Chunk.PageNumber is { } p ? $" · page {p}" : "") · chunk @c.Chunk.ChunkId</span>
+                                    <span class="sub-line small text-ink-2">@(c.Chunk.Text.Length > 160 ? c.Chunk.Text[..160] + "…" : c.Chunk.Text)</span></td>
+                                <td class="num">@(c.Similarity?.ToString("0.000") ?? "—")</td>
+                                <td class="num">@(c.VectorRank?.ToString() ?? "—")</td>
+                                <td class="num">@(c.Bm25?.ToString("0.00") ?? "—")</td>
+                                <td class="num">@(c.Bm25Rank?.ToString() ?? "—")</td>
+                                <td class="num">@c.Fused.ToString("0.0000")</td>
+                                <td><span class="pill @(c.Selected ? "good" : "muted")">@c.Reason</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}

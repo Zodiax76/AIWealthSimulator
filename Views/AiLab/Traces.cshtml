@@ -1,0 +1,35 @@
+@model AiLabTracesViewModel
+@{
+    ViewData["Title"] = "Pipeline traces";
+}
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">AI Laboratory</p>
+        <h1 class="page-title mb-0">Pipeline traces</h1>
+        <p class="lead">Every AI request, as it went through the middleware: validation, authorisation, guardrails, retrieval, generation, tool checks and post-generation validation. Questions are stored with identifiers removed.</p>
+    </div>
+</div>
+<partial name="_AiLabNav" model='"traces"' />
+
+<form class="filter-bar" method="get" action="/AiLab/Traces" data-auto-submit aria-label="Filter traces">
+    <select class="form-select" name="outcome" aria-label="Outcome">
+        <option value="">All outcomes</option>
+        @foreach (var o in new[] { AiOutcomes.Answered, AiOutcomes.Abstained, AiOutcomes.Blocked, AiOutcomes.Fallback, AiOutcomes.Error }) { <option value="@o" selected="@(Model.Outcome == o)">@o</option> }
+    </select>
+    <select class="form-select" name="route" aria-label="Route">
+        <option value="">All routes</option>
+        @foreach (var r in new[] { AiRoutes.Portfolio, AiRoutes.Knowledge, AiRoutes.Insights, AiRoutes.AdminSummary }) { <option value="@r" selected="@(Model.Route == r)">@r</option> }
+    </select>
+    <noscript><button class="btn btn-primary" type="submit">Apply</button></noscript>
+</form>
+
+<section class="panel" aria-label="Traces">
+    @if (Model.Traces.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyState("diagram-3", "No traces match", "Ask the copilot or the learning assistant something, or clear the filters.", "Clear filters", "/AiLab/Traces")' />
+    }
+    else
+    {
+        <partial name="_TraceTable" model="Model.Traces" />
+    }
+</section>

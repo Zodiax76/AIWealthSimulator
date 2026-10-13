@@ -1,0 +1,26 @@
+@model List<AiTrace>
+@{
+    static string Tone(string outcome) => outcome switch
+    {
+        AiOutcomes.Answered => "good", AiOutcomes.Abstained => "info", AiOutcomes.Blocked => "bad", AiOutcomes.Fallback => "warn", _ => "bad",
+    };
+}
+<div class="table-scroll">
+    <table class="table table-app">
+        <thead><tr><th>When</th><th>Feature</th><th>Route</th><th>Outcome</th><th>Question (redacted)</th><th class="num">Time</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var t in Model)
+            {
+                <tr>
+                    <td class="small text-nowrap">@Ui.When(t.CreatedAt)</td>
+                    <td class="small">@t.Feature</td>
+                    <td class="small">@(t.Route ?? "—")</td>
+                    <td><span class="pill @Tone(t.Outcome)">@t.Outcome</span></td>
+                    <td class="small text-ink-2">@(t.Question is { Length: > 90 } q ? q[..90] + "…" : t.Question)</td>
+                    <td class="num small">@(t.DurationMs >= 1000 ? (t.DurationMs / 1000.0).ToString("0.0") + " s" : t.DurationMs + " ms")</td>
+                    <td><a class="btn btn-sm btn-ghost" href="/AiLab/Trace/@t.TraceId" aria-label="Open the trace">Stages <i class="bi bi-chevron-right"></i></a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
