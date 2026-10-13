@@ -55,6 +55,7 @@ See the reports in this folder. The summary is also in the changelog and in the 
 | 26 Sep 2026 | `aiwealth-advisor:7b` | 80 | 58 (72.5%) | 0.3.0 data; goal planning 42% |
 | 7 Oct 2026, 00:28 | `aiwealth-advisor:7b` | 84 | 46 (54.8%) | First run on the seeded demo world with all 12 tools ([report](aiwealth-advisor-7b-2026-10-07-before-goal-fix.md)). Goal planning 0%: the model guessed goal ids (now 214 and 215) and gave up on "Unknown goal_id". |
 | 7 Oct 2026, 02:34 | `aiwealth-advisor:7b` | 84 | **57 (67.9%)** | After `project_goal` learned to find a goal by name and to write its rupee figures out (`_text` twins). Goal planning 75% ([report](aiwealth-advisor-7b.md)) |
+| 13 Oct 2026, 15:41 | `aiwealth-advisor:7b` | 84 | 51 (60.7%) | The first run through the AI hook pipeline (2.0), as a regression check ([report](aiwealth-advisor-7b-2026-10-13-pipeline-before-goal-fix.md)). G05 and G06 failed because the tool policy refused a guessed goal id with bare ids and the model gave up; fixed by naming the goals in the refusal, and both pass on a re-run ([recheck](aiwealth-advisor-7b-2026-10-13-goal-recheck.md)). The other changes from 7 Oct (6 lost, 2 gained) show the same tools or a correct answer without the lookup tool: sampling at temperature 0.2. |
 
 The 26 Sep and 7 Oct runs aren't strictly comparable: the household, its goal ids and the tool set changed between
 them, and four questions were added. The 3B model wasn't run again; 7B stays the default.
