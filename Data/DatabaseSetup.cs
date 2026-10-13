@@ -36,7 +36,7 @@ public static class DatabaseSetup
                 if (!rebuildIfOutdated)
                     return new(DatabaseSetupOutcome.Outdated, $"{databaseName} on {builder.DataSource} was made by an older version of the app (it has no stocks). " +
                         "Rebuild it from the SQL scripts (this resets it to the demo data), or keep it and the app will use its built-in demo data.");
-                await SqlScriptRunner.RunAsync(connectionString, scriptsFolder, ["02_CreateTables.sql", "03_SeedDemoData.sql", "04_StoredProcedures.sql"], databaseName, ct);
+                await SqlScriptRunner.RunAsync(connectionString, scriptsFolder, ["02_CreateTables.sql", "03_SeedDemoData.sql", "04_StoredProcedures.sql", SqlScriptRunner.AiPlatformScript], databaseName, ct);
                 return new(DatabaseSetupOutcome.Rebuilt, $"{databaseName} rebuilt on {builder.DataSource} from the SQL scripts, with the demo data ({await ClientsAsync(connection, databaseName, ct)}).");
             }
         }
@@ -53,14 +53,25 @@ public static class DatabaseSetup
     }
 
     /// <summary>
-    /// Brings an existing database's stored procedures up to this version by running script 04 again. It only
-    /// re-creates procedures (CREATE OR ALTER), so no data changes. Returns false when they were already current.
+    /// Brings an existing database up to this version without touching its data: script 06 creates any missing AI
+    /// platform table (it only creates), and script 04 re-creates the stored procedures (CREATE OR ALTER).
+    /// Returns false when both were already current.
     /// </summary>
     public static async Task<bool> RefreshProceduresAsync(string connectionString, string scriptsFolder, string databaseName = SqlScriptRunner.DatabaseName, CancellationToken ct = default)
     {
-        if (SqlProbe.ProceduresAreCurrent(new SqlConnectionStringBuilder(connectionString) { InitialCatalog = databaseName }.ConnectionString)) return false;
-        await SqlScriptRunner.RunAsync(connectionString, scriptsFolder, ["04_StoredProcedures.sql"], databaseName, ct);
-        return true;
+        var database = new SqlConnectionStringBuilder(connectionString) { InitialCatalog = databaseName }.ConnectionString;
+        var changed = false;
+        if (!SqlProbe.AiPlatformTablesExist(database))
+        {
+            await SqlScriptRunner.RunAsync(connectionString, scriptsFolder, [SqlScriptRunner.AiPlatformScript], databaseName, ct);
+            changed = true;
+        }
+        if (!SqlProbe.ProceduresAreCurrent(database))
+        {
+            await SqlScriptRunner.RunAsync(connectionString, scriptsFolder, ["04_StoredProcedures.sql"], databaseName, ct);
+            changed = true;
+        }
+        return changed;
     }
 
     /// <summary>

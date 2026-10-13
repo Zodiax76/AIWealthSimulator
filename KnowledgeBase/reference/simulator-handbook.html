@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Wealth Simulator handbook</title>
+<meta name="category" content="simulator">
+<meta name="version" content="1">
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 11pt; line-height: 1.5; color: #1d2433; }
+  h1 { font-size: 20pt; margin: 0 0 6mm; }
+  h2 { font-size: 14pt; margin: 0 0 3mm; }
+  section { page-break-after: always; }
+  section:last-child { page-break-after: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 3mm 0; }
+  td, th { border: 1px solid #c8cdd8; padding: 4px 6px; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<section>
+<h1>AI Wealth Simulator handbook</h1>
+<h2>1. What the simulator is</h2>
+<p>AI Wealth Simulator is an educational simulator of a mutual-fund and share investing platform for Indian investors.
+It has two portals: one for clients, who register, complete onboarding and invest; and one for operations staff, who
+review applications, help clients and run reports. All data in it is synthetic.</p>
+<p>The handbook explains how an account moves from registration to investing, what each status means, and how the
+simulator works out the figures it shows. It describes the simulator's own rules, which are simplified for teaching and
+are not regulatory requirements.</p>
+</section>
+
+<section>
+<h2>2. The seven onboarding steps</h2>
+<p>A new client completes seven steps: registration, KYC, personal details, nominees, bank account, documents, and review
+and submit. The personal-details step also collects what the account type needs: the other holders for a Joint account,
+the overseas address and passport details for an NRE/NRO account, and the guardian for a Minor account. An Individual
+account needs nothing extra. A Minor account skips nominees, because nomination isn't allowed on it.</p>
+<p>The client can save each step and come back later. When every step is complete, the client submits the application
+for verification, and the form fields can no longer be changed by the client unless operations sends a section back.</p>
+</section>
+
+<section>
+<h2>3. Statuses and what happens at each</h2>
+<table>
+<tr><th>Status</th><th>Meaning</th></tr>
+<tr><td>Not started</td><td>The client has registered but not saved any step.</td></tr>
+<tr><td>In progress</td><td>Some steps are saved; the application isn't submitted.</td></tr>
+<tr><td>Submitted for verification</td><td>The client has submitted; operations hasn't opened it yet.</td></tr>
+<tr><td>Verification in progress</td><td>Operations is reviewing the sections.</td></tr>
+<tr><td>Changes requested</td><td>One or more sections were sent back with a remark; the client must correct them and resubmit.</td></tr>
+<tr><td>Verified</td><td>Every section was accepted.</td></tr>
+<tr><td>Investment ready</td><td>Operations switched investing on, with notes kept on record.</td></tr>
+<tr><td>Rejected</td><td>The application was refused with a reason. This is final.</td></tr>
+</table>
+<p>Operations can also edit a section on the client's behalf (an assisted edit). Every assisted change is recorded with
+the old value, the new value and the reason, and some changes need the client's confirmation.</p>
+</section>
+
+<section>
+<h2>4. Investing in the simulator</h2>
+<p>An investment-ready client can buy funds by amount and shares by whole numbers, set up SIPs in funds, redeem, and
+follow their portfolio's value, returns and goals. Each order is checked on the server: the account must be ready, the
+amount must meet the scheme's minimum, a redemption can't exceed the units held, and a scheme above the client's
+riskometer ceiling needs an explicit confirmation.</p>
+<p>Prices come from the simulator's synthetic NAV history. Redemptions use average cost, so the amount invested falls by
+the cost of the units sold, and the realised gain is recorded on the transaction.</p>
+</section>
+
+<section>
+<h2>5. The AI assistant and its limits</h2>
+<p>The AI assistant runs on the same computer as the simulator. It answers questions about a client's own portfolio by
+calling the simulator's tools, and questions about investing concepts from this knowledge base, citing the passages it
+used. Before an answer is shown, the application checks that every figure came from a tool and that every citation
+points to a passage that was actually retrieved and contains the quoted words. If those checks fail, the assistant says
+that it doesn't have enough information instead of answering.</p>
+<p>The assistant can't place orders, change an application or see another client's data, and nothing it says is
+investment advice.</p>
+</section>
+</body>
+</html>

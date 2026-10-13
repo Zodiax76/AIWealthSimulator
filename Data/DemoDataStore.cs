@@ -11,7 +11,7 @@ namespace AIWealthSimulator.Data;
 /// <see cref="DemoSeeder"/> fills it with the same demo data as 03_SeedDemoData.sql. Changes last until the app stops.
 /// Every read returns copies, so nothing outside can change the stored objects by accident.
 /// </summary>
-public sealed class DemoDataStore : IUserRepository, IClientRepository, IOnboardingRepository, IAdminRepository,
+public sealed partial class DemoDataStore : IUserRepository, IClientRepository, IOnboardingRepository, IAdminRepository,
     IInvestmentRepository, IReportRepository, IAiLogRepository
 {
     private readonly Lock _gate = new();

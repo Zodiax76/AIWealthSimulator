@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using AIWealthSimulator.Data;
 using AIWealthSimulator.Models;
 using AIWealthSimulator.Services;
+using AIWealthSimulator.Services.Rag;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.Features;
@@ -127,6 +128,7 @@ if (dataMode.IsDemo)
     builder.Services.AddSingleton<IInvestmentRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IReportRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IAiLogRepository>(sp => sp.GetRequiredService<DemoDataStore>());
+    builder.Services.AddSingleton<IKnowledgeRepository>(sp => sp.GetRequiredService<DemoDataStore>());
 }
 else
 {
@@ -138,6 +140,7 @@ else
     builder.Services.AddScoped<IInvestmentRepository, InvestmentRepository>();
     builder.Services.AddScoped<IReportRepository, ReportRepository>();
     builder.Services.AddScoped<IAiLogRepository, AiLogRepository>();
+    builder.Services.AddScoped<IKnowledgeRepository, KnowledgeRepository>();
 }
 builder.Services.AddHostedService<NavTopUpService>();
 
@@ -162,6 +165,18 @@ builder.Services.AddHttpClient<IChatModel, OllamaChatModel>((sp, http) =>
     http.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
     http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
 });
+
+// RAG: the knowledge base in KnowledgeBase/, embedded by the same private Ollama (docs/ai-platform/02-STAGE2-DESIGN.md §2).
+builder.Services.Configure<RagOptions>(builder.Configuration.GetSection(RagOptions.Section));
+builder.Services.AddHttpClient<IEmbedder, OllamaEmbedder>((sp, http) =>
+{
+    var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalAiOptions>>().Value;
+    http.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(120);
+});
+builder.Services.AddScoped<IRetriever, Retriever>();
+builder.Services.AddScoped<IDocumentIngestion, DocumentIngestion>();
+builder.Services.AddHostedService<KnowledgeStartupIngestion>();
 
 var app = builder.Build();
 app.Logger.LogInformation("Data: {Mode}", dataMode.IsDemo ? "built-in demo data (changes last until the server stops)" : "SQL Server");

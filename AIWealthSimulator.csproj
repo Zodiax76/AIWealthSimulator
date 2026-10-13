@@ -18,12 +18,17 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.0" />
+    <!-- Text extraction for the RAG knowledge base: PDF (Apache-2.0) and HTML (MIT). -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="AngleSharp" Version="1.8.4" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="AIWealthSimulator.Tests" />
     <!-- The scripts ship with the app, so it can create the database itself (Data/SqlScriptRunner.cs). -->
     <None Include="SQL Scripts\*.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The documents the RAG retrieval searches; the published server ingests them from its own folder. -->
+    <None Include="KnowledgeBase\**\*" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

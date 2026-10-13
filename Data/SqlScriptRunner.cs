@@ -12,8 +12,11 @@ public static partial class SqlScriptRunner
 {
     public const string DatabaseName = "AIWealthSimulatorDB";
 
-    /// <summary>The scripts that build the database, in order. 05 (sample queries) is not part of set-up.</summary>
-    public static readonly string[] SetupScripts = ["01_CreateDatabase.sql", "02_CreateTables.sql", "03_SeedDemoData.sql", "04_StoredProcedures.sql"];
+    /// <summary>The scripts that build the database, in order. 05 (sample queries) is not part of set-up.
+    /// 06 (AI platform tables) only creates what is missing, so it is also run on existing databases at start-up.</summary>
+    public static readonly string[] SetupScripts = ["01_CreateDatabase.sql", "02_CreateTables.sql", "03_SeedDemoData.sql", "04_StoredProcedures.sql", AiPlatformScript];
+
+    public const string AiPlatformScript = "06_AiPlatform.sql";
 
     /// <summary>Finds the "SQL Scripts" folder next to the app or in a parent folder (so it works from bin\ and from tests).</summary>
     public static string? FindScriptsFolder(string startDirectory)

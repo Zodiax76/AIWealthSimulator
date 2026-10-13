@@ -28,7 +28,7 @@ public sealed class SqlTestDatabase : IAsyncLifetime
     {
         if (!Available) return;
         await DropAsync();
-        await SqlScriptRunner.RunAsync(Server, ScriptsFolder, ["01_CreateDatabase.sql", "02_CreateTables.sql", "04_StoredProcedures.sql"], Name);
+        await SqlScriptRunner.RunAsync(Server, ScriptsFolder, ["01_CreateDatabase.sql", "02_CreateTables.sql", "04_StoredProcedures.sql", SqlScriptRunner.AiPlatformScript], Name);
         // Roles are seed data the application relies on.
         await ExecuteAsync("INSERT dbo.Roles (RoleId, RoleName) VALUES (1, N'Admin'), (2, N'Client');");
     }

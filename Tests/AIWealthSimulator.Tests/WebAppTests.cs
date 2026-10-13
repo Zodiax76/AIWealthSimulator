@@ -22,6 +22,9 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IChatModel>();
             services.AddSingleton<IChatModel>(new ScriptedChatModel { Available = false, Throws = new LocalModelUnavailableException("stopped") });
+            // Embeddings come from a deterministic offline embedder, so retrieval never depends on a running model.
+            services.RemoveAll<AIWealthSimulator.Services.Rag.IEmbedder>();
+            services.AddSingleton<AIWealthSimulator.Services.Rag.IEmbedder>(new HashingEmbedder());
         });
     }
 }
