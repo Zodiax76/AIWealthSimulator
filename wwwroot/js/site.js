@@ -45,7 +45,39 @@ function startChat(root, isDrawer) {
   };
 
   // Every answer has the same frame: what the assistant found, the simulator data behind it, and the limitation.
+  // A quiz question: options as buttons; choosing one reveals the answer, the explanation and the passages.
+  function showQuiz(el, reply) {
+    const q = reply.quiz;
+    let html = `<p class="ai-section"><i class="bi bi-ui-checks"></i> Quiz · ${escapeHtml(q.level)}</p><p class="fw-semibold">${escapeHtml(q.question)}</p><div class="quiz-options">`;
+    q.options.forEach((o, i) => { html += `<button type="button" class="quiz-option" data-i="${i}"><span class="quiz-key">${"ABCD"[i]}</span> ${escapeHtml(o)}</button>`; });
+    html += `</div><div class="quiz-result d-none" aria-live="polite"></div>`;
+    el.querySelector(".body").innerHTML = html;
+    const result = el.querySelector(".quiz-result");
+    el.querySelectorAll(".quiz-option").forEach(b => b.addEventListener("click", () => {
+      const chosen = Number(b.dataset.i), right = chosen === q.answer_index;
+      el.querySelectorAll(".quiz-option").forEach(x => {
+        x.disabled = true;
+        x.dataset.answered = "1";
+        if (Number(x.dataset.i) === q.answer_index) x.classList.add("correct");
+        else if (x === b) x.classList.add("wrong");
+      });
+      let more = `<p class="mt-2 mb-1"><strong>${right ? "Right." : `Not quite: the answer is ${"ABCD"[q.answer_index]}.`}</strong> ${escapeHtml(q.explanation)}</p>`;
+      const cites = reply.citations || [];
+      if (cites.length) {
+        more += `<p class="ai-section mt-2"><i class="bi bi-journal-text"></i> From these passages</p><ol class="citations">`;
+        for (const c of cites) more += `<li><span class="cite-label">${escapeHtml(c.label)}</span> <strong>${escapeHtml(c.title || c.docKey)}</strong>${c.section ? ` <span class="text-muted-2">${escapeHtml(c.section)}</span>` : ""}<blockquote>${escapeHtml(c.quote)}</blockquote></li>`;
+        more += "</ol>";
+      }
+      more += `<p class="ai-limit"><i class="bi bi-info-circle"></i> Written on this PC by ${escapeHtml(reply.model || "the local model")} from the passages above. Education, not investment advice.</p>`;
+      result.innerHTML = more;
+      result.classList.remove("d-none");
+      document.dispatchEvent(new Event("aiw:content"));
+    }));
+    log.scrollTop = log.scrollHeight;
+  }
+
   function showReply(el, reply) {
+    if (reply.quiz) { showQuiz(el, reply); return; }
     const calls = reply.toolCalls || [];
     const unverified = reply.unverifiedFigures || [];
     let html = `<p class="ai-section"><i class="bi bi-lightbulb"></i> What I found</p>${render(reply.text)}`;
@@ -102,11 +134,28 @@ function startChat(root, isDrawer) {
       reply.querySelector(".body").innerHTML = `<p>${escapeHtml(e.message)}</p>`;
     } finally {
       busy = false;
-      root.querySelectorAll("button, textarea").forEach(b => b.disabled = false);
+      root.querySelectorAll("button:not([data-answered]), textarea").forEach(b => b.disabled = false);
     }
   }
 
-  const ask = question => run(question, root.dataset.askUrl, { question, history: history.slice(-12) });
+  // The learning assistant's mode switch: quizzes and tutoring are single-turn, so they send no history.
+  const mode = () => root.querySelector('[name="learnMode"]:checked')?.value || "ask";
+  const hints = { ask: ["Ask a question; the answer cites its sources.", "Ask about an investing idea or the simulator…"],
+    quiz: ["Name a topic; you get one multiple-choice question about it.", "A topic, for example: exit load"],
+    socratic: ["Say what you think or ask; the tutor answers with a question that leads you on.", "What you think, for example: an exit load is a yearly fee"] };
+  root.querySelectorAll('[name="learnMode"]').forEach(r => r.addEventListener("change", () => {
+    const m = mode();
+    root.querySelector("[data-learn-level]")?.classList.toggle("d-none", m !== "quiz");
+    const hint = root.querySelector("[data-learn-hint]");
+    if (hint) hint.textContent = hints[m][0];
+    input.placeholder = hints[m][1];
+  }));
+  const ask = question => {
+    const m = mode();
+    if (m === "ask") return run(question, root.dataset.askUrl, { question, history: history.slice(-12) });
+    const level = root.querySelector('[name="learnLevel"]')?.value;
+    return run(m === "quiz" ? `Quiz me (${level}): ${question}` : question, root.dataset.askUrl, { question, history: [], mode: m, level });
+  };
   if (isDrawer) AIW.ask = ask;
 
   root.querySelector("[data-copilot-insights]")?.addEventListener("click", () => run("Review my portfolio", root.dataset.insightsUrl));

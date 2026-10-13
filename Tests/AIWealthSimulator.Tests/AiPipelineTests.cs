@@ -4,6 +4,7 @@ using AIWealthSimulator.Models;
 using AIWealthSimulator.Services;
 using AIWealthSimulator.Services.Pipeline;
 using AIWealthSimulator.Services.Rag;
+using AIWealthSimulator.Services.Tutor;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -271,6 +272,106 @@ public class AiPipelineTests
         Assert.Equal((AiOutcomes.Answered, "extractive"), (reply.Outcome, reply.Source));
         Assert.NotEmpty(reply.Citations!);
         Assert.Contains(reply.Notes!, n => n.Contains("isn't running"));
+    }
+
+    // ---------------- quizzes and Socratic tutoring (the tutor's trained prompts) ----------------
+
+    private static ChatModelReply Quiz(string correct, int answerIndex = 0, int options = 4, string level = "understand",
+        string explanation = "The passage defines it as a fee on early redemption.") => Json(new
+    {
+        level, question = "What is an exit load?",
+        options = new[] { correct, "A tax on every purchase", "The yearly cost of running a fund", "A bonus paid on SIP dates" }.Take(options).ToArray(),
+        answer_index = answerIndex, explanation,
+    });
+
+    [Theory]
+    [InlineData("₹8,300", "An exit load is a fee charged when units are redeemed within a set period.", true)]   // a computed answer, its rule from the passage
+    [InlineData("₹8,300", "Fees are always rounded up to the next hundred rupees.", false)]                       // the same figure, with an invented rule
+    public async Task A_computed_answer_counts_as_supported_only_when_its_explanation_comes_from_the_passages(string correct, string explanation, bool shown)
+    {
+        _model.Replies.Enqueue(Quiz(correct, level: "apply", explanation: explanation));
+
+        var reply = await Sut().LearnAsync(_client.ClientId, _client.UserId, "exit load", [], caller: Me, mode: LearnModes.Quiz, level: "apply");
+
+        Assert.Equal(shown ? AiOutcomes.Answered : AiOutcomes.Fallback, reply.Outcome);
+        Assert.Equal(shown, reply.Quiz is not null);
+    }
+
+    [Fact]
+    public async Task A_quiz_is_written_from_the_retrieved_passages_with_the_trained_prompt_and_its_answer_is_checked()
+    {
+        _model.Replies.Enqueue(Quiz("A fee charged when units are redeemed within a set period"));
+
+        var reply = await Sut().LearnAsync(_client.ClientId, _client.UserId, "exit load", [], caller: Me, mode: LearnModes.Quiz, level: "apply");
+        var trace = await TraceAsync(reply.TraceId);
+
+        Assert.Equal((AiOutcomes.Answered, AiRoutes.Quiz), (reply.Outcome, reply.Route));
+        Assert.Equal(4, reply.Quiz!.Options.Count);
+        Assert.Equal(0, reply.Quiz.AnswerIndex);
+        var request = _model.Requests.Single();
+        Assert.Equal(TutorPrompts.Quiz, request[0].Content);
+        Assert.Contains("<<<SOURCES", request[1].Content);
+        Assert.EndsWith("Write one apply-level multiple-choice question about exit load.", request[1].Content);
+        Assert.Contains(reply.Citations!, c => c.DocKey!.EndsWith("guides/exit-load.md"));
+        Assert.Contains("CitationValidation:Passed", Stages(trace));
+    }
+
+    [Theory]
+    [InlineData("A 2% charge on every purchase made online", 0, 4, "isn't supported by the passages")]
+    [InlineData("A fee charged when units are redeemed within a set period", 0, 3, "four options")]
+    [InlineData("A fee charged when units are redeemed within a set period", 5, 4, "answer_index")]
+    public async Task A_quiz_whose_answer_isnt_in_the_passages_or_that_is_malformed_is_never_shown(string correct, int answerIndex, int options, string why)
+    {
+        _model.Replies.Enqueue(Quiz(correct, answerIndex, options));
+
+        var reply = await Sut().LearnAsync(_client.ClientId, _client.UserId, "exit load", [], caller: Me, mode: LearnModes.Quiz);
+
+        Assert.Equal(AiOutcomes.Fallback, reply.Outcome);
+        Assert.Null(reply.Quiz);
+        Assert.Contains(why, string.Join(" ", (await TraceAsync(reply.TraceId)).Stages.Select(s => s.Detail)));
+    }
+
+    [Fact]
+    public async Task Without_evidence_or_without_the_model_no_quiz_is_invented()
+    {
+        var noEvidence = await Sut().LearnAsync(_client.ClientId, _client.UserId, "cryptocurrency exchanges", [], caller: Me, mode: LearnModes.Quiz);
+        _model.Throws = new LocalModelUnavailableException("stopped");
+        var noModel = await Sut().LearnAsync(_client.ClientId, _client.UserId, "exit load", [], caller: Me, mode: LearnModes.Quiz);
+
+        Assert.Equal((AiOutcomes.Abstained, null), (noEvidence.Outcome, noEvidence.Quiz));
+        Assert.Equal((AiOutcomes.Abstained, null), (noModel.Outcome, noModel.Quiz));
+        Assert.Contains(noModel.Notes!, n => n.Contains("needs the language model"));
+    }
+
+    [Fact]
+    public async Task The_socratic_tutor_answers_with_one_guiding_question_single_turn_as_it_was_trained()
+    {
+        _model.Replies.Enqueue(ScriptedChatModel.Text("That's a fair start. What does the passage say happens if units are redeemed within a set period?"));
+        IReadOnlyList<ChatTurn> history = [new("user", "Hi"), new("assistant", "Hello")];
+
+        var reply = await Sut().LearnAsync(_client.ClientId, _client.UserId, "I think an exit load is a yearly fee", history, caller: Me, mode: LearnModes.Socratic);
+
+        Assert.Equal((AiOutcomes.Answered, AiRoutes.Socratic), (reply.Outcome, reply.Route));
+        Assert.EndsWith("?", reply.Text);
+        var request = _model.Requests.Single();
+        Assert.Equal(2, request.Count);                                   // system + one user message: no history
+        Assert.Equal(TutorPrompts.Socratic, request[0].Content);
+        Assert.EndsWith("Learner: I think an exit load is a yearly fee", request[1].Content);
+        Assert.NotEmpty(reply.Citations!);                                // the passages the question leads towards
+    }
+
+    [Theory]
+    [InlineData("An exit load is a fee charged when units are redeemed within a set period.", "doesn't end with a question")]
+    [InlineData("Is it a fee? When is it charged? Does the simulator apply it?", "more than one question")]
+    public async Task A_tutor_reply_that_gives_the_answer_or_asks_several_questions_is_not_shown(string modelOutput, string why)
+    {
+        _model.Replies.Enqueue(ScriptedChatModel.Text(modelOutput));
+
+        var reply = await Sut().LearnAsync(_client.ClientId, _client.UserId, "What is an exit load?", [], caller: Me, mode: LearnModes.Socratic);
+
+        Assert.Equal(AiOutcomes.Fallback, reply.Outcome);
+        Assert.DoesNotContain(modelOutput, reply.Text);
+        Assert.Contains(why, string.Join(" ", (await TraceAsync(reply.TraceId)).Stages.Select(s => s.Detail)));
     }
 
     // ---------------- failure modes of the hooks themselves ----------------

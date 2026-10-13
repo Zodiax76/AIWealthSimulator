@@ -48,13 +48,17 @@ public record AiCaller(int UserId, string Role, int? ClientId);
 
 public static class AiFeaturesExt
 {
-    /// <summary>The client learning assistant: cited answers from the knowledge base (and, later, quizzes and tutoring).</summary>
+    /// <summary>The client learning assistant: cited answers, quiz questions and Socratic tutoring from the knowledge base.</summary>
     public const string Learn = "Learn";
 }
 
 public static class AiRoutes
 {
-    public const string Portfolio = "portfolio", Insights = "insights", AdminSummary = "admin-summary", Knowledge = "knowledge";
+    public const string Portfolio = "portfolio", Insights = "insights", AdminSummary = "admin-summary", Knowledge = "knowledge",
+        Quiz = "quiz", Socratic = "socratic";
+
+    /// <summary>The learning assistant's routes, which work only from passages retrieved from the knowledge base.</summary>
+    public static bool UsesKnowledge(string? route) => route is Knowledge or Quiz or Socratic;
 }
 
 /// <summary>Everything about one AI request as it moves through the pipeline. Hooks read and write it; the trace records it.</summary>
@@ -68,6 +72,9 @@ public sealed class AiRequestContext
     public bool ClientCanInvest { get; init; }
     public required string Question { get; init; }
     public List<ChatTurn> History { get; set; } = [];
+    /// <summary>The learning assistant's mode (<see cref="Tutor.LearnModes"/>) and, for a quiz, the Bloom's level asked for.</summary>
+    public string LearnMode { get; init; } = Tutor.LearnModes.Ask;
+    public string QuizLevel { get; init; } = "understand";
 
     /// <summary>The question as the model gets it (identifiers redacted) and as it is stored.</summary>
     public string QuestionForModel { get; set; } = "";
@@ -87,6 +94,7 @@ public sealed class AiRequestContext
     public string? ModelName { get; set; }
     public CitedReply? Cited { get; set; }
     public CitationValidation? Validation { get; set; }
+    public Tutor.QuizItem? Quiz { get; set; }
     public List<string> UnverifiedFigures { get; set; } = [];
 
     /// <summary>The text the person will see. Set by generation, changed by post hooks or the fallback.</summary>

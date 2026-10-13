@@ -732,6 +732,29 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
     }
 
     [Fact]
+    public async Task Quiz_and_tutor_modes_go_through_the_pipeline_and_invent_nothing_without_the_model()
+    {
+        var admin = await AdminAsync();
+        await KnowledgePageAsync(admin);
+        var client = await ClientAsync();
+
+        var page = await client.GetAsync("/Learn");
+        var quiz = await PostJsonAsync(client, "/Learn", "/AI/Learn", new { question = "exit load", mode = "quiz", level = "apply" });
+        var tutor = await PostJsonAsync(client, "/Learn", "/AI/Learn", new { question = "I think an exit load is a yearly fee", mode = "socratic" });
+        var traceId = Regex.Match(quiz, "\"traceId\":\"([0-9a-f-]{36})\"").Groups[1].Value;
+        var trace = WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Trace/" + traceId));
+
+        Assert.Contains("name=\"learnMode\"", page);
+        Assert.Contains("value=\"quiz\"", page);
+        Assert.Contains("\"route\":\"quiz\"", quiz);
+        Assert.Contains("\"route\":\"socratic\"", tutor);
+        Assert.Contains("\"outcome\":\"Abstained\"", quiz);                 // the tests run without the language model
+        Assert.Contains("needs the language model", quiz);
+        Assert.Contains("\"quiz\":null", quiz);
+        Assert.Contains("apply-level quiz question", trace);                 // the Classify hook's route reason
+    }
+
+    [Fact]
     public async Task An_admin_can_add_a_document_and_it_becomes_searchable()
     {
         var admin = await AdminAsync();

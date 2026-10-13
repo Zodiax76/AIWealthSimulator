@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using AIWealthSimulator.Models;
 using AIWealthSimulator.Services;
 using AIWealthSimulator.Services.Pipeline;
+using AIWealthSimulator.Services.Tutor;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -45,7 +46,8 @@ public class AIController(IAIService ai) : Controller
             return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "That conversation is too long. Start a new one." });
         if (request is null || !ModelState.IsValid) return BadRequest(new { error = "Ask a question of up to 1,000 characters." });
 
-        return Json(await ai.LearnAsync(User.GetClientId()!.Value, User.GetUserId(), request.Question.Trim(), ChatHistory.Sanitize(request.History), ct, Caller));
+        return Json(await ai.LearnAsync(User.GetClientId()!.Value, User.GetUserId(), request.Question.Trim(), ChatHistory.Sanitize(request.History), ct, Caller,
+            request.Mode ?? LearnModes.Ask, request.Level));
     }
 
     [HttpPost, Authorize(Roles = Roles.Admin)]
@@ -69,4 +71,11 @@ public class AskRequest
 
     [MaxLength(20)]
     public List<ChatTurn>? History { get; set; }
+
+    /// <summary>The learning assistant's mode (ask, quiz, socratic) and a quiz's Bloom's level; unknown values fall back.</summary>
+    [StringLength(12)]
+    public string? Mode { get; set; }
+
+    [StringLength(12)]
+    public string? Level { get; set; }
 }
