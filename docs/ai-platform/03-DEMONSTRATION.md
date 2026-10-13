@@ -89,7 +89,9 @@ leaves a trace (on both stores). `WebAppTests.The_learning_assistant_answers_wit
 runs the same through HTTP.
 
 **Regression check:** the 84-question copilot evaluation runs through the pipeline too
-(`.\LocalAI\run-eval.ps1 -Models aiwealth-advisor:7b`, about 90 minutes); see `docs/ai-eval/aiwealth-advisor-7b.md`.
+(`.\LocalAI\run-eval.ps1 -Models aiwealth-advisor:7b`, about 90 minutes). Through the pipeline it scores **57 of 84**,
+the same as before the middleware (14 Oct 2026, `docs/ai-eval/aiwealth-advisor-7b.md`). Its first run found one real
+regression, a goal-id refusal the model couldn't recover from, which was fixed (see `docs/ai-eval/README.md`).
 
 ## C. Fine-tuning (QLoRA) and local serving
 
