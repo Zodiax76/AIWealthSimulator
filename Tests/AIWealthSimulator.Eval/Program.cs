@@ -12,6 +12,8 @@ var model = Arg("--model", "aiwealth-advisor:3b");
 var url = Arg("--url", "http://127.0.0.1:11535");
 var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
 if (args.Contains("--rag")) return await RagEval.RunAsync(repoRoot, url, args, Arg);
+if (Arg("--tutor-chunks", "") is { Length: > 0 } chunksOut) return await TutorDataset.ExportChunksAsync(repoRoot, chunksOut);
+if (Arg("--tutor-dataset", "") is { Length: > 0 } tutorOut) return await TutorDatasetBuilder.BuildAsync(repoRoot, tutorOut, int.Parse(Arg("--seed", "42")));
 var cases = JsonSerializer.Deserialize<List<EvalCase>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases.json")), EvalRunner.Json)!;
 
 if (Arg("--only", "") is { Length: > 0 } only) cases = cases.Where(c => only.Split(',').Contains(c.Id)).ToList();

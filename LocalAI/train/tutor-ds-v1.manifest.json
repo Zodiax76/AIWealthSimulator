@@ -1,0 +1,62 @@
+{
+  "version": "tutor-ds-v1",
+  "seed": 42,
+  "generated": "2026-10-13T15:44:43.9124897\u002B05:30",
+  "splits": {
+    "test_docs": [
+      "guides/goal-planning.md",
+      "guides/accounts-and-kyc.md"
+    ],
+    "valid_docs": [
+      "guides/gains-returns-and-tax.md"
+    ]
+  },
+  "prompts": {
+    "qa": "GroundedAnswers.SystemPrompt / UserMessage (served)",
+    "abstain": "GroundedAnswers (served)",
+    "quiz": "TutorPrompts.Quiz (provisional until Stage 7)",
+    "socratic": "TutorPrompts.Socratic (provisional)",
+    "structured": "TutorPrompts.Structured (provisional)",
+    "risk": "TutorPrompts.Risk (provisional)"
+  },
+  "wikipedia": {
+    "licence": "CC BY-SA 4.0",
+    "attribution": "LocalAI/train/content/wiki/SOURCES.md",
+    "used_in": "train split only",
+    "examples": 310,
+    "skipped": 1
+  },
+  "dropped_near_duplicates": 0,
+  "counts": {
+    "train": {
+      "abstain": 195,
+      "qa": 374,
+      "quiz": 122,
+      "risk": 120,
+      "socratic": 80,
+      "structured": 40,
+      "total": 931,
+      "sha256": "409ec55095d74b861bafaa6a1401bb202cf64387c642e7507ae5b936342df30b"
+    },
+    "valid": {
+      "abstain": 18,
+      "qa": 10,
+      "quiz": 15,
+      "risk": 16,
+      "socratic": 10,
+      "structured": 5,
+      "total": 74,
+      "sha256": "f44c1d495fef83894027b668a6560c6c44ced466d2a9bee141dbfe3222e9d48d"
+    },
+    "test": {
+      "abstain": 38,
+      "qa": 22,
+      "quiz": 33,
+      "risk": 14,
+      "socratic": 22,
+      "structured": 11,
+      "total": 140,
+      "sha256": "1275539072948ae0a857e9096734d5d1555fb461b1dbac0c190c5cbe2dbc2158"
+    }
+  }
+}
