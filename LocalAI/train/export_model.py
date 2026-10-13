@@ -13,6 +13,8 @@ Each artifact is kept apart, as docs/ai-platform/02-STAGE2-DESIGN.md §4 asks:
      its commit recorded);
   5. the Ollama model: `ollama create --quantize q8_0` from that GGUF, with the same Qwen2.5 template the stock models
      use (LocalAI/finetune/qwen2.5-tools.template), so base and fine-tuned are prompted identically.
+With --gguf (a GGUF already exported elsewhere, e.g. by the Kaggle QLoRA notebook), steps 3-4 are skipped: the file
+is imported as it is, with --built-by recording what wrote it.
 Without --adapter, steps 2-3 are skipped: the base model goes through the same conversion, which is what makes the
 base-versus-fine-tuned comparison fair (same format, same quantisation, same template).
 
@@ -42,7 +44,9 @@ p = argparse.ArgumentParser()
 p.add_argument("--base", required=True)
 p.add_argument("--adapter")
 p.add_argument("--name", required=True, help="the Ollama model name, e.g. aiwealth-tutor:0.5b-ft")
-p.add_argument("--quantize", default="q8_0")
+p.add_argument("--quantize", default="q8_0", help="'none' keeps the GGUF's own quantisation")
+p.add_argument("--gguf", help="import this already-exported GGUF instead of converting --base/--adapter")
+p.add_argument("--built-by", default="", help="with --gguf: what wrote it, e.g. 'unsloth 2026.10.4 on Kaggle'")
 p.add_argument("--ollama", default=str(OLLAMA))
 a = p.parse_args()
 
@@ -67,7 +71,9 @@ def run(cmd, **kw):
 
 
 source = Path(a.base)
-if a.adapter:
+if a.gguf:
+    pass                                   # already merged and converted where it was trained
+elif a.adapter:
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -82,19 +88,23 @@ if a.adapter:
     record["merged"] = str(merged)
     source = merged
 
-gguf = out / f"{a.name.replace(':', '_')}-f16.gguf"
-llama_commit = subprocess.run(["git", "-C", str(LLAMA), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-run([sys.executable, LLAMA / "convert_hf_to_gguf.py", source, "--outtype", "f16", "--outfile", gguf])
+if a.gguf:
+    gguf = Path(a.gguf).resolve()
+    llama_commit = a.built_by or "external"
+else:
+    gguf = out / f"{a.name.replace(':', '_')}-f16.gguf"
+    llama_commit = subprocess.run(["git", "-C", str(LLAMA), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    run([sys.executable, LLAMA / "convert_hf_to_gguf.py", source, "--outtype", "f16", "--outfile", gguf])
 record["gguf"] = {"path": str(gguf), "bytes": gguf.stat().st_size, "sha256": sha256(gguf), "llama_cpp_commit": llama_commit}
 
 template = TEMPLATE.read_text(encoding="utf-8").rstrip("\n")
 modelfile = out / "Modelfile"
 q3 = '"' * 3
 modelfile.write_text(
-    f"FROM ./{gguf.name}\nTEMPLATE {q3}{template}{q3}\n"
+    f"FROM {gguf.as_posix() if a.gguf else './' + gguf.name}\nTEMPLATE {q3}{template}{q3}\n"
     'PARAMETER stop "<|im_end|>"\nPARAMETER stop "<|endoftext|>"\n', encoding="utf-8", newline="\n")
 env = dict(os.environ, OLLAMA_HOST="127.0.0.1:11535")      # AIWealth Advisor's own Ollama, never another project's
-run([a.ollama, "create", a.name, "-f", modelfile.name, "--quantize", a.quantize], cwd=out, env=env)
+run([a.ollama, "create", a.name, "-f", modelfile.name] + ([] if a.quantize == "none" else ["--quantize", a.quantize]), cwd=out, env=env)
 record["ollama"] = {"host": "127.0.0.1:11535", "model": a.name, "modelfile": str(modelfile)}
 (out / "export.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
 print(f"done: {a.name} on 11535; record in {out / 'export.json'}")
