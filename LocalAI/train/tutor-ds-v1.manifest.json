@@ -1,7 +1,7 @@
 {
   "version": "tutor-ds-v1",
   "seed": 42,
-  "generated": "2026-10-13T15:44:43.9124897\u002B05:30",
+  "generated": "2026-10-13T16:05:51.0651867\u002B05:30",
   "splits": {
     "test_docs": [
       "guides/goal-planning.md",
@@ -14,10 +14,10 @@
   "prompts": {
     "qa": "GroundedAnswers.SystemPrompt / UserMessage (served)",
     "abstain": "GroundedAnswers (served)",
-    "quiz": "TutorPrompts.Quiz (provisional until Stage 7)",
-    "socratic": "TutorPrompts.Socratic (provisional)",
-    "structured": "TutorPrompts.Structured (provisional)",
-    "risk": "TutorPrompts.Risk (provisional)"
+    "quiz": "Services/Tutor/TutorPrompts.Quiz (served)",
+    "socratic": "Services/Tutor/TutorPrompts.Socratic (served)",
+    "structured": "Services/Tutor/TutorPrompts.Structured",
+    "risk": "Services/Tutor/TutorPrompts.Risk"
   },
   "wikipedia": {
     "licence": "CC BY-SA 4.0",
@@ -36,7 +36,7 @@
       "socratic": 80,
       "structured": 40,
       "total": 931,
-      "sha256": "409ec55095d74b861bafaa6a1401bb202cf64387c642e7507ae5b936342df30b"
+      "sha256": "415d2f4157aed76817ce3c6a041c980e270bd0ad2366f0137107b2ad9cc3ad85"
     },
     "valid": {
       "abstain": 18,
@@ -46,7 +46,7 @@
       "socratic": 10,
       "structured": 5,
       "total": 74,
-      "sha256": "f44c1d495fef83894027b668a6560c6c44ced466d2a9bee141dbfe3222e9d48d"
+      "sha256": "f05e87ca6c1276c37bda9f5d9e16e19907518d0fa5f467ebb1819903a70880ca"
     },
     "test": {
       "abstain": 38,
@@ -56,7 +56,7 @@
       "socratic": 22,
       "structured": 11,
       "total": 140,
-      "sha256": "1275539072948ae0a857e9096734d5d1555fb461b1dbac0c190c5cbe2dbc2158"
+      "sha256": "bdbe36247df9e842461a07805b9a622786282f5096d604bd9864f7193350f20c"
     }
   }
 }
