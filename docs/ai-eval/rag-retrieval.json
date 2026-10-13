@@ -1,0 +1,178 @@
+{
+  "datasetVersion": "rag-v1",
+  "runAt": "2026-10-13T14:04:18.63661+05:30",
+  "embeddingModel": "nomic-embed-text",
+  "k": 4,
+  "corpus": {
+    "files": 11,
+    "chunks": 62,
+    "ingestSeconds": 8.7
+  },
+  "config": {
+    "chunkWords": 220,
+    "overlapWords": 40,
+    "candidatePool": 20,
+    "rrfK": 60,
+    "mmrLambda": 0.7,
+    "configuredFloor": 0.55,
+    "chosenFloor": 0.65
+  },
+  "ranking": [
+    {
+      "mode": "Vector only",
+      "questions": 33,
+      "hitAtK": 0.9090909090909091,
+      "recallAtK": 0.9090909090909091,
+      "precisionAtK": 0.22727272727272727,
+      "mrr": 0.9090909090909091,
+      "ndcgAtK": 0.9090909090909091,
+      "medianMs": 43
+    },
+    {
+      "mode": "BM25 only",
+      "questions": 33,
+      "hitAtK": 0.9090909090909091,
+      "recallAtK": 0.9090909090909091,
+      "precisionAtK": 0.22727272727272727,
+      "mrr": 0.7904040404040403,
+      "ndcgAtK": 0.8207674341191116,
+      "medianMs": 3
+    },
+    {
+      "mode": "Hybrid (RRF)",
+      "questions": 33,
+      "hitAtK": 1,
+      "recallAtK": 1,
+      "precisionAtK": 0.25,
+      "mrr": 0.8989898989898989,
+      "ndcgAtK": 0.9249611822510858,
+      "medianMs": 47
+    },
+    {
+      "mode": "Hybrid \u002B MMR",
+      "questions": 33,
+      "hitAtK": 1,
+      "recallAtK": 1,
+      "precisionAtK": 0.25,
+      "mrr": 0.8939393939393939,
+      "ndcgAtK": 0.9207597615282612,
+      "medianMs": 43
+    }
+  ],
+  "floorSweepDev": [
+    {
+      "floor": 0.4,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.425,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.45,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.475,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.5,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0,
+      "balanced": 0.4090909090909091
+    },
+    {
+      "floor": 0.525,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.55,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.575,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.6,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 0.3333333333333333,
+      "balanced": 0.5757575757575758
+    },
+    {
+      "floor": 0.625,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 1,
+      "balanced": 0.9090909090909092
+    },
+    {
+      "floor": 0.65,
+      "answerableWithEvidence": 0.8181818181818182,
+      "unanswerableWithout": 1,
+      "balanced": 0.9090909090909092
+    },
+    {
+      "floor": 0.675,
+      "answerableWithEvidence": 0.7272727272727273,
+      "unanswerableWithout": 1,
+      "balanced": 0.8636363636363636
+    },
+    {
+      "floor": 0.7,
+      "answerableWithEvidence": 0.6363636363636364,
+      "unanswerableWithout": 1,
+      "balanced": 0.8181818181818181
+    },
+    {
+      "floor": 0.725,
+      "answerableWithEvidence": 0.45454545454545453,
+      "unanswerableWithout": 1,
+      "balanced": 0.7272727272727273
+    },
+    {
+      "floor": 0.75,
+      "answerableWithEvidence": 0.2727272727272727,
+      "unanswerableWithout": 1,
+      "balanced": 0.6363636363636364
+    },
+    {
+      "floor": 0.775,
+      "answerableWithEvidence": 0.09090909090909091,
+      "unanswerableWithout": 1,
+      "balanced": 0.5454545454545454
+    },
+    {
+      "floor": 0.8,
+      "answerableWithEvidence": 0,
+      "unanswerableWithout": 1,
+      "balanced": 0.5
+    }
+  ],
+  "floorOnTest": {
+    "floor": 0.65,
+    "answerableWithEvidence": 0.9090909090909091,
+    "unanswerableWithout": 0.8571428571428571,
+    "balanced": 0.8831168831168831
+  },
+  "configuredFloorOnTest": {
+    "floor": 0.55,
+    "answerableWithEvidence": 1,
+    "unanswerableWithout": 0,
+    "balanced": 0.5
+  }
+}

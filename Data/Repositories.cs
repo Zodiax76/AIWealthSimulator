@@ -3,7 +3,7 @@ using AIWealthSimulator.Models;
 
 namespace AIWealthSimulator.Data;
 
-// The seven repositories the services use. Each has two implementations:
+// The repositories the services use. Each has two implementations:
 //   - the SQL Server classes in this folder (UserRepository, ClientRepository, ...), written with plain ADO.NET;
 //   - DemoDataStore, an in-memory copy used by the tests and by the exe when SQL Server isn't installed.
 // Repositories store and load data, and make multi-step writes atomic. The business rules (who may do what, and
@@ -113,4 +113,41 @@ public interface IAiLogRepository
 {
     Task AddAsync(AiLogEntry entry, CancellationToken ct = default);
     Task<List<AiLogEntry>> GetRecentAsync(int? clientId, int take = 20, CancellationToken ct = default);
+}
+
+/// <summary>The AI pipeline's execution traces: one per request, with one stage per hook (script 06).</summary>
+public interface IAiTraceRepository
+{
+    Task AddAsync(AiTrace trace, CancellationToken ct = default);
+    Task<List<AiTrace>> GetRecentAsync(int take = 50, string? outcome = null, string? route = null, CancellationToken ct = default);
+    Task<AiTrace?> GetAsync(Guid traceId, CancellationToken ct = default);
+}
+
+/// <summary>The RAG knowledge base: documents, their versions, chunks with embeddings, and ingestion runs.</summary>
+public interface IKnowledgeRepository
+{
+    Task<KnowledgeDocument?> GetDocumentByKeyAsync(string docKey, CancellationToken ct = default);
+    Task<List<KnowledgeDocument>> GetDocumentsAsync(CancellationToken ct = default);
+    Task<List<KnowledgeDocumentVersion>> GetVersionsAsync(int documentId, CancellationToken ct = default);
+    Task<List<KnowledgeChunk>> GetChunksAsync(int versionId, CancellationToken ct = default);
+
+    /// <summary>Stores a new version of a document with its chunks and makes it current, atomically: the document row is
+    /// created or updated, the previous version is marked Superseded and its chunks stop being current.</summary>
+    Task<KnowledgeDocumentVersion> AddVersionAsync(KnowledgeDocument document, KnowledgeDocumentVersion version, IReadOnlyList<KnowledgeChunk> chunks, CancellationToken ct = default);
+    /// <summary>Records a version whose ingestion failed (no chunks); the current version, if any, stays current.</summary>
+    Task AddFailedVersionAsync(KnowledgeDocument document, KnowledgeDocumentVersion version, CancellationToken ct = default);
+    /// <summary>The document's file has gone: it stops being searched, and its history is kept.</summary>
+    Task DeactivateAsync(int documentId, CancellationToken ct = default);
+
+    /// <summary>Current chunks of active documents, with their embeddings, for BM25 and MMR.</summary>
+    Task<List<KnowledgeChunk>> GetCurrentChunksAsync(string? category = null, int? documentId = null, CancellationToken ct = default);
+    /// <summary>Nearest current chunks to the query vector by cosine similarity (1 − cosine distance), best first.</summary>
+    Task<List<(KnowledgeChunk Chunk, double Similarity)>> VectorSearchAsync(float[] query, string embeddingModel, int take, string? category = null, int? documentId = null, CancellationToken ct = default);
+    /// <summary>Current chunks that have no embedding from this model yet (the model was down when they were ingested).</summary>
+    Task<List<KnowledgeChunk>> GetChunksMissingEmbeddingAsync(string embeddingModel, CancellationToken ct = default);
+    Task SetEmbeddingsAsync(string embeddingModel, IReadOnlyList<(long ChunkId, float[] Embedding)> embeddings, CancellationToken ct = default);
+
+    Task<int> StartIngestionRunAsync(IngestionRun run, CancellationToken ct = default);
+    Task FinishIngestionRunAsync(IngestionRun run, CancellationToken ct = default);
+    Task<List<IngestionRun>> GetIngestionRunsAsync(int take = 20, CancellationToken ct = default);
 }

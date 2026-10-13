@@ -19,6 +19,9 @@ public class LocalAiOptions
     public double Temperature { get; set; } = 0.2;
     public int ContextTokens { get; set; } = 8192;
     public string KeepAlive { get; set; } = "30m";
+    /// <summary>The model for the learning assistant's cited answers (the fine-tuned tutor once it exists). Empty: the
+    /// main model. If it isn't installed, the main model answers and the reply says so.</summary>
+    public string? TutorModel { get; set; }
 }
 
 /// <summary>One chat message. Role is system, user, assistant or tool.</summary>
@@ -28,11 +31,22 @@ public record ModelToolCall(string Name, string ArgumentsJson);
 
 public record ChatModelReply(string Content, IReadOnlyList<ModelToolCall> ToolCalls, bool Truncated);
 
+/// <summary>Per-request settings: another model on the same Ollama, a JSON schema the reply must follow (Ollama's
+/// structured output, "format"), or a different temperature.</summary>
+public record ChatRequestOptions(string? Model = null, string? JsonSchema = null, double? Temperature = null);
+
 public interface IChatModel
 {
     string ModelName { get; }
     Task<bool> IsAvailableAsync(CancellationToken ct = default);
     Task<ChatModelReply> ChatAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AdvisorToolDefinition> tools, CancellationToken ct = default);
+
+    /// <summary>A chat with per-request options. Implementations that can't honour them answer as the plain call does.</summary>
+    Task<ChatModelReply> ChatAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AdvisorToolDefinition> tools, ChatRequestOptions options, CancellationToken ct = default) =>
+        ChatAsync(messages, tools, ct);
+
+    /// <summary>Whether a given model is installed (for example the fine-tuned tutor). Defaults to the main model's check.</summary>
+    Task<bool> IsModelAvailableAsync(string model, CancellationToken ct = default) => model == ModelName ? IsAvailableAsync(ct) : Task.FromResult(false);
 }
 
 /// <summary>The local model couldn't be reached, isn't installed, or returned something unusable.</summary>
@@ -48,14 +62,16 @@ public sealed partial class OllamaChatModel(HttpClient http, IOptions<LocalAiOpt
 
     public string ModelName => _o.Model;
 
-    public async Task<bool> IsAvailableAsync(CancellationToken ct = default)
+    public Task<bool> IsAvailableAsync(CancellationToken ct = default) => IsModelAvailableAsync(_o.Model, ct);
+
+    public async Task<bool> IsModelAvailableAsync(string model, CancellationToken ct = default)
     {
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             var tags = await http.GetFromJsonAsync<JsonObject>("api/tags", timeout.Token);
-            return tags?["models"] is JsonArray models && models.Any(m => (string?)m?["name"] == _o.Model);
+            return tags?["models"] is JsonArray models && models.Any(m => (string?)m?["name"] == model);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException)
         {
@@ -63,17 +79,22 @@ public sealed partial class OllamaChatModel(HttpClient http, IOptions<LocalAiOpt
         }
     }
 
-    public async Task<ChatModelReply> ChatAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AdvisorToolDefinition> tools, CancellationToken ct = default)
+    public Task<ChatModelReply> ChatAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AdvisorToolDefinition> tools, CancellationToken ct = default) =>
+        ChatAsync(messages, tools, new ChatRequestOptions(), ct);
+
+    public async Task<ChatModelReply> ChatAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AdvisorToolDefinition> tools, ChatRequestOptions options, CancellationToken ct = default)
     {
         var body = new JsonObject
         {
-            ["model"] = _o.Model,
+            ["model"] = options.Model ?? _o.Model,
             ["stream"] = false,
             ["keep_alive"] = _o.KeepAlive,
-            ["options"] = new JsonObject { ["temperature"] = _o.Temperature, ["num_ctx"] = _o.ContextTokens },
+            ["options"] = new JsonObject { ["temperature"] = options.Temperature ?? _o.Temperature, ["num_ctx"] = _o.ContextTokens },
             ["messages"] = new JsonArray([.. messages.Select(ToJson)]),
         };
         if (tools.Count > 0) body["tools"] = new JsonArray([.. tools.Select(ToJson)]);
+        // Structured output: Ollama constrains decoding to this JSON schema.
+        if (options.JsonSchema is { } schema) body["format"] = JsonNode.Parse(schema);
 
         HttpResponseMessage response;
         try

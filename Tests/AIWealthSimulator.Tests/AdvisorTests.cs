@@ -316,13 +316,15 @@ public class MockModeTests
     [Fact]
     public async Task An_onboarding_question_gives_the_status_and_the_next_action()
     {
+        // The copilot answers only for an investment-ready client (the AI pipeline's authorization hook), so the status
+        // here is Investment ready; a client still onboarding is refused (AiPipelineTests).
         var world = new TestWorld();
-        var (userId, clientId) = await world.SubmittedAsync();
+        var (userId, clientId) = await world.InvestmentReadyAsync();
 
         var reply = await world.Ai(new ScriptedChatModel(), new LocalAiOptions { Enabled = false }).AskAsync(clientId, userId, "Is anything pending on my onboarding?", []);
 
         Grounded(reply, "get_onboarding_status");
-        Assert.Contains(OnboardingStatuses.Label(OnboardingStatuses.SubmittedForVerification), reply.Text);
+        Assert.Contains(OnboardingStatuses.Label(OnboardingStatuses.InvestmentReady), reply.Text);
     }
 
     [Fact]

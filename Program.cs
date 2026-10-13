@@ -4,6 +4,8 @@ using System.Threading.RateLimiting;
 using AIWealthSimulator.Data;
 using AIWealthSimulator.Models;
 using AIWealthSimulator.Services;
+using AIWealthSimulator.Services.Pipeline;
+using AIWealthSimulator.Services.Rag;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.Features;
@@ -127,6 +129,8 @@ if (dataMode.IsDemo)
     builder.Services.AddSingleton<IInvestmentRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IReportRepository>(sp => sp.GetRequiredService<DemoDataStore>());
     builder.Services.AddSingleton<IAiLogRepository>(sp => sp.GetRequiredService<DemoDataStore>());
+    builder.Services.AddSingleton<IKnowledgeRepository>(sp => sp.GetRequiredService<DemoDataStore>());
+    builder.Services.AddSingleton<IAiTraceRepository>(sp => sp.GetRequiredService<DemoDataStore>());
 }
 else
 {
@@ -138,6 +142,8 @@ else
     builder.Services.AddScoped<IInvestmentRepository, InvestmentRepository>();
     builder.Services.AddScoped<IReportRepository, ReportRepository>();
     builder.Services.AddScoped<IAiLogRepository, AiLogRepository>();
+    builder.Services.AddScoped<IKnowledgeRepository, KnowledgeRepository>();
+    builder.Services.AddScoped<IAiTraceRepository, AiTraceRepository>();
 }
 builder.Services.AddHostedService<NavTopUpService>();
 
@@ -162,6 +168,34 @@ builder.Services.AddHttpClient<IChatModel, OllamaChatModel>((sp, http) =>
     http.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
     http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
 });
+
+// RAG: the knowledge base in KnowledgeBase/, embedded by the same private Ollama (docs/ai-platform/02-STAGE2-DESIGN.md §2).
+builder.Services.Configure<RagOptions>(builder.Configuration.GetSection(RagOptions.Section));
+builder.Services.AddHttpClient<IEmbedder, OllamaEmbedder>((sp, http) =>
+{
+    var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalAiOptions>>().Value;
+    http.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(120);
+});
+builder.Services.AddScoped<IRetriever, Retriever>();
+builder.Services.AddScoped<IDocumentIngestion, DocumentIngestion>();
+builder.Services.AddHostedService<KnowledgeStartupIngestion>();
+
+// The AI middleware: every AI request runs these hooks in order and leaves a trace (docs/ai-platform/02-STAGE2-DESIGN.md §3).
+builder.Services.AddScoped<IAiHook, RequestValidationHook>();
+builder.Services.AddScoped<IAiHook, AuthorizationHook>();
+builder.Services.AddScoped<IAiHook, PromptInjectionHook>();
+builder.Services.AddScoped<IAiHook, SensitiveDataHook>();
+builder.Services.AddScoped<IAiHook, ClassifyHook>();
+builder.Services.AddScoped<IAiHook, RetrievalHook>();
+builder.Services.AddScoped<IAiHook, TokenBudgetHook>();
+builder.Services.AddScoped<IAiHook, OutputSchemaHook>();
+builder.Services.AddScoped<IAiHook, CitationValidationHook>();
+builder.Services.AddScoped<IAiHook, NumericGroundingHook>();
+builder.Services.AddScoped<IAiHook, SensitiveOutputHook>();
+builder.Services.AddScoped<IAiHook, ResponsePolicyHook>();
+builder.Services.AddScoped<IToolCallHook, ToolPolicyHook>();
+builder.Services.AddScoped<IAiPipeline, AiPipeline>();
 
 var app = builder.Build();
 app.Logger.LogInformation("Data: {Mode}", dataMode.IsDemo ? "built-in demo data (changes last until the server stops)" : "SQL Server");

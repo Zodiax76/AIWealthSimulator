@@ -18,6 +18,10 @@ USE AIWealthSimulatorDB;
 GO
 
 /* ---------- Drop in reverse dependency order ---------- */
+-- Script 06's AI traces point at users and clients, so they go first. The rest of 06 (knowledge base, training runs,
+-- model versions) doesn't reference these tables and is kept: rebuilding the demo data doesn't undo an ingestion.
+DROP TABLE IF EXISTS dbo.AiTraceStages;
+DROP TABLE IF EXISTS dbo.AiTraces;
 DROP VIEW  IF EXISTS dbo.vw_LatestNav;
 DROP TABLE IF EXISTS dbo.AIAnalysisLogs;
 DROP TABLE IF EXISTS dbo.Goals;

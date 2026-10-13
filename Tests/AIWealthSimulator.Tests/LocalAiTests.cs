@@ -255,7 +255,7 @@ public class LocalAIServiceTests
     {
         _model.Replies.Enqueue(new ChatModelReply("Let me che", [new ModelToolCall("get_portfolio", "{}")], Truncated: true));
 
-        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "x", []);
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "How is my portfolio doing?", []);
 
         Assert.Empty(reply.ToolCalls);
         Assert.Contains("cut short", reply.Text);
@@ -266,7 +266,7 @@ public class LocalAIServiceTests
     {
         _model.Repeat = ScriptedChatModel.Call("get_portfolio", "{}");
 
-        var reply = await Sut(maxRounds: 2).AskAsync(_client.ClientId, _client.UserId, "x", []);
+        var reply = await Sut(maxRounds: 2).AskAsync(_client.ClientId, _client.UserId, "How is my portfolio doing?", []);
 
         Assert.Equal(2, _model.Requests.Count);
         Assert.Contains("maximum number of calculations", reply.Text);
@@ -277,7 +277,7 @@ public class LocalAIServiceTests
     {
         _model.Replies.Enqueue(ScriptedChatModel.Text("   "));
 
-        Assert.Contains("empty answer", (await Sut().AskAsync(_client.ClientId, _client.UserId, "x", [])).Text);
+        Assert.Contains("empty answer", (await Sut().AskAsync(_client.ClientId, _client.UserId, "How is my portfolio doing?", [])).Text);
     }
 
     [Fact]
@@ -285,7 +285,8 @@ public class LocalAIServiceTests
     {
         _model.Throws = new LocalModelUnavailableException("connection refused");
 
-        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "x", []);
+        // A question the rules can't place, so the answer is the general notes (which list the goals).
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "Any thoughts?", []);
 
         Assert.Equal("rules", reply.Source);
         Assert.Contains("AIWealth Advisor isn't running", reply.Text);

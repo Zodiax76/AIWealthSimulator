@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text.Json;
 using AIWealthSimulator.Data;
 using AIWealthSimulator.Models;
+using AIWealthSimulator.Services.Pipeline;
+using AIWealthSimulator.Services.Rag;
 using AIWealthSimulator.ViewModels;
 using Microsoft.Extensions.Options;
 
@@ -25,14 +27,21 @@ public static class ChatHistory
     }
 }
 
+/// <summary>
+/// The AI features. Every call goes through the AI pipeline (Services/Pipeline): <paramref>caller</paramref> is who is
+/// asking, taken from the signed-in user by the controller; when it is null (server code such as the evaluation) the
+/// caller is taken to be the client themselves, or the admin for a summary.
+/// </summary>
 public interface IAIService
 {
     bool IsConfigured { get; }
     Task<bool> IsAvailableAsync(CancellationToken ct = default);
-    Task<AdvisorReply> GetInsightsAsync(int clientId, int userId, CancellationToken ct = default);
-    Task<AdvisorReply> AskAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default);
+    Task<AdvisorReply> GetInsightsAsync(int clientId, int userId, CancellationToken ct = default, AiCaller? caller = null);
+    Task<AdvisorReply> AskAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null);
     /// <summary>For admins: a summary of one client's onboarding and reports. Read-only; it can't change anything.</summary>
-    Task<AdvisorReply> SummariseClientAsync(int clientId, int adminUserId, CancellationToken ct = default);
+    Task<AdvisorReply> SummariseClientAsync(int clientId, int adminUserId, CancellationToken ct = default, AiCaller? caller = null);
+    /// <summary>The learning assistant: an answer from the knowledge base whose every citation is checked, or an abstention.</summary>
+    Task<AdvisorReply> LearnAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null);
 }
 
 /// <summary>One earlier chat message. Role is "user" or "assistant".</summary>
@@ -42,7 +51,8 @@ public record ChatTurn(string Role, string Text);
 /// Source is "local" when AIWealth Advisor answered and "rules" for the built-in mock mode.
 /// UnverifiedFigures lists ₹ amounts or percentages in the answer that no tool produced.
 /// </summary>
-public record AdvisorReply(string Text, string Source, IReadOnlyList<ToolCallRecord> ToolCalls, string? Model = null, IReadOnlyList<string>? UnverifiedFigures = null);
+public record AdvisorReply(string Text, string Source, IReadOnlyList<ToolCallRecord> ToolCalls, string? Model = null, IReadOnlyList<string>? UnverifiedFigures = null,
+    IReadOnlyList<CitationCheck>? Citations = null, Guid? TraceId = null, string? Outcome = null, string? Route = null, IReadOnlyList<string>? Notes = null);
 
 public record ToolCallRecord(string Name, string Input, string Output, bool IsError);
 
@@ -68,6 +78,8 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
     private readonly List<ToolCallRecord> _calls = [];
 
     public IReadOnlyList<ToolCallRecord> Calls => _calls;
+    /// <summary>The client whose data these tools read: the AI pipeline checks it before every call.</summary>
+    public int ClientId => portfolio.ClientId;
 
     public IReadOnlyList<AdvisorToolDefinition> Definitions { get; } =
     [
@@ -690,9 +702,12 @@ public sealed class AIService(
     IChatModel model,
     IOptions<LocalAiOptions> options,
     TimeProvider clock,
-    ILogger<AIService> logger) : IAIService
+    ILogger<AIService> logger,
+    IAiPipeline? pipeline = null) : IAIService
 {
     private readonly LocalAiOptions _o = options.Value;
+    /// <summary>Without an injected pipeline (tests, the evaluation) the standard hooks run without a retriever or trace store.</summary>
+    private readonly IAiPipeline _pipeline = pipeline ?? AiPipelineDefaults.Create(null, null, options, clock);
 
     public const string InsightsQuestion =
         "Review my portfolio and goals with your tools, then give the three to five most important observations, most important first. " +
@@ -702,77 +717,173 @@ public sealed class AIService(
     private const string NotRunningNote = "Mock mode: AIWealth Advisor isn't running (start it with LocalAI\\start-ai.ps1), so these are rule-based observations:";
     private const string SwitchedOffAnswerNote = "Mock mode: the local AI is switched off (LocalAi:Enabled is false), so this answer comes from the simulator's rules.";
     private const string NotRunningAnswerNote = "Mock mode: AIWealth Advisor isn't running (start it with LocalAI\\start-ai.ps1), so this answer comes from the simulator's rules.";
+    private const string FailedChecksNote = "The assistant's answer didn't pass the checks, so this answer comes from the simulator's rules.";
 
     public bool IsConfigured => _o.Enabled && !string.IsNullOrWhiteSpace(_o.Model);
 
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default) => IsConfigured && await model.IsAvailableAsync(ct);
 
-    public async Task<AdvisorReply> GetInsightsAsync(int clientId, int userId, CancellationToken ct = default)
+    public async Task<AdvisorReply> GetInsightsAsync(int clientId, int userId, CancellationToken ct = default, AiCaller? caller = null)
     {
         var watch = Stopwatch.StartNew();
         var portfolio = await LoadAsync(clientId);
-        var reply = IsConfigured ? await RunAsync(portfolio, InsightsQuestion, [], ct) : RulesReply(portfolio, null);
+        var c = await ToolContextAsync(AiFeatures.Insights, portfolio, caller ?? new AiCaller(userId, Roles.Client, clientId), InsightsQuestion, [], ct);
+        await _pipeline.RunAsync(c,
+            async (ctx, t) =>
+            {
+                if (!IsConfigured) { RulesNotesInto(ctx, portfolio, SwitchedOffNote); return; }
+                await ToolLoopAsync(ctx, portfolio, t, onUnavailable: () => { RulesNotesInto(ctx, portfolio, NotRunningNote); return Task.CompletedTask; });
+            },
+            (ctx, _) => { RulesNotesInto(ctx, portfolio, FailedChecksNote.Replace("this answer comes", "these notes come")); return Task.CompletedTask; }, ct);
+        var reply = ToReply(c);
         await LogAsync(AiFeatures.Insights, userId, clientId, null, reply, watch);
         return reply;
     }
 
-    public async Task<AdvisorReply> AskAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default)
+    public async Task<AdvisorReply> AskAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null)
     {
         var watch = Stopwatch.StartNew();
         var portfolio = await LoadAsync(clientId);
-        var reply = IsConfigured ? await RunAsync(portfolio, question, history, ct) : await RulesAnswerAsync(portfolio, question, SwitchedOffAnswerNote, ct);
-        await LogAsync(AiFeatures.ClientAssistant, userId, clientId, question, reply, watch);
+        var c = await ToolContextAsync(AiFeatures.ClientAssistant, portfolio, caller ?? new AiCaller(userId, Roles.Client, clientId), question, history, ct);
+        await _pipeline.RunAsync(c,
+            async (ctx, t) =>
+            {
+                if (!IsConfigured) { await RulesAnswerIntoAsync(ctx, portfolio, SwitchedOffAnswerNote, t); return; }
+                await ToolLoopAsync(ctx, portfolio, t, onUnavailable: () => RulesAnswerIntoAsync(ctx, portfolio, NotRunningAnswerNote, t));
+            },
+            (ctx, t) => RulesAnswerIntoAsync(ctx, portfolio, FailedChecksNote, t), ct);
+        var reply = ToReply(c);
+        await LogAsync(AiFeatures.ClientAssistant, userId, clientId, c.QuestionForLog, reply, watch);
         return reply;
     }
 
-    public async Task<AdvisorReply> SummariseClientAsync(int clientId, int adminUserId, CancellationToken ct = default)
+    public async Task<AdvisorReply> SummariseClientAsync(int clientId, int adminUserId, CancellationToken ct = default, AiCaller? caller = null)
     {
         var watch = Stopwatch.StartNew();
         var profile = await clients.GetProfileAsync(clientId) ?? throw new InvalidOperationException($"Client {clientId} not found.");
-        var readiness = ReadinessService.Evaluate(profile, IndiaTime.Today(clock));
-        var history = await onboarding.GetHistoryAsync(clientId);
-        var summary = RuleBasedInsights.SummariseOnboarding(profile, readiness, history);
-        // Once a client can invest (or still holds units after being sent back to review), the summary covers the report too.
-        if (profile.Onboarding.Status == OnboardingStatuses.InvestmentReady || await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 1), ct) is { Count: > 0 })
+        var c = new AiRequestContext
         {
-            var portfolio = await LoadAsync(clientId);
-            var transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 500), ct);
-            summary += "\n" + RuleBasedInsights.SummariseInvestments(portfolio, transactions);
-        }
-
-        AdvisorReply reply;
-        if (!IsConfigured) reply = new AdvisorReply(summary, "rules", []);
-        else
+            Feature = AiFeatures.AdminSummary, Caller = caller ?? new AiCaller(adminUserId, Roles.Admin, null), ClientId = clientId,
+            Question = "Summarise this client's onboarding.",
+        };
+        string summary = "";
+        await _pipeline.RunAsync(c,
+            async (ctx, t) =>
+            {
+                var readiness = ReadinessService.Evaluate(profile, IndiaTime.Today(clock));
+                var history = await onboarding.GetHistoryAsync(clientId);
+                summary = RuleBasedInsights.SummariseOnboarding(profile, readiness, history);
+                // Once a client can invest (or still holds units after being sent back to review), the summary covers the report too.
+                if (profile.Onboarding.Status == OnboardingStatuses.InvestmentReady || await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 1), t) is { Count: > 0 })
+                {
+                    var portfolio = await LoadAsync(clientId);
+                    var transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 500), t);
+                    summary += "\n" + RuleBasedInsights.SummariseInvestments(portfolio, transactions);
+                }
+                ctx.RawOutput = summary;   // the facts the briefing may use; the numeric grounding hook checks against them
+                if (!IsConfigured) { ctx.Answer = summary; ctx.Source = "rules"; return; }
+                // The model only rewrites the facts below into a short briefing. It gets no tools, so it can't change anything.
+                List<ChatMessage> messages =
+                [
+                    new("system", """
+                        You write short briefings for an operations admin in an educational mutual-fund simulator.
+                        Rules: use only the facts given; don't add numbers; never say the client is approved or verified unless the facts say so;
+                        you can't approve anything, so end with the next action the admin should take. At most 120 words, as lines starting with "- ".
+                        """),
+                    new("user", "Summarise this client's onboarding and investments for me. Facts from the system:\n" + summary),
+                ];
+                try
+                {
+                    var answer = await model.ChatAsync(messages, [], t);
+                    ctx.Answer = answer.Content.Trim().Length > 0 ? answer.Content.Trim() : summary;
+                    ctx.Source = "local";
+                    ctx.ModelName = model.ModelName;
+                }
+                catch (LocalModelUnavailableException ex)
+                {
+                    logger.LogWarning(ex, "Local AI unavailable for an admin summary");
+                    ctx.Answer = summary;
+                    ctx.Source = "rules";
+                }
+            },
+            (ctx, _) => { ctx.Answer = summary; ctx.Source = "rules"; ctx.UnverifiedFigures = []; return Task.CompletedTask; }, ct);
+        var reply = ToReply(c) with
         {
-            // The model only rewrites the facts below into a short briefing. It gets no tools, so it can't change anything.
-            var record = new ToolCallRecord("get_onboarding_record", "{}", summary, false);
-            List<ChatMessage> messages =
-            [
-                new("system", """
-                    You write short briefings for an operations admin in an educational mutual-fund simulator.
-                    Rules: use only the facts given; don't add numbers; never say the client is approved or verified unless the facts say so;
-                    you can't approve anything, so end with the next action the admin should take. At most 120 words, as lines starting with "- ".
-                    """),
-                new("user", "Summarise this client's onboarding and investments for me. Facts from the system:\n" + summary),
-            ];
-            try
-            {
-                var answer = await model.ChatAsync(messages, [], ct);
-                reply = new AdvisorReply(answer.Content.Trim().Length > 0 ? answer.Content.Trim() : summary, "local", [record], model.ModelName,
-                    GroundingCheck.FindUnsupportedFigures(answer.Content, [summary], null));
-            }
-            catch (LocalModelUnavailableException ex)
-            {
-                logger.LogWarning(ex, "Local AI unavailable for an admin summary");
-                reply = new AdvisorReply(summary, "rules", []);
-            }
-        }
+            ToolCalls = c.Source == "local" ? [new ToolCallRecord("get_onboarding_record", "{}", summary, false)] : [],
+        };
         await LogAsync(AiFeatures.AdminSummary, adminUserId, clientId, "Summarise this client's onboarding.", reply, watch);
         return reply;
     }
 
+    public async Task<AdvisorReply> LearnAsync(int clientId, int userId, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct = default, AiCaller? caller = null)
+    {
+        var c = new AiRequestContext
+        {
+            Feature = AiFeaturesExt.Learn, Caller = caller ?? new AiCaller(userId, Roles.Client, clientId), ClientId = clientId,
+            Question = question, History = [.. ChatHistory.Sanitize(history)],
+        };
+        await _pipeline.RunAsync(c, GenerateCitedAsync,
+            (ctx, _) =>
+            {
+                // A reply whose citations can't be checked is never shown; say why instead of guessing.
+                ctx.Answer = GroundedAnswers.AbstainText + " I found passages, but couldn't write an answer that I could check against them.";
+                ctx.Validation = null;
+                return Task.CompletedTask;
+            }, ct);
+        return ToReply(c);   // logged in the trace (AiTraces); AIAnalysisLogs keeps the three original features
+    }
+
+    /// <summary>Generation for the knowledge route: no evidence means an abstention without calling the model; otherwise
+    /// the tutor (or main) model answers in the cited JSON schema; with no model, the extractive answer.</summary>
+    private async Task GenerateCitedAsync(AiRequestContext c, CancellationToken ct)
+    {
+        var sources = c.Retrieval?.Sources ?? [];
+        if (sources.Count == 0)
+        {
+            c.RawOutput = JsonSerializer.Serialize(new CitedReply { Abstain = true, Missing = c.Retrieval?.DegradedReason ?? "No passage in the knowledge base matched the question." });
+            c.Source = "pipeline";
+            return;
+        }
+        if (IsConfigured)
+        {
+            var useModel = _o.Model;
+            if (!string.IsNullOrWhiteSpace(_o.TutorModel))
+            {
+                if (await model.IsModelAvailableAsync(_o.TutorModel, ct)) useModel = _o.TutorModel;
+                else c.Notes.Add($"The tutor model {_o.TutorModel} isn't installed, so {_o.Model} answered.");
+            }
+            try
+            {
+                var reply = await model.ChatAsync(GroundedAnswers.Messages(c.QuestionForModel, sources), [], new ChatRequestOptions(Model: useModel, JsonSchema: GroundedAnswers.JsonSchema), ct);
+                c.RawOutput = reply.Content;
+                c.Source = "local";
+                c.ModelName = useModel;
+                return;
+            }
+            catch (LocalModelUnavailableException ex)
+            {
+                logger.LogWarning(ex, "Local AI unavailable for a cited answer; using the extractive answer");
+            }
+        }
+        c.RawOutput = JsonSerializer.Serialize(GroundedAnswers.Extractive(c.QuestionForModel, sources));
+        c.Source = "extractive";
+        c.Notes.Add("The language model isn't running, so the answer quotes the best-matching passages word for word.");
+    }
+
     private async Task<PortfolioViewModel> LoadAsync(int clientId) =>
         await portfolios.GetPortfolioAsync(clientId) ?? throw new InvalidOperationException($"Client {clientId} not found.");
+
+    private async Task<AiRequestContext> ToolContextAsync(string feature, PortfolioViewModel portfolio, AiCaller caller, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct)
+    {
+        var toolbox = await ToolboxAsync(portfolio, ct);
+        return new AiRequestContext
+        {
+            Feature = feature, Caller = caller, ClientId = portfolio.ClientId,
+            ClientCanInvest = portfolio.OnboardingStatus == OnboardingStatuses.InvestmentReady,
+            Question = question, History = [.. ChatHistory.Sanitize(history)],
+            Toolbox = toolbox, AllowedTools = toolbox.Definitions, ClientGoalIds = [.. portfolio.Goals.Select(g => g.GoalId)],
+        };
+    }
 
     /// <summary>The system prompt is written for a small model: numbered rules and an explicit tool guide.</summary>
     public string SystemPrompt(PortfolioViewModel portfolio) => $"""
@@ -812,57 +923,79 @@ public sealed class AIService(
     /// Mock mode for a question: <see cref="RulesAssistant"/> answers it from the same tools the model would use; if it
     /// can't tell what was asked, the general portfolio notes and a list of what it can answer.
     /// </summary>
-    private async Task<AdvisorReply> RulesAnswerAsync(PortfolioViewModel portfolio, string question, string note, CancellationToken ct)
+    private Task RulesAnswerIntoAsync(AiRequestContext c, PortfolioViewModel portfolio, string note, CancellationToken ct)
     {
-        var toolbox = await ToolboxAsync(portfolio, ct);
-        var trimmed = question.Length > 1000 ? question[..1000] : question;
+        var toolbox = c.Toolbox!;
+        var trimmed = c.QuestionForModel.Length > 1000 ? c.QuestionForModel[..1000] : c.QuestionForModel;
+        c.Source = "rules";
+        c.ModelName = null;
         if (RulesAssistant.Answer(toolbox, portfolio, trimmed) is { } answer)
-            return new AdvisorReply(note + "\n" + answer, "rules", toolbox.Calls, UnverifiedFigures: GroundingCheck.FindUnsupportedFigures(answer, toolbox.Calls.Select(c => c.Output), trimmed));
-        var notes = RulesReply(portfolio, note.Replace("this answer comes", "these notes come"));
-        return notes with { Text = notes.Text + "\n\n" + RulesAssistant.WhatICanAnswer };
+        {
+            c.Answer = note + "\n" + answer;
+            return Task.CompletedTask;
+        }
+        RulesNotesInto(c, portfolio, note.Replace("this answer comes", "these notes come"));
+        c.Answer += "\n\n" + RulesAssistant.WhatICanAnswer;
+        return Task.CompletedTask;
     }
 
-    private async Task<AdvisorReply> RunAsync(PortfolioViewModel portfolio, string question, IReadOnlyList<ChatTurn> history, CancellationToken ct)
+    private void RulesNotesInto(AiRequestContext c, PortfolioViewModel portfolio, string? note)
     {
-        var toolbox = await ToolboxAsync(portfolio, ct);
-        var trimmedQuestion = question.Length > 1000 ? question[..1000] : question;
+        var reply = RulesReply(portfolio, note);
+        c.Answer = reply.Text;
+        c.Source = "rules";
+        c.ModelName = null;
+    }
 
+    /// <summary>The model's tool loop. Before each tool call the pipeline's tool hooks decide whether it may run; a
+    /// blocked call isn't executed and the model gets the reason as the tool's error.</summary>
+    private async Task ToolLoopAsync(AiRequestContext c, PortfolioViewModel portfolio, CancellationToken ct, Func<Task> onUnavailable)
+    {
+        var toolbox = c.Toolbox!;
         List<ChatMessage> messages = [new("system", SystemPrompt(portfolio))];
-        // Sanitised here too, so no caller can bypass the history limits.
-        messages.AddRange(ChatHistory.Sanitize(history).Select(t => new ChatMessage(t.Role, t.Text)));
-        messages.Add(new ChatMessage("user", trimmedQuestion));
-
+        messages.AddRange(c.History.Select(t => new ChatMessage(t.Role, t.Text)));
+        messages.Add(new ChatMessage("user", c.QuestionForModel.Length > 1000 ? c.QuestionForModel[..1000] : c.QuestionForModel));
+        c.Source = "local";
+        c.ModelName = model.ModelName;
         try
         {
             for (var round = 0; round < _o.MaxToolRounds; round++)
             {
-                var reply = await model.ChatAsync(messages, toolbox.Definitions, ct);
+                var reply = await model.ChatAsync(messages, c.AllowedTools, ct);
 
                 // A cut-off reply may hold a half-written tool call, so never run its tools.
-                if (reply.Truncated)
-                    return Local(reply.Content.Trim() + "\n\n(The answer was cut short. Ask for less detail.)", toolbox, trimmedQuestion);
+                if (reply.Truncated) { c.Answer = reply.Content.Trim() + "\n\n(The answer was cut short. Ask for less detail.)"; return; }
 
                 if (reply.ToolCalls.Count == 0)
                 {
                     var answer = reply.Content.Trim();
-                    return Local(answer.Length > 0 ? answer : "AIWealth Advisor returned an empty answer. Try asking again.", toolbox, trimmedQuestion);
+                    c.Answer = answer.Length > 0 ? answer : "AIWealth Advisor returned an empty answer. Try asking again.";
+                    return;
                 }
 
                 messages.Add(new ChatMessage("assistant", reply.Content, reply.ToolCalls));
                 foreach (var call in reply.ToolCalls)
                 {
-                    var record = toolbox.Execute(call.Name, call.ArgumentsJson);
-                    messages.Add(new ChatMessage("tool", record.Output, ToolName: call.Name));
+                    var (allowed, reason) = await _pipeline.CheckToolAsync(c, call, ct);
+                    var output = allowed ? toolbox.Execute(call.Name, call.ArgumentsJson).Output
+                                         : JsonSerializer.Serialize(new { error = "This call was refused by the tool policy: " + reason });
+                    messages.Add(new ChatMessage("tool", output, ToolName: call.Name));
                 }
             }
-            return Local("AIWealth Advisor stopped after the maximum number of calculations. Try a narrower question.", toolbox, trimmedQuestion);
+            c.Answer = "AIWealth Advisor stopped after the maximum number of calculations. Try a narrower question.";
         }
         catch (LocalModelUnavailableException ex)
         {
             logger.LogWarning(ex, "Local AI unavailable");
-            return question == InsightsQuestion ? RulesReply(portfolio, NotRunningNote) with { ToolCalls = toolbox.Calls } : await RulesAnswerAsync(portfolio, question, NotRunningAnswerNote, ct);
+            await onUnavailable();
         }
     }
+
+    /// <summary>The reply the browser gets, built from what the pipeline did.</summary>
+    private static AdvisorReply ToReply(AiRequestContext c) => new(
+        c.Answer, c.Source, c.Toolbox?.Calls ?? [], c.Source == "local" ? c.ModelName : null, c.UnverifiedFigures,
+        c.Validation is { Accepted: true } v ? [.. v.Citations.Where(x => x.Valid).GroupBy(x => x.Label).Select(g => g.First())] : null,
+        c.TraceId, c.Outcome, c.Route, c.Notes.Count > 0 ? c.Notes : null);
 
     /// <summary>The ledger and each scheme's returns, worked out from the NAV history for the tools.</summary>
     public static async Task<AdvisorContext> BuildContextAsync(IInvestmentRepository investments, int clientId, IReadOnlyList<MutualFundScheme> funds, CancellationToken ct = default)
@@ -870,9 +1003,6 @@ public sealed class AIService(
         var transactions = await investments.GetTransactionsAsync(new TransactionFilter(clientId, Take: 200), ct);
         return new AdvisorContext(transactions, await PortfolioService.ReturnsAsync(investments, funds, ct));
     }
-
-    private AdvisorReply Local(string text, AdvisorToolbox toolbox, string question) =>
-        new(text, "local", toolbox.Calls, model.ModelName, GroundingCheck.FindUnsupportedFigures(text, toolbox.Calls.Select(c => c.Output), question));
 
     private AdvisorReply RulesReply(PortfolioViewModel portfolio, string? note)
     {

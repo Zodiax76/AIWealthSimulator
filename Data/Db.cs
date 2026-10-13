@@ -109,6 +109,31 @@ public static class SqlProbe
         }
     }
 
+    /// <summary>The AI platform tables of script 06. When any is missing, the start-up check runs 06 (which only creates).</summary>
+    public static readonly string[] AiPlatformTables =
+    [
+        "KnowledgeDocuments", "KnowledgeDocumentVersions", "KnowledgeChunks", "IngestionRuns", "AiTraces", "AiTraceStages",
+        "RagEvalRuns", "FineTuneDatasets", "ModelVersions", "TrainingRuns", "TrainingMetrics", "ModelEvalRuns",
+    ];
+
+    /// <summary>True when every table of script 06 exists. Never throws.</summary>
+    public static bool AiPlatformTablesExist(string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString)) return false;
+        try
+        {
+            using var connection = new SqlConnection(new SqlConnectionStringBuilder(connectionString) { ConnectTimeout = 5, ConnectRetryCount = 0 }.ConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo') AND name IN ({string.Join(", ", AiPlatformTables.Select(t => $"'{t}'"))});";
+            return Convert.ToInt32(command.ExecuteScalar()) == AiPlatformTables.Length;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// True when the stored procedures are this version's: usp_SearchClients takes @CreatedFrom and knows the
     /// 'AwaitingReview' filter (both 1.3.1). Move this check to the newest procedure change each time script 04 changes.
