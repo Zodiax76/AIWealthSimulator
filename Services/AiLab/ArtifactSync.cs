@@ -117,7 +117,7 @@ public sealed class ArtifactSync(IAiLabRepository lab, ArtifactSyncState state, 
         }
         var gguf = e["gguf"]!;
         parent = await Add(name + "/gguf", ModelKinds.Gguf, parent, (string?)gguf["path"], (string?)gguf["sha256"], (long?)gguf["bytes"],
-            notes: $"f16 GGUF from llama.cpp convert_hf_to_gguf.py (commit {(string?)gguf["llama_cpp_commit"]}).");
+            notes: $"GGUF{((string?)gguf["type"] is { } type ? " " + type : "")}, built with {((string?)gguf["llama_cpp_commit"] is { } c && !c.Contains(' ') ? "llama.cpp " + c : (string?)gguf["llama_cpp_commit"] ?? "an unrecorded tool")}.");
         await Add(name, ModelKinds.OllamaModel, parent, (string?)e["ollama"]?["modelfile"],
             notes: $"Served by the project Ollama ({(string?)e["ollama"]?["host"]}), quantised {(string?)e["quantize"]}.");
     }
