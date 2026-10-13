@@ -52,7 +52,9 @@ a = p.parse_args()
 
 out = ENV / "ai-platform" / "models" / a.name.replace(":", "_")
 out.mkdir(parents=True, exist_ok=True)
-record = {"name": a.name, "created_at": datetime.now(timezone.utc).isoformat(), "base": str(Path(a.base).resolve()),
+# --base is a local folder or, for a model trained elsewhere, its Hugging Face id (kept as written).
+record = {"name": a.name, "created_at": datetime.now(timezone.utc).isoformat(),
+          "base": str(Path(a.base).resolve()) if Path(a.base).exists() else a.base,
           "adapter": str(Path(a.adapter).resolve()) if a.adapter else None, "quantize": a.quantize,
           "python": platform.python_version()}
 
