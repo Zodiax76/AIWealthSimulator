@@ -53,6 +53,17 @@ const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
     let html = `<p class="ai-section"><i class="bi bi-lightbulb"></i> What I found</p>${render(reply.text)}`;
     if (unverified.length)
       html += `<p class="small unverified">Check these figures. They didn't come from a simulator calculation: ${unverified.map(escapeHtml).join(", ")}</p>`;
+    // A cited answer (the learning assistant): each source as the knowledge base stores it, checked by the server.
+    const cites = reply.citations || [];
+    if (cites.length) {
+      html += `<p class="ai-section mt-2"><i class="bi bi-journal-text"></i> Sources</p><ol class="citations">`;
+      for (const c of cites)
+        html += `<li><span class="cite-label">${escapeHtml(c.label)}</span> <strong>${escapeHtml(c.title || c.docKey)}</strong> <span class="text-muted-2">v${escapeHtml(c.versionNo)}` +
+          `${c.section ? " · " + escapeHtml(c.section) : ""}${c.pageNumber ? " · page " + escapeHtml(c.pageNumber) : ""} · chunk ${escapeHtml(c.chunkId)}</span>` +
+          `<blockquote>${escapeHtml(c.quote)}</blockquote></li>`;
+      html += "</ol>";
+    }
+    for (const n of reply.notes || []) html += `<p class="small text-muted-2"><i class="bi bi-info-circle"></i> ${escapeHtml(n)}</p>`;
     if (calls.length) {
       html += `<p class="ai-section mt-2"><i class="bi bi-database"></i> Data behind this</p><div class="tool-calls">`;
       for (const c of calls)

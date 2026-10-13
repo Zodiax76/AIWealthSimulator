@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using AIWealthSimulator.Models;
 using AIWealthSimulator.Services;
+using AIWealthSimulator.Services.Pipeline;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -18,9 +19,12 @@ public class AIController(IAIService ai) : Controller
     // Room for 12 turns of 4,000 characters.
     private const int MaxBodyBytes = 64 * 1024;
 
+    /// <summary>Who is asking, from the sign-in cookie. The AI pipeline's authorization hook checks it against the request.</summary>
+    private AiCaller Caller => new(User.GetUserId(), User.IsInRole(Roles.Admin) ? Roles.Admin : Roles.Client, User.GetClientId());
+
     [HttpPost, Authorize(Roles = Roles.Client)]
     public async Task<IActionResult> Insights(CancellationToken ct) =>
-        Json(await ai.GetInsightsAsync(User.GetClientId()!.Value, User.GetUserId(), ct));
+        Json(await ai.GetInsightsAsync(User.GetClientId()!.Value, User.GetUserId(), ct, Caller));
 
     [HttpPost, Authorize(Roles = Roles.Client), RequestSizeLimit(MaxBodyBytes)]
     public async Task<IActionResult> Ask([FromBody] AskRequest? request, CancellationToken ct)
@@ -30,7 +34,18 @@ public class AIController(IAIService ai) : Controller
             return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "That conversation is too long. Start a new one." });
         if (request is null || !ModelState.IsValid) return BadRequest(new { error = "Ask a question of up to 1,000 characters." });
 
-        return Json(await ai.AskAsync(User.GetClientId()!.Value, User.GetUserId(), request.Question.Trim(), ChatHistory.Sanitize(request.History), ct));
+        return Json(await ai.AskAsync(User.GetClientId()!.Value, User.GetUserId(), request.Question.Trim(), ChatHistory.Sanitize(request.History), ct, Caller));
+    }
+
+    /// <summary>The learning assistant: a cited answer from the knowledge base, or an abstention.</summary>
+    [HttpPost, Authorize(Roles = Roles.Client), RequestSizeLimit(MaxBodyBytes)]
+    public async Task<IActionResult> Learn([FromBody] AskRequest? request, CancellationToken ct)
+    {
+        if (request?.History?.Sum(t => t.Text?.Length ?? 0) > MaxBodyBytes)
+            return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "That conversation is too long. Start a new one." });
+        if (request is null || !ModelState.IsValid) return BadRequest(new { error = "Ask a question of up to 1,000 characters." });
+
+        return Json(await ai.LearnAsync(User.GetClientId()!.Value, User.GetUserId(), request.Question.Trim(), ChatHistory.Sanitize(request.History), ct, Caller));
     }
 
     [HttpPost, Authorize(Roles = Roles.Admin)]
@@ -38,7 +53,7 @@ public class AIController(IAIService ai) : Controller
     {
         try
         {
-            return Json(await ai.SummariseClientAsync(id, User.GetUserId(), ct));
+            return Json(await ai.SummariseClientAsync(id, User.GetUserId(), ct, Caller));
         }
         catch (InvalidOperationException)
         {

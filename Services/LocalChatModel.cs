@@ -19,6 +19,9 @@ public class LocalAiOptions
     public double Temperature { get; set; } = 0.2;
     public int ContextTokens { get; set; } = 8192;
     public string KeepAlive { get; set; } = "30m";
+    /// <summary>The model for the learning assistant's cited answers (the fine-tuned tutor once it exists). Empty: the
+    /// main model. If it isn't installed, the main model answers and the reply says so.</summary>
+    public string? TutorModel { get; set; }
 }
 
 /// <summary>One chat message. Role is system, user, assistant or tool.</summary>

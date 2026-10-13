@@ -115,6 +115,14 @@ public interface IAiLogRepository
     Task<List<AiLogEntry>> GetRecentAsync(int? clientId, int take = 20, CancellationToken ct = default);
 }
 
+/// <summary>The AI pipeline's execution traces: one per request, with one stage per hook (script 06).</summary>
+public interface IAiTraceRepository
+{
+    Task AddAsync(AiTrace trace, CancellationToken ct = default);
+    Task<List<AiTrace>> GetRecentAsync(int take = 50, string? outcome = null, string? route = null, CancellationToken ct = default);
+    Task<AiTrace?> GetAsync(Guid traceId, CancellationToken ct = default);
+}
+
 /// <summary>The RAG knowledge base: documents, their versions, chunks with embeddings, and ingestion runs.</summary>
 public interface IKnowledgeRepository
 {
