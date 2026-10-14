@@ -1041,8 +1041,8 @@ public sealed class AIService(
 
                 if (reply.ToolCalls.Count == 0)
                 {
-                    var answer = reply.Content.Trim();
-                    c.Answer = answer.Length > 0 ? answer : "AIWealth Advisor returned an empty answer. Try asking again.";
+                    // An empty reply stays empty: the OutputSchema hook blocks it and the fallback answers from the rules.
+                    c.Answer = reply.Content.Trim();
                     return;
                 }
 

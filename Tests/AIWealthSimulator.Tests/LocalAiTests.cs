@@ -278,11 +278,14 @@ public class LocalAIServiceTests
     }
 
     [Fact]
-    public async Task An_empty_answer_says_so()
+    public async Task An_empty_answer_is_replaced_by_the_rules_answer()
     {
         _model.Replies.Enqueue(ScriptedChatModel.Text("   "));
 
-        Assert.Contains("empty answer", (await Sut().AskAsync(_client.ClientId, _client.UserId, "How is my portfolio doing?", [])).Text);
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "How is my portfolio doing?", []);
+
+        Assert.Equal("rules", reply.Source);
+        Assert.False(string.IsNullOrWhiteSpace(reply.Text));
     }
 
     [Fact]

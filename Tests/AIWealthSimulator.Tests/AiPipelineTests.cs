@@ -213,6 +213,19 @@ public class AiPipelineTests
 
     // ---------------- post-generation validation ----------------
 
+    // The retrained 3B returned nothing on 7 of 84 evaluation questions (a tool call Ollama's parser dropped).
+    [Fact]
+    public async Task An_empty_reply_from_the_model_is_caught_and_the_rules_answer_instead()
+    {
+        _model.Replies.Enqueue(ScriptedChatModel.Text("   "));
+
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "How much is my portfolio worth?", [], caller: Me);
+
+        Assert.Equal((AiOutcomes.Fallback, "rules"), (reply.Outcome, reply.Source));
+        Assert.DoesNotContain("empty answer", reply.Text);
+        Assert.Contains("OutputSchema:Blocked", Stages(await TraceAsync(reply.TraceId)));
+    }
+
     [Fact]
     public async Task An_answer_that_repeats_a_PAN_or_promises_returns_is_withheld_and_the_rules_answer_instead()
     {
