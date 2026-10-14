@@ -12,6 +12,9 @@ var model = Arg("--model", "aiwealth-advisor:3b");
 var url = Arg("--url", "http://127.0.0.1:11535");
 var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
 if (args.Contains("--rag")) return await RagEval.RunAsync(repoRoot, url, args, Arg);
+if (Arg("--tutor-chunks", "") is { Length: > 0 } chunksOut) return await TutorDataset.ExportChunksAsync(repoRoot, chunksOut);
+if (args.Contains("--tutor-eval")) return await TutorEval.RunAsync(repoRoot, url, model, args, Arg);
+if (Arg("--tutor-dataset", "") is { Length: > 0 } tutorOut) return await TutorDatasetBuilder.BuildAsync(repoRoot, tutorOut, int.Parse(Arg("--seed", "42")));
 var cases = JsonSerializer.Deserialize<List<EvalCase>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases.json")), EvalRunner.Json)!;
 
 if (Arg("--only", "") is { Length: > 0 } only) cases = cases.Where(c => only.Split(',').Contains(c.Id)).ToList();
@@ -22,6 +25,11 @@ if (Arg("--dataset", "") is { Length: > 0 } datasetDir)
 {
     // Fine-tuning data: random households, evaluation questions excluded so the evaluation stays fair.
     var excluded = cases.Select(c => c.Question).ToHashSet();
+    // The advisor's acceptance-gate questions (LocalAI/finetune/gate/comparisons.json) are held out too.
+    var gate = Path.Combine(repoRoot, "LocalAI", "finetune", "gate", "comparisons.json");
+    if (File.Exists(gate))
+        foreach (var q in System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(gate))!["questions"]!.AsArray())
+            excluded.Add((string)q!["question"]!);
     var count = int.Parse(Arg("--count", "1500"));
     var seed = int.Parse(Arg("--seed", "7"));
     Directory.CreateDirectory(datasetDir);

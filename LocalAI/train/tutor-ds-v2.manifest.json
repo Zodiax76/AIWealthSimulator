@@ -1,0 +1,89 @@
+{
+  "version": "tutor-ds-v2",
+  "seed": 42,
+  "generated": "2026-10-13T16:29:52.8727621+05:30",
+  "splits": {
+    "test_docs": [
+      "guides/goal-planning.md",
+      "guides/accounts-and-kyc.md"
+    ],
+    "valid_docs": [
+      "guides/gains-returns-and-tax.md"
+    ]
+  },
+  "prompts": {
+    "qa": "GroundedAnswers.SystemPrompt / UserMessage (served)",
+    "abstain": "GroundedAnswers (served)",
+    "quiz": "Services/Tutor/TutorPrompts.Quiz (served)",
+    "socratic": "Services/Tutor/TutorPrompts.Socratic (served)",
+    "structured": "Services/Tutor/TutorPrompts.Structured",
+    "risk": "Services/Tutor/TutorPrompts.Risk"
+  },
+  "wikipedia": {
+    "licence": "CC BY-SA 4.0",
+    "attribution": "LocalAI/train/content/wiki/SOURCES.md",
+    "used_in": "train split only",
+    "examples": 310,
+    "skipped": 1
+  },
+  "dropped_near_duplicates": 0,
+  "dropped_rejected_by_app_quiz_check": [
+    "faq-quiz-4",
+    "hsw-quiz-5",
+    "mrk-quiz-4",
+    "rsk-quiz-9",
+    "rsk-quiz-11",
+    "sip-quiz-4",
+    "sip-quiz-8"
+  ],
+  "counts": {
+    "train": {
+      "qa": 374,
+      "risk": 120,
+      "quiz": 115,
+      "socratic": 240,
+      "abstain": 195,
+      "structured": 40,
+      "total": 1084
+    },
+    "valid": {
+      "abstain": 18,
+      "qa": 10,
+      "quiz": 15,
+      "risk": 16,
+      "socratic": 10,
+      "structured": 5,
+      "total": 74,
+      "sha256": "9f69eac0e3cf11dde9713ec5c6a9eb86788c50cc8849d3cf4fa0204f69ccad7d"
+    },
+    "test": {
+      "abstain": 38,
+      "qa": 22,
+      "quiz": 33,
+      "risk": 14,
+      "socratic": 22,
+      "structured": 11,
+      "total": 140,
+      "sha256": "924912cec6a834cfa9db70dbbafa0043d847d2cc21e0845ca44ec6f037be38ed"
+    }
+  },
+  "composed_from": {
+    "base": "tutor-ds-v1",
+    "added_rows": 160,
+    "marker": "-soc2-",
+    "valid_and_test": "the base's files, byte for byte"
+  },
+  "train_tasks": {
+    "qa": 374,
+    "risk": 120,
+    "quiz": 115,
+    "socratic": 240,
+    "abstain": 195,
+    "structured": 40
+  },
+  "sha256": {
+    "train": "c81f057ab7b964e76357a6cbd8d3868f41282f0f14f138b65d2571de527a5fbe",
+    "valid": "9f69eac0e3cf11dde9713ec5c6a9eb86788c50cc8849d3cf4fa0204f69ccad7d",
+    "test": "924912cec6a834cfa9db70dbbafa0043d847d2cc21e0845ca44ec6f037be38ed"
+  }
+}
