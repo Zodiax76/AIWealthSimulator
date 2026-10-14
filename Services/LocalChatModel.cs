@@ -22,6 +22,10 @@ public class LocalAiOptions
     /// <summary>The model for the learning assistant's cited answers (the fine-tuned tutor once it exists). Empty: the
     /// main model. If it isn't installed, the main model answers and the reply says so.</summary>
     public string? TutorModel { get; set; }
+    /// <summary>A different model for Socratic tutoring only, when it tutors better than <see cref="TutorModel"/> (the
+    /// fine-tuned tutor gave answers away more often than its base). Empty: the tutor model. If it isn't installed, the
+    /// tutor model answers and the reply says so.</summary>
+    public string? SocraticModel { get; set; }
 }
 
 /// <summary>One chat message. Role is system, user, assistant or tool.</summary>

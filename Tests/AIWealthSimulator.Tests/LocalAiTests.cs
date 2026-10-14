@@ -18,6 +18,11 @@ public sealed class ScriptedChatModel : IChatModel
     public Exception? Throws { get; set; }
     public ChatModelReply? Repeat { get; set; }
     public string ModelName => "aiwealth-advisor:3b";
+    /// <summary>Other models this fake Ollama has installed (the main model always is, when <see cref="Available"/>).</summary>
+    public HashSet<string> Installed { get; } = [];
+
+    public Task<bool> IsModelAvailableAsync(string model, CancellationToken ct = default) =>
+        Task.FromResult(Available && (model == ModelName || Installed.Contains(model)));
 
     public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(Available);
 

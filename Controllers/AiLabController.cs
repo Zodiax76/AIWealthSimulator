@@ -25,6 +25,7 @@ public class AiLabController(IKnowledgeRepository knowledge, IDocumentIngestion 
         var docs = await knowledge.GetDocumentsAsync(ct);
         var chunks = await knowledge.GetCurrentChunksAsync(ct: ct);
         var tutor = ai.Value.TutorModel;
+        var socratic = ai.Value.SocraticModel;
         return View(new AiLabOverviewViewModel
         {
             Documents = docs.Count, ActiveDocuments = docs.Count(d => d.IsActive), Chunks = chunks.Count,
@@ -33,6 +34,7 @@ public class AiLabController(IKnowledgeRepository knowledge, IDocumentIngestion 
             RecentTraces = await traces.GetRecentAsync(8, ct: ct),
             EmbedderAvailable = await embedder.IsAvailableAsync(ct), ChatModelAvailable = await chat.IsAvailableAsync(ct),
             TutorAvailable = string.IsNullOrWhiteSpace(tutor) ? null : await chat.IsModelAvailableAsync(tutor, ct),
+            SocraticModel = socratic, SocraticAvailable = string.IsNullOrWhiteSpace(socratic) ? null : await chat.IsModelAvailableAsync(socratic, ct),
             EmbeddingModel = embedder.ModelName, ChatModel = chat.ModelName, TutorModel = tutor, MinSimilarity = rag.Value.MinSimilarity,
         });
     }
@@ -189,7 +191,7 @@ public class AiLabController(IKnowledgeRepository knowledge, IDocumentIngestion 
         return View(new AiLabModelsViewModel
         {
             OllamaUp = up, Served = served, Versions = await lab.GetModelVersionsAsync(ct),
-            ChatModel = chat.ModelName, EmbeddingModel = embedder.ModelName, TutorModel = ai.Value.TutorModel,
+            ChatModel = chat.ModelName, EmbeddingModel = embedder.ModelName, TutorModel = ai.Value.TutorModel, SocraticModel = ai.Value.SocraticModel,
         });
     }
 

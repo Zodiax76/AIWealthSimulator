@@ -376,6 +376,36 @@ public class AiPipelineTests
         Assert.NotEmpty(reply.Citations!);                                // the passages the question leads towards
     }
 
+    // The fine-tuned tutor tutored worse than its base model (Socratic 72.7% → 50.0% on the held-out set), so Socratic
+    // mode can be served by a different model while quizzes and cited answers keep the tutor.
+    [Fact]
+    public async Task Socratic_mode_can_use_its_own_model_while_quizzes_keep_the_tutor()
+    {
+        _model.Installed.UnionWith(["aiwealth-tutor:3b-ft", "qwen2.5:3b"]);
+        var options = new LocalAiOptions { Model = "aiwealth-advisor:3b", TutorModel = "aiwealth-tutor:3b-ft", SocraticModel = "qwen2.5:3b" };
+        _model.Replies.Enqueue(ScriptedChatModel.Text("Good start. What does the passage say happens if units are redeemed within a set period?"));
+        _model.Replies.Enqueue(Quiz("A fee charged when units are redeemed within a set period"));
+
+        var tutor = await Sut(options: options).LearnAsync(_client.ClientId, _client.UserId, "I think an exit load is a yearly fee", [], caller: Me, mode: LearnModes.Socratic);
+        var quiz = await Sut(options: options).LearnAsync(_client.ClientId, _client.UserId, "exit load", [], caller: Me, mode: LearnModes.Quiz);
+
+        Assert.Equal(("qwen2.5:3b", AiOutcomes.Answered), (tutor.Model, tutor.Outcome));
+        Assert.Equal(("aiwealth-tutor:3b-ft", AiOutcomes.Answered), (quiz.Model, quiz.Outcome));
+    }
+
+    [Fact]
+    public async Task A_socratic_model_that_isnt_installed_falls_back_to_the_tutor_and_says_so()
+    {
+        _model.Installed.Add("aiwealth-tutor:3b-ft");
+        _model.Replies.Enqueue(ScriptedChatModel.Text("Good start. What does the passage say happens if units are redeemed within a set period?"));
+
+        var reply = await Sut(options: new LocalAiOptions { Model = "aiwealth-advisor:3b", TutorModel = "aiwealth-tutor:3b-ft", SocraticModel = "qwen2.5:3b" })
+            .LearnAsync(_client.ClientId, _client.UserId, "I think an exit load is a yearly fee", [], caller: Me, mode: LearnModes.Socratic);
+
+        Assert.Equal("aiwealth-tutor:3b-ft", reply.Model);
+        Assert.Contains(reply.Notes!, n => n.Contains("qwen2.5:3b isn't installed"));
+    }
+
     [Theory]
     [InlineData("An exit load is a fee charged when units are redeemed within a set period.", "doesn't end with a question")]
     [InlineData("Is it a fee? When is it charged? Does the simulator apply it?", "more than one question")]
