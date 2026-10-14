@@ -307,10 +307,28 @@ public sealed class DatasetGenerator(int seed)
 
     private Example CompareIntent(List<MutualFundScheme> funds)
     {
-        var pair = funds.OrderBy(_ => _rng.Next()).Take(2).ToList();
+        // Two or three schemes, named the way clients write them: the catalogue name ("Flexi Cap Fund"), without "Fund"
+        // ("Flexi Cap") or with a lower-case "fund". The call passes the names as written: compare_funds resolves them.
+        // (With one phrasing, two funds and catalogue names only, the fine-tuned model wrote a bare list as the arguments
+        // for anything else, which Ollama can't parse, so the client got an empty answer.)
+        var pick = funds.OrderBy(_ => _rng.Next()).Take(_rng.Next(3) == 0 ? 3 : 2).ToList();
         string Short(MutualFundScheme f) => f.SchemeName.Replace(" - Direct Growth", "");
-        return new(Pick([$"Compare the {Short(pair[0])} and the {Short(pair[1])}.", $"Which is cheaper, {Short(pair[0])} or {Short(pair[1])}?"]),
-            [("compare_funds", JsonSerializer.Serialize(new { funds = pair.Select(Short) }))],
+        var form = _rng.Next(3);
+        string Name(MutualFundScheme f)
+        {
+            var s = Short(f);
+            if (!s.EndsWith(" Fund", StringComparison.Ordinal) || form == 0) return s;
+            return form == 1 ? s[..^5] : s[..^5] + " fund";
+        }
+        var n = pick.Select(Name).ToList();
+        var question = n.Count == 2
+            ? Pick([$"Compare the {n[0]} and the {n[1]}.", $"Which is cheaper, {n[0]} or {n[1]}?", $"Compare the {n[0]} with the {n[1]}.",
+                    $"How do the {n[0]} and the {n[1]} compare on cost and risk?", $"Which has the lower expense ratio, the {n[0]} or the {n[1]}?",
+                    $"Put the {n[0]} and the {n[1]} side by side.", $"{n[0]} or {n[1]}: which is riskier for me?"])
+            : Pick([$"Compare the {n[0]}, the {n[1]} and the {n[2]}.", $"How do the {n[0]}, {n[1]} and {n[2]} differ on risk and cost?",
+                    $"Which of the {n[0]}, {n[1]} and {n[2]} costs least to hold?", $"Line up the {n[0]}, {n[1]} and {n[2]} for me."]);
+        return new(question,
+            [("compare_funds", JsonSerializer.Serialize(new { funds = n }))],
             o =>
             {
                 var f = o[0].GetProperty("funds").EnumerateArray().ToList();

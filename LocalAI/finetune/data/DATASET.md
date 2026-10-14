@@ -67,6 +67,23 @@ Checks:
   prefix of its training text (75/75 validation conversations).
 - **Length:** the longest conversation is 4,124 tokens, under the notebook's 4,608.
 
+## Version 3 (14 Oct 2026): broader fund comparisons
+
+aiwealth-advisor:3b-ft2 (trained on v2) answered every fund comparison of the 84-question evaluation with nothing.
+It wrote the arguments as a bare list (`"arguments": ["Balanced Advantage", "Corporate Bond", "Liquid"]`), which
+Ollama's tool-call parser can't read, so the app got no text and no call. All 122 comparison conversations in v1/v2
+used two wordings, always two funds and always the catalogue name, so anything else fell outside what it had learnt.
+
+Version 3 regenerates the data with `DatasetGenerator.CompareIntent` broadened:
+- 2 or 3 schemes;
+- names as clients write them ("Flexi Cap Fund", "Flexi Cap", "Flexi Cap fund"), passed to the tool as written;
+- eleven wordings. The evaluation's own questions stay excluded by exact match.
+
+Result: 138 comparison conversations (40 with three schemes, 36 with "fund" in lower case), and the real tool
+resolved every name. Rendered and checked as in v2: the longest conversation is 4,195 tokens, and every reply's
+prompt is a token prefix of its text (75/75). Because the generator draws from one random stream, every other
+conversation was redrawn too: same generator, same seeds, different households.
+
 ## Fairness
 
 - The 84 evaluation questions (`Tests/AIWealthSimulator.Eval/cases.json`) are excluded by exact match, and none
