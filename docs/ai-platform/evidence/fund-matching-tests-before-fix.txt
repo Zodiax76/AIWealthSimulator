@@ -1,0 +1,103 @@
+Test run for F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\bin\Debug\net10.0\AIWealthSimulator.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.12)
+[xUnit.net 00:00:00.16]   Discovering: AIWealthSimulator.Tests
+[xUnit.net 00:00:00.35]   Discovered:  AIWealthSimulator.Tests
+[xUnit.net 00:00:00.40]   Starting:    AIWealthSimulator.Tests
+[xUnit.net 00:00:00.98]     AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C04", names: "Gold fund of fund|Liquid fund", codes: "AIW-GD-FOF1|AIW-LQ-0001") [FAIL]
+[xUnit.net 00:00:00.98]       C04: No fund matches 'Gold fund of fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+[xUnit.net 00:00:00.98]       Stack Trace:
+[xUnit.net 00:00:00.99]         F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs(444,0): at AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(String caseId, String names, String codes)
+[xUnit.net 00:00:00.99]         --- End of stack trace from previous location ---
+  Failed AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C04", names: "Gold fund of fund|Liquid fund", codes: "AIW-GD-FOF1|AIW-LQ-0001") [531 ms]
+  Error Message:
+   C04: No fund matches 'Gold fund of fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+  Stack Trace:
+     at AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(String caseId, String names, String codes) in F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs:line 444
+--- End of stack trace from previous location ---
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C08", names: "Balanced Advantage|Corporate Bond|Liquid", codes: "AIW-HY-BA01|AIW-DT-CB01|AIW-LQ-0001") [323 ms]
+[xUnit.net 00:00:02.17]     AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C06", names: "ELSS fund|Flexi Cap fund", codes: "AIW-EQ-ELSS|AIW-EQ-FC01") [FAIL]
+[xUnit.net 00:00:02.17]       C06: No fund matches 'ELSS fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+[xUnit.net 00:00:02.17]       Stack Trace:
+[xUnit.net 00:00:02.17]         F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs(444,0): at AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(String caseId, String names, String codes)
+[xUnit.net 00:00:02.17]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:02.77]     AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C07", names: "Small Cap fund|Midcap 150 fund", codes: "AIW-EQ-SC01|AIW-EQ-MC01") [FAIL]
+[xUnit.net 00:00:02.77]       C07: No fund matches 'Midcap 150 fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+[xUnit.net 00:00:02.77]       Stack Trace:
+[xUnit.net 00:00:02.77]         F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs(444,0): at AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(String caseId, String names, String codes)
+[xUnit.net 00:00:02.77]         --- End of stack trace from previous location ---
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C01", names: "Flexi Cap fund|Bluechip Index fund", codes: "AIW-EQ-FC01|AIW-EQ-LC01") [291 ms]
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C03", names: "Small Cap fund|Liquid fund", codes: "AIW-EQ-SC01|AIW-LQ-0001") [319 ms]
+  Failed AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C06", names: "ELSS fund|Flexi Cap fund", codes: "AIW-EQ-ELSS|AIW-EQ-FC01") [255 ms]
+  Error Message:
+   C06: No fund matches 'ELSS fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+  Stack Trace:
+     at AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(String caseId, String names, String codes) in F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs:line 444
+--- End of stack trace from previous location ---
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C02", names: "Corporate Bond fund|Gilt fund", codes: "AIW-DT-CB01|AIW-DT-GL01") [308 ms]
+  Failed AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(caseId: "C07", names: "Small Cap fund|Midcap 150 fund", codes: "AIW-EQ-SC01|AIW-EQ-MC01") [288 ms]
+  Error Message:
+   C07: No fund matches 'Midcap 150 fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+  Stack Trace:
+     at AIWealthSimulator.Tests.FundNameMatchingTests.Every_comparison_case_resolves_to_the_right_schemes(String caseId, String names, String codes) in F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs:line 444
+--- End of stack trace from previous location ---
+[xUnit.net 00:00:03.01]     AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "Gold FoF", code: "AIW-GD-FOF1") [FAIL]
+[xUnit.net 00:00:03.01]       No fund matches 'Gold FoF'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+[xUnit.net 00:00:03.01]       Stack Trace:
+[xUnit.net 00:00:03.01]         F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs(460,0): at AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(String name, String code)
+[xUnit.net 00:00:03.01]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:03.44]     AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "the gilt fund", code: "AIW-DT-GL01") [FAIL]
+[xUnit.net 00:00:03.44]       No fund matches 'the gilt fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+[xUnit.net 00:00:03.44]       Stack Trace:
+[xUnit.net 00:00:03.44]         F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs(460,0): at AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(String name, String code)
+[xUnit.net 00:00:03.44]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:03.81]     AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "mid cap fund", code: "AIW-EQ-MC01") [FAIL]
+[xUnit.net 00:00:03.81]       No fund matches 'mid cap fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+[xUnit.net 00:00:03.81]       Stack Trace:
+[xUnit.net 00:00:03.81]         F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs(460,0): at AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(String name, String code)
+[xUnit.net 00:00:03.81]         --- End of stack trace from previous location ---
+  Failed AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "Gold FoF", code: "AIW-GD-FOF1") [236 ms]
+  Error Message:
+   No fund matches 'Gold FoF'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+  Stack Trace:
+     at AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(String name, String code) in F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs:line 460
+--- End of stack trace from previous location ---
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "AIW-DT-SD01", code: "AIW-DT-SD01") [212 ms]
+  Failed AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "the gilt fund", code: "AIW-DT-GL01") [222 ms]
+  Error Message:
+   No fund matches 'the gilt fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+  Stack Trace:
+     at AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(String name, String code) in F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs:line 460
+--- End of stack trace from previous location ---
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "Short Duration Fund - Direct Growth", code: "AIW-DT-SD01") [199 ms]
+  Failed AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "mid cap fund", code: "AIW-EQ-MC01") [164 ms]
+  Error Message:
+   No fund matches 'mid cap fund'. Funds: Corporate Bond Fund - Direct Growth; Gilt Fund - Direct Growth; Short Duration Fund - Direct Growth; Roadstar Motors (Demo); Harbour Bank (Demo); Stonebase Cement (Demo); Purechem Industries (Demo); Tax Saver (ELSS) Fund - Direct Growth; Flexi Cap Fund - Direct Growth; Dailyfresh Consumer (Demo); Buildright Infra (Demo); Safeguard Insurance (Demo); Codewave Technologies (Demo); Bluechip Index Fund - Direct Growth; Swiftmove Logistics (Demo); Ironbridge Steel (Demo); Midcap 150 Index Fund - Direct Growth; Curewell Pharma (Demo); Brightgrid Energy (Demo); Sunfield Renewables (Demo); Cartwheel Retail (Demo); Small Cap Fund - Direct Growth; Skylink Telecom (Demo); Gold ETF Fund of Fund - Direct Growth; Arbitrage Fund - Direct Growth; Balanced Advantage Fund - Direct Growth; Liquid Fund - Direct Growth.
+  Stack Trace:
+     at AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(String name, String code) in F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs:line 460
+--- End of stack trace from previous location ---
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "midcap", code: "AIW-EQ-MC01") [167 ms]
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.Common_aliases_and_exact_names_resolve(name: "Tax Saver", code: "AIW-EQ-ELSS") [179 ms]
+  Passed AIWealthSimulator.Tests.FundNameMatchingTests.An_unknown_name_is_refused_with_the_catalogue [185 ms]
+[xUnit.net 00:00:04.54]     AIWealthSimulator.Tests.FundNameMatchingTests.An_ambiguous_name_is_refused_with_the_candidates_not_guessed [FAIL]
+[xUnit.net 00:00:04.54]       Assert.True() Failure
+[xUnit.net 00:00:04.54]       Expected: True
+[xUnit.net 00:00:04.54]       Actual:   False
+[xUnit.net 00:00:04.54]       Stack Trace:
+[xUnit.net 00:00:04.54]         F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs(469,0): at AIWealthSimulator.Tests.FundNameMatchingTests.An_ambiguous_name_is_refused_with_the_candidates_not_guessed()
+[xUnit.net 00:00:04.54]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:04.55]   Finished:    AIWealthSimulator.Tests
+  Failed AIWealthSimulator.Tests.FundNameMatchingTests.An_ambiguous_name_is_refused_with_the_candidates_not_guessed [202 ms]
+  Error Message:
+   Assert.True() Failure
+Expected: True
+Actual:   False
+  Stack Trace:
+     at AIWealthSimulator.Tests.FundNameMatchingTests.An_ambiguous_name_is_refused_with_the_candidates_not_guessed() in F:\Dhruv\Dhruv\Msc IT\AIWealthSimulator\Tests\AIWealthSimulator.Tests\AdvisorTests.cs:line 469
+--- End of stack trace from previous location ---
+
+Test Run Failed.
+Total tests: 16
+     Passed: 9
+     Failed: 7
+ Total time: 5.2180 Seconds

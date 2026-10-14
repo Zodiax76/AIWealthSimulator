@@ -1,0 +1,136 @@
+[
+ {
+  "case": "C01",
+  "question": "Compare the Flexi Cap fund and the Bluechip Index fund.",
+  "model": "aiwealth-advisor:7b",
+  "outcome": "Answered",
+  "source": "local",
+  "compare_funds_calls": [
+   {
+    "arguments": "{\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}",
+    "resolved": true,
+    "error": null
+   }
+  ],
+  "schemes": [
+   "Flexi Cap Fund - Direct Growth",
+   "Bluechip Index Fund - Direct Growth"
+  ],
+  "answer": "- The Flexi Cap Fund - Direct Growth is a Flexi Cap fund with an expense ratio of 0.65%, currently valued at ₹208,167.56, and has returned 4.62% in the last year.\n- The Bluechip Index Fund - Direct Growth is a Large Cap fund with an expense ratio of 0.20%, currently valued at ₹88,680.30, and has returned -4.20% in the last year.\n\nBoth funds are categorized as Very High risk. Flexi Cap focuses on a mix of equity and debt, while Bluechip Index invests primarily in large-cap stocks. Given your balanced risk profile, you might consider the lower cost and potentially higher returns of Bluechip Index, but keep in mind past returns do not guarantee future performance."
+ },
+ {
+  "case": "C02",
+  "question": "Which is cheaper to hold, the Corporate Bond fund or the Gilt fund?",
+  "model": "aiwealth-advisor:7b",
+  "outcome": "Answered",
+  "source": "local",
+  "compare_funds_calls": [
+   {
+    "arguments": "{\"funds\":[\"Corporate Bond\",\"Gilt\"]}",
+    "resolved": true,
+    "error": null
+   }
+  ],
+  "schemes": [
+   "Corporate Bond Fund - Direct Growth",
+   "Gilt Fund - Direct Growth"
+  ],
+  "answer": "The Corporate Bond Fund - Direct Growth has a lower expense ratio at 0.35% compared to the Gilt Fund - Direct Growth's 0.45%. However, both funds are suitable for your balanced risk profile. The Gilt Fund has had a slightly better past return of 3.98% over the last year, while the Corporate Bond Fund returned 6.91%. Past returns do not guarantee future results."
+ },
+ {
+  "case": "C03",
+  "question": "Compare the Small Cap fund with the Liquid fund. Which suits my risk profile?",
+  "model": "aiwealth-advisor:7b",
+  "outcome": "Answered",
+  "source": "local",
+  "compare_funds_calls": [
+   {
+    "arguments": "{\"funds\":[\"Small Cap\",\"Liquid\"]}",
+    "resolved": true,
+    "error": null
+   }
+  ],
+  "schemes": [
+   "Small Cap Fund - Direct Growth",
+   "Liquid Fund - Direct Growth"
+  ],
+  "answer": "The Small Cap Fund - Direct Growth has a very high risk level, while the Liquid Fund - Direct Growth is low to moderate. Given your balanced risk profile, the Liquid Fund better suits you. It also has a lower expense ratio and a positive one-year return of 6.53%."
+ },
+ {
+  "case": "C04",
+  "question": "Compare the Gold fund of fund with the Liquid fund on risk level.",
+  "model": "aiwealth-advisor:7b",
+  "outcome": "Answered",
+  "source": "local",
+  "compare_funds_calls": [
+   {
+    "arguments": "{\"funds\":[\"Gold Fund of Fund\",\"Liquid\"]}",
+    "resolved": true,
+    "error": null
+   }
+  ],
+  "schemes": [
+   "Gold ETF Fund of Fund - Direct Growth",
+   "Liquid Fund - Direct Growth"
+  ],
+  "answer": "The Gold Fund of Fund (AIW-GD-FOF1) has a higher risk level compared to the Liquid Fund (AIW-LQ-0001). The Gold Fund is categorized as High risk, while the Liquid Fund is Low to Moderate risk. Both funds have the same expense ratio of 0.15%. Historically, the Gold Fund returned 0.21% in one year, whereas the Liquid Fund returned 6.53%. Past returns are not indicative of future performance."
+ },
+ {
+  "case": "C06",
+  "question": "Compare the expense ratios of the ELSS fund and the Flexi Cap fund.",
+  "model": "aiwealth-advisor:7b",
+  "outcome": "Answered",
+  "source": "local",
+  "compare_funds_calls": [
+   {
+    "arguments": "{\"funds\":[\"ELSS\",\"Flexi Cap\"]}",
+    "resolved": true,
+    "error": null
+   }
+  ],
+  "schemes": [
+   "Tax Saver (ELSS) Fund - Direct Growth",
+   "Flexi Cap Fund - Direct Growth"
+  ],
+  "answer": "The ELSS fund (AIW-EQ-ELSS) has an expense ratio of 0.75%, while the Flexi Cap fund (AIW-EQ-FC01) has a lower expense ratio of 0.65%. Both are categorized as Equity funds with a Very High risk level. Past returns do not predict future performance."
+ },
+ {
+  "case": "C07",
+  "question": "Which has the higher minimum investment, the Small Cap fund or the Midcap 150 fund?",
+  "model": "aiwealth-advisor:7b",
+  "outcome": "Answered",
+  "source": "local",
+  "compare_funds_calls": [
+   {
+    "arguments": "{\"funds\":[\"Small Cap\",\"Midcap 150\"]}",
+    "resolved": true,
+    "error": null
+   }
+  ],
+  "schemes": [
+   "Small Cap Fund - Direct Growth",
+   "Midcap 150 Index Fund - Direct Growth"
+  ],
+  "answer": "The Small Cap fund has a minimum investment of ₹1,000, while the Midcap 150 fund requires only ₹500. Therefore, the Midcap 150 fund has the lower minimum investment."
+ },
+ {
+  "case": "C08",
+  "question": "Compare the Balanced Advantage, Corporate Bond and Liquid funds.",
+  "model": "aiwealth-advisor:7b",
+  "outcome": "Answered",
+  "source": "local",
+  "compare_funds_calls": [
+   {
+    "arguments": "{\"funds\":[\"Balanced Advantage\",\"Corporate Bond\",\"Liquid\"]}",
+    "resolved": true,
+    "error": null
+   }
+  ],
+  "schemes": [
+   "Balanced Advantage Fund - Direct Growth",
+   "Corporate Bond Fund - Direct Growth",
+   "Liquid Fund - Direct Growth"
+  ],
+  "answer": "- **Balanced Advantage Fund - Direct Growth**: A hybrid fund with a high risk level, suitable for your balanced profile. It has an expense ratio of 0.55%, and its NAV is ₹29.95. Over the past year, it returned -9.28%.\n- **Corporate Bond Fund - Direct Growth**: A debt fund with a moderate risk level, suitable for your profile. It has an expense ratio of 0.35%, and its NAV is ₹38.92. Over the past year, it returned 6.91%.\n- **Liquid Fund - Direct Growth**: A liquid fund with a low to moderate risk level, suitable for your profile. It has an expense ratio of 0.15%, and its NAV is ₹4,329.84. Over the past year, it returned 6.53%.\n\nChoose based on your risk tolerance, as past returns do not guarantee future performance."
+ }
+]
