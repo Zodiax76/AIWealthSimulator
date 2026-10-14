@@ -21,6 +21,8 @@ public class AiLabOverviewViewModel
     public string EmbeddingModel { get; set; } = "";
     public string ChatModel { get; set; } = "";
     public string? TutorModel { get; set; }
+    public string? SocraticModel { get; set; }
+    public bool? SocraticAvailable { get; set; }
     public double MinSimilarity { get; set; }
 }
 
@@ -107,4 +109,5 @@ public class AiLabModelsViewModel
     public string ChatModel { get; set; } = "";
     public string EmbeddingModel { get; set; } = "";
     public string? TutorModel { get; set; }
+    public string? SocraticModel { get; set; }
 }

@@ -969,9 +969,15 @@ public sealed class AIService(
         if (needsModel) c.Notes.Add("A quiz or a guiding question needs the language model; Ask mode still quotes the passages.");
     }
 
-    /// <summary>The tutor model when it's configured and installed, otherwise the main model (with a note saying so).</summary>
+    /// <summary>The model for a learning-assistant request: for Socratic tutoring the Socratic model when one is set and
+    /// installed; otherwise the tutor model when it's set and installed; otherwise the main model. Each fallback is noted.</summary>
     private async Task<string> TutorModelAsync(AiRequestContext c, CancellationToken ct)
     {
+        if (c.Route == AiRoutes.Socratic && !string.IsNullOrWhiteSpace(_o.SocraticModel))
+        {
+            if (await model.IsModelAvailableAsync(_o.SocraticModel, ct)) return _o.SocraticModel;
+            c.Notes.Add($"The Socratic model {_o.SocraticModel} isn't installed, so the tutor model answered.");
+        }
         if (string.IsNullOrWhiteSpace(_o.TutorModel)) return _o.Model;
         if (await model.IsModelAvailableAsync(_o.TutorModel, ct)) return _o.TutorModel;
         c.Notes.Add($"The tutor model {_o.TutorModel} isn't installed, so {_o.Model} answered.");
@@ -1076,8 +1082,8 @@ public sealed class AIService(
 
                 if (reply.ToolCalls.Count == 0)
                 {
-                    var answer = reply.Content.Trim();
-                    c.Answer = answer.Length > 0 ? answer : "AIWealth Advisor returned an empty answer. Try asking again.";
+                    // An empty reply stays empty: the OutputSchema hook blocks it and the fallback answers from the rules.
+                    c.Answer = reply.Content.Trim();
                     return;
                 }
 

@@ -28,6 +28,11 @@
                 <li class="d-flex justify-content-between"><span><i class="bi bi-vector-pen"></i> Embeddings <code>@Model.EmbeddingModel</code></span><span class="pill @(Model.EmbedderAvailable ? "good" : "muted")">@(Model.EmbedderAvailable ? "Serving" : "Not running")</span></li>
                 <li class="d-flex justify-content-between"><span><i class="bi bi-mortarboard"></i> Tutor <code>@(Model.TutorModel ?? "not set")</code></span>
                     <span class="pill @(Model.TutorAvailable == true ? "good" : "muted")">@(Model.TutorAvailable switch { true => "Serving", false => "Not installed", null => "Uses the copilot model" })</span></li>
+                @if (Model.SocraticModel is { Length: > 0 } socratic)
+                {
+                    <li class="d-flex justify-content-between"><span><i class="bi bi-signpost-split"></i> Socratic tutoring <code>@socratic</code></span>
+                        <span class="pill @(Model.SocraticAvailable == true ? "good" : "muted")">@(Model.SocraticAvailable == true ? "Serving" : "Not installed")</span></li>
+                }
             </ul>
             <p class="small text-muted-2 mt-3 mb-0">When a model isn't running, the copilot answers from the simulator's rules and the learning assistant quotes the best passages word for word, so nothing unchecked is shown.</p>
         </section>

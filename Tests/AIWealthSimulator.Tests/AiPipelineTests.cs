@@ -213,6 +213,19 @@ public class AiPipelineTests
 
     // ---------------- post-generation validation ----------------
 
+    // The retrained 3B returned nothing on 7 of 84 evaluation questions (a tool call Ollama's parser dropped).
+    [Fact]
+    public async Task An_empty_reply_from_the_model_is_caught_and_the_rules_answer_instead()
+    {
+        _model.Replies.Enqueue(ScriptedChatModel.Text("   "));
+
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "How much is my portfolio worth?", [], caller: Me);
+
+        Assert.Equal((AiOutcomes.Fallback, "rules"), (reply.Outcome, reply.Source));
+        Assert.DoesNotContain("empty answer", reply.Text);
+        Assert.Contains("OutputSchema:Blocked", Stages(await TraceAsync(reply.TraceId)));
+    }
+
     [Fact]
     public async Task An_answer_that_repeats_a_PAN_or_promises_returns_is_withheld_and_the_rules_answer_instead()
     {
@@ -374,6 +387,36 @@ public class AiPipelineTests
         Assert.Equal(TutorPrompts.Socratic, request[0].Content);
         Assert.EndsWith("Learner: I think an exit load is a yearly fee", request[1].Content);
         Assert.NotEmpty(reply.Citations!);                                // the passages the question leads towards
+    }
+
+    // The fine-tuned tutor tutored worse than its base model (Socratic 72.7% → 50.0% on the held-out set), so Socratic
+    // mode can be served by a different model while quizzes and cited answers keep the tutor.
+    [Fact]
+    public async Task Socratic_mode_can_use_its_own_model_while_quizzes_keep_the_tutor()
+    {
+        _model.Installed.UnionWith(["aiwealth-tutor:3b-ft", "qwen2.5:3b"]);
+        var options = new LocalAiOptions { Model = "aiwealth-advisor:3b", TutorModel = "aiwealth-tutor:3b-ft", SocraticModel = "qwen2.5:3b" };
+        _model.Replies.Enqueue(ScriptedChatModel.Text("Good start. What does the passage say happens if units are redeemed within a set period?"));
+        _model.Replies.Enqueue(Quiz("A fee charged when units are redeemed within a set period"));
+
+        var tutor = await Sut(options: options).LearnAsync(_client.ClientId, _client.UserId, "I think an exit load is a yearly fee", [], caller: Me, mode: LearnModes.Socratic);
+        var quiz = await Sut(options: options).LearnAsync(_client.ClientId, _client.UserId, "exit load", [], caller: Me, mode: LearnModes.Quiz);
+
+        Assert.Equal(("qwen2.5:3b", AiOutcomes.Answered), (tutor.Model, tutor.Outcome));
+        Assert.Equal(("aiwealth-tutor:3b-ft", AiOutcomes.Answered), (quiz.Model, quiz.Outcome));
+    }
+
+    [Fact]
+    public async Task A_socratic_model_that_isnt_installed_falls_back_to_the_tutor_and_says_so()
+    {
+        _model.Installed.Add("aiwealth-tutor:3b-ft");
+        _model.Replies.Enqueue(ScriptedChatModel.Text("Good start. What does the passage say happens if units are redeemed within a set period?"));
+
+        var reply = await Sut(options: new LocalAiOptions { Model = "aiwealth-advisor:3b", TutorModel = "aiwealth-tutor:3b-ft", SocraticModel = "qwen2.5:3b" })
+            .LearnAsync(_client.ClientId, _client.UserId, "I think an exit load is a yearly fee", [], caller: Me, mode: LearnModes.Socratic);
+
+        Assert.Equal("aiwealth-tutor:3b-ft", reply.Model);
+        Assert.Contains(reply.Notes!, n => n.Contains("qwen2.5:3b isn't installed"));
     }
 
     [Theory]

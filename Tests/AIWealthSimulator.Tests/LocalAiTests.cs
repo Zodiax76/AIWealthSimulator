@@ -18,6 +18,11 @@ public sealed class ScriptedChatModel : IChatModel
     public Exception? Throws { get; set; }
     public ChatModelReply? Repeat { get; set; }
     public string ModelName => "aiwealth-advisor:3b";
+    /// <summary>Other models this fake Ollama has installed (the main model always is, when <see cref="Available"/>).</summary>
+    public HashSet<string> Installed { get; } = [];
+
+    public Task<bool> IsModelAvailableAsync(string model, CancellationToken ct = default) =>
+        Task.FromResult(Available && (model == ModelName || Installed.Contains(model)));
 
     public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(Available);
 
@@ -273,11 +278,14 @@ public class LocalAIServiceTests
     }
 
     [Fact]
-    public async Task An_empty_answer_says_so()
+    public async Task An_empty_answer_is_replaced_by_the_rules_answer()
     {
         _model.Replies.Enqueue(ScriptedChatModel.Text("   "));
 
-        Assert.Contains("empty answer", (await Sut().AskAsync(_client.ClientId, _client.UserId, "How is my portfolio doing?", [])).Text);
+        var reply = await Sut().AskAsync(_client.ClientId, _client.UserId, "How is my portfolio doing?", []);
+
+        Assert.Equal("rules", reply.Source);
+        Assert.False(string.IsNullOrWhiteSpace(reply.Text));
     }
 
     [Fact]

@@ -1,0 +1,38 @@
+[
+ [
+  "Learn",
+  "aiwealth-tutor:3b-ft3",
+  "Answered",
+  "knowledge",
+  "An exit load is a fee some schemes charge when units are redeemed within a set period, for example 1% within one year for many equity funds ",
+  false,
+  1
+ ],
+ [
+  "Learn",
+  "aiwealth-tutor:3b-ft3",
+  "Answered",
+  "quiz",
+  "Why does a fund deduct an exit load from a redemption amount? - A. Because it is a tax deduction - B. To penalise investors who redeem units",
+  true,
+  1
+ ],
+ [
+  "Learn",
+  "aiwealth-tutor:3b-ft3",
+  "Answered",
+  "socratic",
+  "Not quite yearly. How long does the passage say the set period for an exit load usually covers?",
+  false,
+  1
+ ],
+ [
+  "Ask",
+  "aiwealth-advisor:7b",
+  "Answered",
+  "portfolio",
+  "Your portfolio is currently worth ₹5.69 L as of 14 October 2026. This includes ₹45,800 in unrealised gains and ₹621 in realised gains from r",
+  false,
+  0
+ ]
+]

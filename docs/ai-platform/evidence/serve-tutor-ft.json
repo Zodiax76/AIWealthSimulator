@@ -1,0 +1,38 @@
+[
+ [
+  "Learn",
+  "aiwealth-tutor:3b-ft",
+  "Answered",
+  "knowledge",
+  "An exit load is a fee some schemes charge when units are redeemed within a set period, such as 1% within one year for many equity funds [S1]",
+  false,
+  1
+ ],
+ [
+  "Learn",
+  "aiwealth-tutor:3b-ft",
+  "Answered",
+  "quiz",
+  "How is an exit load applied in the simulator? - A. It deducts from the redemption amount - B. It is charged on top of the redemption amount ",
+  true,
+  1
+ ],
+ [
+  "Learn",
+  "qwen2.5:3b",
+  "Answered",
+  "socratic",
+  "Is it correct to say that an exit load is charged annually, or does it vary based on the time frame?",
+  false,
+  1
+ ],
+ [
+  "Ask",
+  "aiwealth-advisor:7b",
+  "Answered",
+  "portfolio",
+  "Your portfolio is currently worth ₹5.69 L as of 14 October 2026. This includes ₹45,800 in unrealised gains and ₹621 in realised gains from r",
+  false,
+  0
+ ]
+]
