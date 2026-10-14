@@ -61,6 +61,8 @@ def main() -> int:
         "composed_from": {"base": manifest.get("version", a.base.name), "added_rows": len(new), "marker": a.marker,
                           "valid_and_test": "the base's files, byte for byte"},
         "train_tasks": tasks,
+        # The trainer reports these as the run's dataset counts (run.json), so they must describe this dataset.
+        "counts": {**manifest.get("counts", {}), "train": {**tasks, "total": len(train)}},
         "sha256": {s: hashlib.sha256((a.out / f"{s}.jsonl").read_bytes()).hexdigest()
                    for s in ("train", "valid", "test")},
     })

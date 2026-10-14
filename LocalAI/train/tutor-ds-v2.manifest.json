@@ -38,14 +38,13 @@
   ],
   "counts": {
     "train": {
-      "abstain": 195,
       "qa": 374,
-      "quiz": 115,
       "risk": 120,
-      "socratic": 80,
+      "quiz": 115,
+      "socratic": 240,
+      "abstain": 195,
       "structured": 40,
-      "total": 924,
-      "sha256": "6eb3008b5be54738897b881a9bb59580b0597b4d545af4f0e8dee200bd9d0ea7"
+      "total": 1084
     },
     "valid": {
       "abstain": 18,
