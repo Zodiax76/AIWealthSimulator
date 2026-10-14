@@ -25,10 +25,15 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         return root;
     });
 
-    /// <summary>Tutor evaluation reports for a base and a fine-tuned model, beside the repository's real reports.</summary>
+    /// <summary>The lab's reports: a copy of the repository's real RAG reports, and tutor evaluations of an older base
+    /// model, a newer base model and a fine-tuned one. The real tutor reports are left out, so the test doesn't depend on
+    /// which models have been evaluated.</summary>
     private static readonly Lazy<string> LabReports = new(() =>
     {
         var folder = LabFixtures.NewRoot();
+        foreach (var rag in Directory.GetFiles(Path.Combine(Path.GetDirectoryName(RagCorpus.RepositoryKnowledgeBase)!, "docs", "ai-eval"), "rag-*.json"))
+            File.Copy(rag, Path.Combine(folder, Path.GetFileName(rag)));
+        LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-old", qa: 10, quiz: 10, finished: "2026-10-12T20:00:00+05:30");
         LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-base", qa: 40, quiz: 25);
         LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-ft", qa: 80, quiz: 75);
         return folder;
@@ -37,7 +42,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("AiLab:RunFolders:0", LabRuns.Value);
-        builder.UseSetting("AiLab:ExtraReportFolders:0", LabReports.Value);
+        builder.UseSetting("AiLab:ReportsFolder", LabReports.Value);
         builder.UseEnvironment("Development");
         builder.UseSetting("Data:Mode", "Demo");
         builder.UseSetting("Hosting:LocalOnly", "true");
@@ -817,7 +822,8 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Contains("Hybrid + MMR", evaluations);
         Assert.Contains("Fine-tuned tutor", evaluations);                  // base and fine-tuned, task by task
         Assert.Matches(@"aiwealth-tutor:0\.5b-base[\s\S]*aiwealth-tutor:0\.5b-ft", evaluations);
-        Assert.Contains("+40.0", evaluations);                             // qa: 80% against 40%
+        Assert.Contains("+40.0", evaluations);                             // qa: 80% against the newest base's 40%
+        Assert.DoesNotContain("+70.0", evaluations);                       // not against the older base's 10%
         Assert.Contains("risk-mlp/mlp-test-1", models);
     }
 

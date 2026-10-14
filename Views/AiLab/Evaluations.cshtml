@@ -91,7 +91,7 @@ else
     string[] order = ["qa", "abstain", "quiz", "socratic", "structured", "risk"];
     var tasks = evals.SelectMany(e => (e.Report["summary"] as JsonObject ?? []).Where(kv => kv.Value is JsonObject).Select(kv => kv.Key))
         .Distinct().OrderBy(t => Array.IndexOf(order, t) is var i && i < 0 ? 99 : i).ToList();
-    var compare = evals.Count == 2;
+    var compare = Model.Compare;
     double? Pass(JsonObject report, string? task) => task is null ? (double?)report["summary"]?["overall_pass_percent"] : (double?)report["summary"]?[task]?["pass_percent"];
     string Delta(double? a, double? b) => a is { } x && b is { } y ? (y - x).ToString("+0.0;-0.0;0.0") : "";
     <section class="panel mt-3" aria-labelledby="tutorTitle">
@@ -100,7 +100,7 @@ else
             <table class="table table-app">
                 <thead><tr><th>Task</th>
                     @foreach (var e in evals) { <th class="num"><code>@e.Run.ModelName</code></th> }
-                    @if (compare) { <th class="num">Change (points)</th> }
+                    @if (compare is { } h) { <th class="num">Change (points)<br /><span class="small fw-normal text-muted-2">@evals[h.FineTuned].Run.ModelName against @evals[h.Base].Run.ModelName</span></th> }
                 </tr></thead>
                 <tbody>
                     @foreach (var t in tasks.Cast<string?>().Append(null))
@@ -111,7 +111,7 @@ else
                                 var n = t is null ? e.Report["examples"] : e.Report["summary"]?[t]?["n"];
                                 <td class="num">@(Pass(e.Report, t)?.ToString("0.0") ?? "–")% <span class="text-muted-2 small">of @n</span></td>
                             }
-                            @if (compare) { <td class="num">@Delta(Pass(evals[0].Report, t), Pass(evals[1].Report, t))</td> }
+                            @if (compare is { } p) { <td class="num">@Delta(Pass(evals[p.Base].Report, t), Pass(evals[p.FineTuned].Report, t))</td> }
                         </tr>
                     }
                 </tbody>
