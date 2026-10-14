@@ -73,14 +73,14 @@ public static class LabFixtures
     }
 
     /// <summary>A LoRA run in train_lora.py's shape: train loss every step, validation every second step.</summary>
-    public static string LoraRun(string root, string runId = "lora-test-1", string status = "running", int steps = 4)
+    public static string LoraRun(string root, string runId = "lora-test-1", string status = "running", int steps = 4, string kind = "LoRA", string? notes = null)
     {
         var dir = Path.Combine(root, runId);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "run.json"), JsonSerializer.Serialize(new
         {
-            run_id = runId, kind = "LoRA", status, started_at = "2026-10-13T10:00:00+00:00", base_model = "Qwen2.5-0.5B-Instruct",
-            last_step = steps, best_valid_loss = 0.5, parameters = new { trainable = 8798208, total = 502830976 },
+            run_id = runId, kind, status, started_at = "2026-10-13T10:00:00+00:00", base_model = "Qwen2.5-0.5B-Instruct",
+            last_step = steps, best_valid_loss = 0.5, parameters = new { trainable = 8798208, total = 502830976 }, notes,
         }));
         File.WriteAllLines(Path.Combine(dir, "metrics.jsonl"), Enumerable.Range(1, steps).SelectMany(s =>
             new[] { JsonSerializer.Serialize(new { step = s, epoch = s / 10.0, split = "train", loss = 1.0 / s, lr = 0.0002 }) }
@@ -88,8 +88,48 @@ public static class LabFixtures
         return dir;
     }
 
-    public static ArtifactSync Sync(IAiLabRepository repo, string runsRoot, string reportsFolder) =>
-        new(repo, new ArtifactSyncState(), Options.Create(new AiLabOptions { RunFolders = [runsRoot], ReportsFolder = reportsFolder }),
+    /// <summary>A tutor evaluation report in the shape the fine-tuning evaluation writes (Eval --tutor-eval).</summary>
+    public static string TutorReport(string folder, string model, double qa, double quiz, string finished = "2026-10-13T20:00:00+05:30")
+    {
+        var file = Path.Combine(folder, $"tutor-{model.Replace(':', '-')}.json");
+        File.WriteAllText(file, JsonSerializer.Serialize(new
+        {
+            kind = "tutor-eval", model, dataset = "tutor-ds-v1", split = "test", started = "2026-10-13T19:30:00+05:30", finished, examples = 4,
+            summary = new Dictionary<string, object>
+            {
+                ["qa"] = new { n = 2, pass_percent = qa, median_seconds = 3.5, accepted_percent = qa },
+                ["quiz"] = new { n = 2, pass_percent = quiz, median_seconds = 6.1, valid_json_percent = 100.0 },
+                ["overall_pass_percent"] = (qa + quiz) / 2, ["median_seconds"] = 4.2,
+            },
+            results = new[] { new { id = "qa-1", task = "qa", pass = qa > 0, why = "", seconds = 3.5, reply = "…", reference = "…" } },
+        }));
+        return file;
+    }
+
+    /// <summary>An exported model as export_model.py records it: a base folder, and for a fine-tuned model an adapter and a
+    /// merged folder, then the GGUF and the Ollama model.</summary>
+    public static string Export(string modelsRoot, string name, bool fineTuned)
+    {
+        var dir = Path.Combine(modelsRoot, name.Replace(':', '_'));
+        var baseDir = Path.Combine(modelsRoot, "..", "Qwen2.5-0.5B-Instruct");
+        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(baseDir);
+        File.WriteAllText(Path.Combine(baseDir, "LICENSE"), "                                 Apache License\n                           Version 2.0, January 2004");
+        var adapter = Path.Combine(dir, "..", "adapter-" + name.Replace(':', '_'));
+        if (fineTuned) { Directory.CreateDirectory(adapter); File.WriteAllText(Path.Combine(adapter, "adapter_model.safetensors"), "weights"); }
+        File.WriteAllText(Path.Combine(dir, "export.json"), JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["name"] = name, ["created_at"] = "2026-10-13T19:00:00+00:00", ["base"] = Path.GetFullPath(baseDir),
+            ["adapter"] = fineTuned ? Path.GetFullPath(adapter) : null, ["quantize"] = "q8_0",
+            ["merged"] = fineTuned ? Path.Combine(dir, "merged") : null,
+            ["gguf"] = new { path = Path.Combine(dir, "m-f16.gguf"), bytes = 994_156_544L, sha256 = new string('a', 64), llama_cpp_commit = "abc1234" },
+            ["ollama"] = new { host = "127.0.0.1:11535", model = name, modelfile = Path.Combine(dir, "Modelfile") },
+        }));
+        return dir;
+    }
+
+    public static ArtifactSync Sync(IAiLabRepository repo, string runsRoot, string reportsFolder, string? modelsRoot = null) =>
+        new(repo, new ArtifactSyncState(), Options.Create(new AiLabOptions { RunFolders = [runsRoot], ReportsFolder = reportsFolder, ModelFolders = modelsRoot is null ? [] : [modelsRoot] }),
             new HostingEnvironment { ContentRootPath = Path.GetTempPath() }, NullLogger<ArtifactSync>.Instance);
 }
 
@@ -192,6 +232,54 @@ public class ArtifactSyncTests
         Assert.Equal(("rag-v1", new DateTime(2026, 10, 13, 8, 34, 11)), (run.DatasetVersion, run.CreatedAt));
         Assert.Contains("0.65", run.ConfigJson);
     }
+
+    [Fact]
+    public async Task An_exported_model_is_recorded_as_a_chain_from_the_base_model_to_the_served_ollama_model()
+    {
+        var store = new DemoDataStore();
+        var models = Path.Combine(LabFixtures.NewRoot(), "models");
+        LabFixtures.Export(models, "aiwealth-tutor:0.5b-base", fineTuned: false);
+        LabFixtures.Export(models, "aiwealth-tutor:0.5b-ft", fineTuned: true);
+
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), "none", models).SyncAsync();
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), "none", models).SyncAsync();      // again: upserted, not duplicated
+        var all = await store.GetModelVersionsAsync();
+        ModelVersionRecord Named(string n) => all.Single(m => m.Name == n);
+
+        Assert.Equal(7, all.Count);                     // one shared base; GGUF → Ollama for the base export; adapter → merged → GGUF → Ollama for the fine-tuned one
+        var baseModel = Named("base/Qwen2.5-0.5B-Instruct");
+        Assert.Equal((ModelKinds.BaseModel, "Apache-2.0"), (baseModel.Kind, baseModel.Licence));
+        var adapter = Named("aiwealth-tutor:0.5b-ft/adapter");
+        var merged = Named("aiwealth-tutor:0.5b-ft/merged");
+        var gguf = Named("aiwealth-tutor:0.5b-ft/gguf");
+        var served = Named("aiwealth-tutor:0.5b-ft");
+        Assert.Equal((ModelKinds.LoraAdapter, baseModel.ModelVersionId), (adapter.Kind, adapter.ParentId));
+        Assert.Equal(64, adapter.Sha256!.Length);       // the adapter weights' own hash
+        Assert.Equal((ModelKinds.MergedModel, adapter.ModelVersionId), (merged.Kind, merged.ParentId));
+        Assert.Equal((ModelKinds.Gguf, merged.ModelVersionId, 994_156_544L), (gguf.Kind, gguf.ParentId, gguf.SizeBytes!.Value));
+        Assert.Contains("abc1234", gguf.Notes);
+        Assert.Equal((ModelKinds.OllamaModel, gguf.ModelVersionId), (served.Kind, served.ParentId));
+        Assert.Equal(Named("aiwealth-tutor:0.5b-base/gguf").ModelVersionId, Named("aiwealth-tutor:0.5b-base").ParentId);
+        Assert.Equal(baseModel.ModelVersionId, Named("aiwealth-tutor:0.5b-base/gguf").ParentId);
+    }
+
+    [Fact]
+    public async Task Tutor_evaluation_reports_are_stored_once_per_model_as_model_evaluations()
+    {
+        var store = new DemoDataStore();
+        var reports = LabFixtures.NewRoot();
+        LabFixtures.TutorReport(reports, "aiwealth-tutor:0.5b-base", qa: 40, quiz: 25);
+        LabFixtures.TutorReport(reports, "aiwealth-tutor:0.5b-ft", qa: 80, quiz: 75);
+
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), reports).SyncAsync();
+        await LabFixtures.Sync(store, LabFixtures.NewRoot(), reports).SyncAsync();     // the same files again
+
+        var runs = await store.GetModelEvalRunsAsync();
+        Assert.Equal(["aiwealth-tutor:0.5b-base", "aiwealth-tutor:0.5b-ft"], runs.Select(r => r.ModelName).Order());
+        Assert.All(runs, r => Assert.Equal(("tutor-ds-v1", new DateTime(2026, 10, 13, 14, 30, 0)), (r.DatasetVersion, r.CreatedAt)));
+        Assert.EndsWith("tutor-aiwealth-tutor-0.5b-ft.json", runs.Single(r => r.ModelName.EndsWith("-ft")).ReportPath);
+        Assert.Contains("\"overall_pass_percent\":77.5", runs.Single(r => r.ModelName.EndsWith("-ft")).MetricsJson);
+    }
 }
 
 /// <summary>The lab records on the demo store and on SQL Server.</summary>
@@ -233,6 +321,21 @@ public abstract class AiLabContract
         Assert.True(await repo.AddRagEvalRunAsync(run));
         Assert.False(await repo.AddRagEvalRunAsync(new RagEvalRecord { DatasetVersion = "rag-test", ConfigJson = "{}", MetricsJson = "{}", ModelName = "m", CreatedAt = at }));
         Assert.Single(await repo.GetRagEvalRunsAsync(), r => r.DatasetVersion == "rag-test" && r.CreatedAt == at);
+    }
+
+    [SkippableFact]
+    public async Task A_model_evaluation_is_stored_once_per_model_dataset_and_time()
+    {
+        SkipIfUnavailable();
+        var repo = NewRepository();
+        var at = new DateTime(2026, 10, 13, 12, 0, 0).AddSeconds(Random.Shared.Next(100_000));
+        var model = "test-tutor-" + Guid.NewGuid().ToString("N")[..8];
+        ModelEvalRecord Eval() => new() { ModelName = model, DatasetVersion = "tutor-test", MetricsJson = """{"summary":{}}""", ReportPath = "x.json", CreatedAt = at };
+
+        Assert.True(await repo.AddModelEvalRunAsync(Eval()));
+        Assert.False(await repo.AddModelEvalRunAsync(Eval()));
+        var back = Assert.Single(await repo.GetModelEvalRunsAsync(), r => r.ModelName == model);
+        Assert.Equal(("tutor-test", at, "x.json"), (back.DatasetVersion, back.CreatedAt, back.ReportPath));
     }
 }
 

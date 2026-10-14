@@ -163,7 +163,21 @@ public class AiLabController(IKnowledgeRepository knowledge, IDocumentIngestion 
         await sync.SyncAsync(ct);
         var runs = await lab.GetRagEvalRunsAsync(ct);
         var selected = id is { } i ? runs.FirstOrDefault(r => r.EvalRunId == i) : runs.FirstOrDefault();
-        return View(new AiLabEvaluationsViewModel { Runs = runs, Selected = selected, Report = selected is null ? null : JsonNode.Parse(selected.MetricsJson) as JsonObject });
+        var tutor = (await lab.GetModelEvalRunsAsync(ct))
+            .GroupBy(r => r.ModelName).Select(g => g.First())                       // newest first, so the latest of each model
+            .Select(r => (Run: r, Report: JsonNode.Parse(r.MetricsJson) as JsonObject))
+            .Where(x => x.Report is not null && (string?)x.Report["kind"] == "tutor-eval")
+            .OrderBy(x => x.Run.ModelName.Contains("-ft", StringComparison.Ordinal)).ThenBy(x => x.Run.ModelName)
+            .Select(x => (x.Run, x.Report!)).ToList();
+        static bool FineTuned(ModelEvalRecord r) => r.ModelName.Contains("-ft", StringComparison.Ordinal);
+        var ft = tutor.Select((e, i) => (e.Run, i)).Where(x => FineTuned(x.Run)).OrderByDescending(x => x.Run.CreatedAt).FirstOrDefault();
+        var bas = ft.Run is null ? default : tutor.Select((e, i) => (e.Run, i))
+            .Where(x => !FineTuned(x.Run) && x.Run.DatasetVersion == ft.Run.DatasetVersion).OrderByDescending(x => x.Run.CreatedAt).FirstOrDefault();
+        return View(new AiLabEvaluationsViewModel
+        {
+            Runs = runs, Selected = selected, Report = selected is null ? null : JsonNode.Parse(selected.MetricsJson) as JsonObject, TutorEvals = tutor,
+            Compare = ft.Run is not null && bas.Run is not null ? (bas.i, ft.i) : null,
+        });
     }
 
     // ---------------- models and serving ----------------

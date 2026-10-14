@@ -21,7 +21,7 @@ It shares nothing with any other Ollama installation, such as the netsentry proj
 
 | Command | What it does |
 |---|---|
-| `.\LocalAI\setup-ai.ps1` | One-time setup. Downloads the Qwen 2.5 base models (about 6.6 GB) into `LocalAI\models\` and builds both AIWealth Advisor models from `Modelfile.3b` and `Modelfile.7b`. `-SkipSevenB` sets up only the 3B model. |
+| `.\LocalAI\setup-ai.ps1` | One-time setup. Downloads the Qwen 2.5 base models (about 6.6 GB) and the `nomic-embed-text` embedding model for the knowledge base (about 270 MB) into `LocalAI\models\`, and builds both AIWealth Advisor models from `Modelfile.3b` and `Modelfile.7b`. `-SkipSevenB` sets up only the 3B model. |
 | `.\LocalAI\start-ai.ps1` | Starts AIWealth Advisor in the background. Safe to run twice. `dist\AIWealthSimulator.exe` does this for you, with the same settings, and stops it again when you close it. |
 | `.\LocalAI\stop-ai.ps1` | Stops it. |
 | `.\LocalAI\ai.ps1 <command>` | Runs an Ollama command against this instance only, for example `.\LocalAI\ai.ps1 list` or `.\LocalAI\ai.ps1 ps`. |

@@ -15,4 +15,9 @@ foreach ($b in $builds) {
     & $AiExe create $b.Name -f (Join-Path $AiRoot $b.File)
     if ($LASTEXITCODE -ne 0) { throw "Build of $($b.Name) failed." }
 }
+
+# The knowledge base's embedding model (Rag:EmbeddingModel, about 270 MB). Without it, retrieval falls back to BM25 only.
+Write-Host "Downloading the embedding model nomic-embed-text ..."
+& $AiExe pull nomic-embed-text
+if ($LASTEXITCODE -ne 0) { throw "Download of nomic-embed-text failed." }
 & $AiExe list

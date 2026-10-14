@@ -92,6 +92,11 @@ public class AiLabEvaluationsViewModel
     public List<RagEvalRecord> Runs { get; set; } = [];
     public RagEvalRecord? Selected { get; set; }
     public JsonObject? Report { get; set; }
+    /// <summary>The latest tutor evaluation of each model, base models first, each with its parsed report.</summary>
+    public List<(ModelEvalRecord Run, JsonObject Report)> TutorEvals { get; set; } = [];
+    /// <summary>The comparison shown: the newest fine-tuned evaluation (a model name with "-ft") and the newest evaluation
+    /// of a base model on the same dataset, as indexes into <see cref="TutorEvals"/>; null when there isn't such a pair.</summary>
+    public (int Base, int FineTuned)? Compare { get; set; }
 }
 
 public class AiLabModelsViewModel

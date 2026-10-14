@@ -10,7 +10,7 @@
     <div>
         <p class="eyebrow mb-1">AI Laboratory</p>
         <h1 class="page-title mb-0">Evaluations</h1>
-        <p class="lead">RAG evaluation runs on a versioned question set: retrieval quality per search method, the evidence floor tuned on a dev split, and, when a model was run, how many answers passed citation checks.</p>
+        <p class="lead">RAG evaluation runs on a versioned question set: retrieval quality per search method, the evidence floor tuned on a dev split, and, when a model was run, how many answers passed citation checks. Below them, the fine-tuned tutor against its base model on the tutor dataset's held-out split.</p>
     </div>
 </div>
 <partial name="_AiLabNav" model='"evaluations"' />
@@ -82,4 +82,41 @@ else
             </section>
         }
     }
+}
+
+@if (Model.TutorEvals.Count > 0)
+{
+    // The fine-tuning evaluation: each model on the tutor dataset's held-out split, scored by the app's own checks.
+    var evals = Model.TutorEvals;
+    string[] order = ["qa", "abstain", "quiz", "socratic", "structured", "risk"];
+    var tasks = evals.SelectMany(e => (e.Report["summary"] as JsonObject ?? []).Where(kv => kv.Value is JsonObject).Select(kv => kv.Key))
+        .Distinct().OrderBy(t => Array.IndexOf(order, t) is var i && i < 0 ? 99 : i).ToList();
+    var compare = Model.Compare;
+    double? Pass(JsonObject report, string? task) => task is null ? (double?)report["summary"]?["overall_pass_percent"] : (double?)report["summary"]?[task]?["pass_percent"];
+    string Delta(double? a, double? b) => a is { } x && b is { } y ? (y - x).ToString("+0.0;-0.0;0.0") : "";
+    <section class="panel mt-3" aria-labelledby="tutorTitle">
+        <div class="panel-head"><h2 id="tutorTitle">Fine-tuned tutor</h2><span class="sub">@evals[0].Run.DatasetVersion, held-out @(evals[0].Report["split"]) split, scored by the app's own checks</span></div>
+        <div class="table-scroll">
+            <table class="table table-app">
+                <thead><tr><th>Task</th>
+                    @foreach (var e in evals) { <th class="num"><code>@e.Run.ModelName</code></th> }
+                    @if (compare is { } h) { <th class="num">Change (points)<br /><span class="small fw-normal text-muted-2">@evals[h.FineTuned].Run.ModelName against @evals[h.Base].Run.ModelName</span></th> }
+                </tr></thead>
+                <tbody>
+                    @foreach (var t in tasks.Cast<string?>().Append(null))
+                    {
+                        <tr class="@(t is null ? "fw-semibold" : "")"><td>@(t ?? "All tasks")</td>
+                            @foreach (var e in evals)
+                            {
+                                var n = t is null ? e.Report["examples"] : e.Report["summary"]?[t]?["n"];
+                                <td class="num">@(Pass(e.Report, t)?.ToString("0.0") ?? "–")% <span class="text-muted-2 small">of @n</span></td>
+                            }
+                            @if (compare is { } p) { <td class="num">@Delta(Pass(evals[p.Base].Report, t), Pass(evals[p.FineTuned].Report, t))</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-muted-2 mb-0">Imported from <code>@System.IO.Path.GetFileName(evals[^1].Run.ReportPath)</code> and its pair, written by <code>Eval --tutor-eval</code>. A reply passes only if the app would show it: cited answers by the citation validator, quizzes and guiding questions by the learning assistant's checks.</p>
+    </section>
 }

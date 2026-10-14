@@ -126,6 +126,9 @@ public interface IAiLabRepository
     /// <summary>Adds an evaluation run unless one with the same dataset, model and creation time is already stored.</summary>
     Task<bool> AddRagEvalRunAsync(RagEvalRecord run, CancellationToken ct = default);
     Task<List<RagEvalRecord>> GetRagEvalRunsAsync(CancellationToken ct = default);
+    /// <summary>Adds a model evaluation unless one for the same model, dataset and time is already stored.</summary>
+    Task<bool> AddModelEvalRunAsync(ModelEvalRecord run, CancellationToken ct = default);
+    Task<List<ModelEvalRecord>> GetModelEvalRunsAsync(CancellationToken ct = default);
     /// <summary>Creates or updates a model version by its unique name; returns its id.</summary>
     Task<int> UpsertModelVersionAsync(ModelVersionRecord model, CancellationToken ct = default);
     Task<List<ModelVersionRecord>> GetModelVersionsAsync(CancellationToken ct = default);

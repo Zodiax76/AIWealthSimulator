@@ -1,5 +1,47 @@
 # Changelog
 
+## [2.0.0] - Unreleased
+
+The AI engineering brief (the "FINAL MASTER PROMPT" in the roadmap document): retrieval with checked citations, an
+explicit AI hook pipeline with stored traces, an AI Laboratory, and a fine-tuned tutor (QLoRA on a free cloud GPU, served
+locally; built in a second session on the `finetune` branch). Design and measurements: `docs/ai-platform/02-STAGE2-DESIGN.md`; ADR-012 and ADR-013.
+
+### Added
+- **Knowledge base and RAG** (`KnowledgeBase/`, `Services/Rag`, script `06_AiPlatform.sql`): eleven documents written
+  for the project (Markdown, HTML, text and a PDF) ingested at start-up and on demand with validation, extraction (page
+  numbers for PDFs), sentence-aware chunking with overlap, a prompt-injection scan, versions by SHA-256 and re-indexing.
+  Chunks are embedded with `nomic-embed-text` on the project's own Ollama and stored in SQL Server 2025's `VECTOR(768)`.
+  Retrieval is hybrid (vector search in SQL plus BM25), fused by reciprocal rank, with an evidence floor of 0.65 chosen
+  on a dev split, and MMR.
+- **Cited answers**: the model replies in a fixed JSON shape (Ollama structured output); every citation must point at a
+  retrieved passage that contains its quote, and most sentences must be supported, or the answer isn't shown. No
+  evidence means no model call; no model means the passages are quoted word for word.
+- **AI hook pipeline** (`Services/Pipeline`): every AI request (copilot, insights, admin summaries, the learning
+  assistant) runs validation, authorisation, prompt-injection and identifier checks, routing, retrieval and a token
+  budget before the model; a policy check before every tool call; schema, citation, figure, identifier and wording
+  checks after it, with a safe fallback. Each request is stored as a trace (`AiTraces`, `AiTraceStages`).
+- **Learning assistant** (`/Learn`, clients): Ask (cited answers), Quiz me (one multiple-choice question at a chosen
+  Bloom's level, answered interactively, its passages shown afterwards) and Tutor me (one Socratic guiding question).
+  Quizzes and tutoring use the fine-tuning dataset's own prompts (`Services/Tutor/TutorPrompts.cs`) and are checked:
+  a quiz's answer must be backed by a passage, and a tutor reply must be a single question.
+- **AI Laboratory** (admins): overview, knowledge base (documents, versions, chunks, upload, re-index), retrieval tester
+  (every candidate with its scores and why it was kept or dropped), pipeline traces, evaluations, training runs with
+  their real loss curves (LoRA, QLoRA and the classifier), the risk classifier, models (what Ollama serves, and each
+  exported model's chain from base model to adapter, merged model, GGUF and Ollama model), and the tutor evaluated against
+  its base model task by task.
+- **MLP risk classifier** (`LocalAI/ml/train_risk_mlp.py`, `Services/AiLab/RiskMlp.cs`): a small PyTorch network
+  trained on synthetic investors, exported as weights and run in C#; first run 95.1% test accuracy against the
+  questionnaire rule's 87.2%. Experimental and separate from the language models.
+- **Evaluations**: `Eval --rag` measures retrieval by method (hybrid hit@4 100% against 91% for either method alone),
+  tunes the evidence floor on a dev split, and scores cited answers (7B: 33/33 citations valid, 25/33 answerable
+  questions accepted, 7/7 unanswerable abstained).
+
+### Changed
+- The copilot is refused by the server, not only hidden, for a client who can't invest yet.
+- `.gitattributes`: C# files check out with LF on every clone, so prompts (raw-string literals) are the same text
+  everywhere; a CRLF checkout had put `\r\n` into the fine-tuning dataset's system prompts.
+- The project Ollama keeps two models loaded (a chat model and the embedder).
+
 ## [1.3.1] - 2026-10-07
 
 The parts of the 1.3 brief that were left for later, one theme on every page, and a browser check for what the

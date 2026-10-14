@@ -20,12 +20,29 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         LabFixtures.MlpRun(root);
         LabFixtures.Mlp7Run(root);
         LabFixtures.LoraRun(root, status: "completed", steps: 6);
+        LabFixtures.LoraRun(root, "qlora-test-1", status: "completed", steps: 6, kind: "QLoRA",   // trained on a cloud GPU
+            notes: "The validation loss is about 4 times the training loss; it may be scaled by gradient accumulation.");
         return root;
+    });
+
+    /// <summary>The lab's reports: a copy of the repository's real RAG reports, and tutor evaluations of an older base
+    /// model, a newer base model and a fine-tuned one. The real tutor reports are left out, so the test doesn't depend on
+    /// which models have been evaluated.</summary>
+    private static readonly Lazy<string> LabReports = new(() =>
+    {
+        var folder = LabFixtures.NewRoot();
+        foreach (var rag in Directory.GetFiles(Path.Combine(Path.GetDirectoryName(RagCorpus.RepositoryKnowledgeBase)!, "docs", "ai-eval"), "rag-*.json"))
+            File.Copy(rag, Path.Combine(folder, Path.GetFileName(rag)));
+        LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-old", qa: 10, quiz: 10, finished: "2026-10-12T20:00:00+05:30");
+        LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-base", qa: 40, quiz: 25);
+        LabFixtures.TutorReport(folder, "aiwealth-tutor:0.5b-ft", qa: 80, quiz: 75);
+        return folder;
     });
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("AiLab:RunFolders:0", LabRuns.Value);
+        builder.UseSetting("AiLab:ReportsFolder", LabReports.Value);
         builder.UseEnvironment("Development");
         builder.UseSetting("Data:Mode", "Demo");
         builder.UseSetting("Hosting:LocalOnly", "true");
@@ -794,11 +811,19 @@ public sealed partial class WebAppTests(AppFactory app) : IClassFixture<AppFacto
         Assert.Contains("90.0%", mlp);
         Assert.Contains("data-chart", mlp);
         Assert.Contains("LoRA fine-tuning", lora);
+        Assert.Contains("QLoRA fine-tuning", training);                    // a QLoRA run is named as one
+        var qlora = WebUtility.HtmlDecode(await admin.GetAsync("/AiLab/Run/qlora-test-1"));
+        Assert.Contains("QLoRA fine-tuning", qlora);
+        Assert.Matches(@"data-run-note[^>]*>[\s\S]*?may be scaled by gradient accumulation", qlora);   // the trainer's caveat, shown above its numbers
         Assert.Contains("8798208", lora);                                  // the trainer's own parameter count, from run.json
         Assert.Contains("2026-10-13T10:00:00+00:00", lora);                // run.json's own characters, not "+00:00"
         Assert.Matches(@"Aggressive</span><span class=""num"">\d", predict);    // a probability for each class
         Assert.Contains("Retrieval ranking", evaluations);                  // the repository's real report, docs/ai-eval/rag-retrieval.json
         Assert.Contains("Hybrid + MMR", evaluations);
+        Assert.Contains("Fine-tuned tutor", evaluations);                  // base and fine-tuned, task by task
+        Assert.Matches(@"aiwealth-tutor:0\.5b-base[\s\S]*aiwealth-tutor:0\.5b-ft", evaluations);
+        Assert.Contains("+40.0", evaluations);                             // qa: 80% against the newest base's 40%
+        Assert.DoesNotContain("+70.0", evaluations);                       // not against the older base's 10%
         Assert.Contains("risk-mlp/mlp-test-1", models);
     }
 

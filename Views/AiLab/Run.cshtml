@@ -33,11 +33,17 @@
 <div class="page-head">
     <div>
         <p class="eyebrow mb-1"><a href="/AiLab/Training">Training runs</a> · <code>@r.RunId</code></p>
-        <h1 class="page-title mb-0">@(isMlp ? "MLP risk classifier" : "LoRA fine-tuning") · @(r.BaseModel ?? "")</h1>
+        <h1 class="page-title mb-0">@(isMlp ? "MLP risk classifier" : TrainingKinds.Label(r)) · @(r.BaseModel ?? "")</h1>
         <p class="lead">@r.Status · started @Ui.When(r.StartedAt)@(r.FinishedAt is { } f ? " · finished " + Ui.When(f) : "") · @Model.Metrics.Count logged values · <code class="small">@r.RunFolder</code></p>
     </div>
 </div>
 <partial name="_AiLabNav" model='"training"' />
+@* The trainer's own caveats (run.json "notes": a string or a list), shown above the numbers they qualify. *@
+@foreach (var note in info["notes"] switch { JsonArray noteList => noteList.Select(x => x?.ToString()), JsonValue noteText => [noteText.ToString()], _ => [] })
+{
+    if (string.IsNullOrWhiteSpace(note)) { continue; }
+    <div class="banner warn mb-3" role="note" data-run-note><span><i class="bi bi-exclamation-triangle"></i> <strong>Note from the run:</strong> @note</span></div>
+}
 
 <div class="row g-3 mb-3">
     <div class="col-xl-8">
