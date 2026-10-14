@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.0" />
+    <!-- SqlClient 7.1.0 brings in Pkcs 9.0.18, affected by CVE-2026-84008 (GHSA-846f-f764-76mx); pin the patched build. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <!-- Text extraction for the RAG knowledge base: PDF (Apache-2.0) and HTML (MIT). -->
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="AngleSharp" Version="1.8.4" />
