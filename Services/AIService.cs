@@ -417,10 +417,7 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
         var names = list.EnumerateArray().Select(e => e.GetString() ?? "").Where(s => s.Length > 0).ToList();
         if (names.Count is < 2 or > 3) throw new ArgumentException("Give 2 or 3 funds to compare.");
 
-        var chosen = names.Select(n =>
-            funds.FirstOrDefault(f => string.Equals(f.SchemeCode, n, StringComparison.OrdinalIgnoreCase))
-            ?? funds.FirstOrDefault(f => f.SchemeName.Contains(n, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException($"No fund matches '{n}'. Funds: {string.Join("; ", funds.Select(f => f.SchemeName))}.")).ToList();
+        var chosen = names.Select(n => ResolveFund(n, funds)).ToList();
 
         return new
         {
@@ -434,6 +431,50 @@ public sealed class AdvisorToolbox(PortfolioViewModel portfolio, IReadOnlyList<M
             }),
             Note = "Returns come from synthetic NAV history. Compare category, risk and cost first; past returns don't predict future ones.",
         };
+    }
+
+    /// <summary>
+    /// The scheme a name means, deterministically: a scheme code; the exact name (with or without its plan suffix);
+    /// a piece of exactly one scheme's name; or else the words of the name (generic words such as "fund", "the", "of"
+    /// left out) all found in exactly one scheme's name or category, so "ELSS fund" is the Tax Saver (ELSS) Fund and
+    /// "Gold fund of fund" the Gold ETF Fund of Fund. A name that fits several schemes is refused with the candidates,
+    /// never guessed; one that fits none is refused with the catalogue.
+    /// </summary>
+    private static MutualFundScheme ResolveFund(string name, IReadOnlyList<MutualFundScheme> funds)
+    {
+        var n = name.Trim();
+        static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        if (funds.FirstOrDefault(f => Same(f.SchemeCode, n)) is { } byCode) return byCode;
+        if (funds.Where(f => Same(f.SchemeName, n) || Same(f.SchemeName.Split(" - ")[0], n)).ToList() is [var exact]) return exact;
+        if (funds.Where(f => f.SchemeName.Contains(n, StringComparison.OrdinalIgnoreCase)).ToList() is [var piece]) return piece;
+
+        var asked = FundWords(n);
+        var fits = asked.Count == 0 ? [] : funds.Where(f => FundVocabulary(f).IsSupersetOf(asked)).ToList();
+        return fits switch
+        {
+            [var only] => only,
+            [] => throw new ArgumentException($"No fund matches '{name}'. Funds: {string.Join("; ", funds.Select(f => f.SchemeName))}."),
+            _ => throw new ArgumentException($"'{name}' fits more than one fund: {string.Join("; ", fits.Select(f => f.SchemeName))}. Use the fuller name."),
+        };
+    }
+
+    private static readonly HashSet<string> GenericFundWords = ["fund", "funds", "the", "a", "an", "of", "and", "scheme", "schemes", "direct", "growth", "plan", "mutual", "mf"];
+
+    /// <summary>Lower-case words and numbers of a name, without the generic words.</summary>
+    private static List<string> FundWords(string text) =>
+        [.. System.Text.RegularExpressions.Regex.Split(text.ToLowerInvariant(), "[^a-z0-9]+").Where(w => w.Length > 0 && !GenericFundWords.Contains(w)).Distinct()];
+
+    /// <summary>A scheme's name and category words, plus each pair of neighbouring words joined ("mid cap" also as "midcap").</summary>
+    private static HashSet<string> FundVocabulary(MutualFundScheme f)
+    {
+        var words = new HashSet<string>();
+        foreach (var part in new[] { f.SchemeName, f.Category })
+        {
+            var w = FundWords(part ?? "");
+            words.UnionWith(w);
+            for (var i = 0; i + 1 < w.Count; i++) words.Add(w[i] + w[i + 1]);
+        }
+        return words;
     }
 
     private object GetSuggestions()

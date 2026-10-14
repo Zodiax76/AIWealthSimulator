@@ -405,3 +405,79 @@ public class MockModeTests
         Assert.Contains("SIP", reply.Text);   // a hint of the questions it can answer
     }
 }
+
+/// <summary>
+/// compare_funds resolves the names a client (or a model) uses to the catalogue's schemes, deterministically. The
+/// 14 Oct 2026 evaluation of the fine-tuned 3B failed C04 and C06 because "Gold fund of fund" and "ELSS fund" matched
+/// nothing: the tool only accepted a scheme code or an exact piece of the scheme name.
+/// </summary>
+public class FundNameMatchingTests
+{
+    private static async Task<AdvisorToolbox> CatalogueAsync()
+    {
+        var store = AIWealthSimulator.Data.DemoSeeder.CreateSeeded(new Microsoft.AspNetCore.Identity.PasswordHasher<User>(), TestWorld.Today);
+        return new AdvisorToolbox(new PortfolioViewModel(), await store.GetSchemesAsync(), new SimulationService(), 2026);
+    }
+
+    private static async Task<(bool IsError, string[] Codes, string Output)> CompareAsync(params string[] names)
+    {
+        var call = (await CatalogueAsync()).Execute("compare_funds", JsonSerializer.Serialize(new { funds = names }));
+        using var doc = JsonDocument.Parse(call.Output);
+        if (call.IsError) return (true, [], doc.RootElement.TryGetProperty("error", out var e) ? e.GetString()! : call.Output);
+        return (false, [.. doc.RootElement.GetProperty("funds").EnumerateArray().Select(f => f.GetProperty("scheme_code").GetString()!)], call.Output);
+    }
+
+    // The seven comparison cases of the evaluation (C05 asks for past returns, not a comparison), in the words the
+    // questions use; C04 and C06 also as the fine-tuned model sent them.
+    [Theory]
+    [InlineData("C01", "Flexi Cap fund|Bluechip Index fund", "AIW-EQ-FC01|AIW-EQ-LC01")]
+    [InlineData("C02", "Corporate Bond fund|Gilt fund", "AIW-DT-CB01|AIW-DT-GL01")]
+    [InlineData("C03", "Small Cap fund|Liquid fund", "AIW-EQ-SC01|AIW-LQ-0001")]
+    [InlineData("C04", "Gold fund of fund|Liquid fund", "AIW-GD-FOF1|AIW-LQ-0001")]
+    [InlineData("C06", "ELSS fund|Flexi Cap fund", "AIW-EQ-ELSS|AIW-EQ-FC01")]
+    [InlineData("C07", "Small Cap fund|Midcap 150 fund", "AIW-EQ-SC01|AIW-EQ-MC01")]
+    [InlineData("C08", "Balanced Advantage|Corporate Bond|Liquid", "AIW-HY-BA01|AIW-DT-CB01|AIW-LQ-0001")]
+    public async Task Every_comparison_case_resolves_to_the_right_schemes(string caseId, string names, string codes)
+    {
+        var (isError, found, output) = await CompareAsync(names.Split('|'));
+
+        Assert.False(isError, $"{caseId}: {output}");
+        Assert.Equal(codes.Split('|'), found);
+    }
+
+    [Theory]
+    [InlineData("Gold FoF", "AIW-GD-FOF1")]               // the category's abbreviation
+    [InlineData("Tax Saver", "AIW-EQ-ELSS")]
+    [InlineData("midcap", "AIW-EQ-MC01")]                 // one word for the name's "Midcap"
+    [InlineData("mid cap fund", "AIW-EQ-MC01")]           // two words for it
+    [InlineData("the gilt fund", "AIW-DT-GL01")]
+    [InlineData("AIW-DT-SD01", "AIW-DT-SD01")]            // a scheme code still works
+    [InlineData("Short Duration Fund - Direct Growth", "AIW-DT-SD01")]
+    public async Task Common_aliases_and_exact_names_resolve(string name, string code)
+    {
+        var (isError, found, output) = await CompareAsync(name, "Liquid fund");
+
+        Assert.False(isError, output);
+        Assert.Equal(code, found[0]);
+    }
+
+    [Fact]
+    public async Task An_ambiguous_name_is_refused_with_the_candidates_not_guessed()
+    {
+        var (isError, _, output) = await CompareAsync("Index fund", "Liquid fund");
+
+        Assert.True(isError);
+        Assert.Contains("Bluechip Index Fund", output);
+        Assert.Contains("Midcap 150 Index Fund", output);
+    }
+
+    [Fact]
+    public async Task An_unknown_name_is_refused_with_the_catalogue()
+    {
+        var (isError, _, output) = await CompareAsync("Crypto fund", "Liquid fund");
+
+        Assert.True(isError);
+        Assert.Contains("No fund matches 'Crypto fund'", output);
+        Assert.Contains("Gilt Fund", output);
+    }
+}
