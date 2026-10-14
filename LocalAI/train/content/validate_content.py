@@ -18,6 +18,7 @@ ROOT = HERE.parents[2]
 LEVELS = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 STATES = {"right", "partial", "wrong", "question"}
 _WORD = re.compile(r"[\w₹%']+")
+SENTENCE_END = re.compile(r'(?<=[.!?])\s+(?=[A-Z0-9"“₹(])')     # Chunker.SentenceEnd
 
 
 def norm(s: str) -> str:
@@ -132,8 +133,14 @@ def check(item: dict, chunks, rag_qs, seen_ids: set) -> list[str]:
         tutor = item.get("tutor", "").strip()
         if not tutor.endswith("?"):
             p.append("tutor turn must end with a question mark")
-        if tutor.count("?") > 2:
-            p.append("tutor turn should ask one question")
+        # Tutoring.CheckSocratic, which the app applies to every reply: one question, ending the turn; at most two
+        # sentences (an acknowledgement and the question, split as Chunker.Sentences does); at most 60 words.
+        if tutor.count("?") != 1:
+            p.append(f"tutor turn has {tutor.count('?')} question marks; exactly one")
+        if len(SENTENCE_END.split(tutor)) > 2:
+            p.append("tutor turn has more than an acknowledgement and a question (two sentences at most)")
+        if len(tutor.split()) > 60:
+            p.append(f"tutor turn is {len(tutor.split())} words; at most 60")
         for r in item.get("reveal") or []:
             if norm(r) and norm(r) in norm(tutor):
                 p.append(f"tutor turn gives the answer away: {r!r}")

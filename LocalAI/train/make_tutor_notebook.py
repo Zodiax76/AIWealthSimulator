@@ -1,19 +1,27 @@
 r"""Write LocalAI/train/aiwealth_tutor_qlora.ipynb: QLoRA fine-tuning of the learning assistant's tutor model.
 
     python LocalAI/train/make_tutor_notebook.py
+    python LocalAI/train/make_tutor_notebook.py --dataset tutor-ds-v2 --name aiwealth-tutor-3b-ft2         --ollama aiwealth-tutor:3b-ft2 --out aiwealth_tutor_qlora_v2.ipynb
 
 The notebook is generated, not edited by hand. It runs on Kaggle (the private tutor-ds-v1 dataset attached under
 /kaggle/input) or Colab (upload the three .jsonl files and manifest.json when asked). It embeds the project's Qwen2.5
 Ollama template (LocalAI/finetune/qwen2.5-tools.template), so the exported model is prompted exactly as the stock
 qwen2.5:3b it is compared with.
 """
+import argparse
 import json
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 TEMPLATE = (ROOT / "LocalAI" / "finetune" / "qwen2.5-tools.template").read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
-OUT = HERE / "aiwealth_tutor_qlora.ipynb"
+ARGS = argparse.ArgumentParser()
+ARGS.add_argument("--dataset", default="tutor-ds-v1", help="the dataset version the notebook reads and names")
+ARGS.add_argument("--name", default="aiwealth-tutor-3b-ft", help="the output files' name")
+ARGS.add_argument("--ollama", default="aiwealth-tutor:3b-ft", help="the Ollama model name the Modelfile is for")
+ARGS.add_argument("--out", default="aiwealth_tutor_qlora.ipynb")
+A = ARGS.parse_args()
+OUT = HERE / A.out
 cells = []
 
 
@@ -83,7 +91,8 @@ md("""
 
 - **MAX_SEQ_LENGTH 1280:** tutor-ds-v1's longest conversation is 1,189 tokens (measured with the Qwen tokenizer by
   check_dataset.py), so nothing is cut.
-- **2 epochs** over 924 conversations, at 16 per step, is about 116 steps.
+- **2 epochs** at 16 conversations per step: about 116 steps for tutor-ds-v1 (924 conversations) and 136 for
+  tutor-ds-v2 (1,084).
 """)
 code(r"""
 BASE_MODEL     = "unsloth/Qwen2.5-3B-Instruct-bnb-4bit"
@@ -290,6 +299,11 @@ with open(os.path.join(OUT_DIR, "Modelfile"), "w", newline="\n") as f:
 print(sorted(os.listdir(OUT_DIR)), f"{os.path.getsize(target) / 1e9:.2f} GB")
 """)
 
+# One builder, more than one dataset version: v1's names are the defaults, so its notebook rebuilds unchanged.
+for c in cells:
+    c["source"] = ["".join(c["source"]).replace("tutor-ds-v1", A.dataset).replace("aiwealth-tutor-3b-ft", A.name)
+                   .replace("aiwealth-tutor:3b-ft", A.ollama)]
+    c["source"] = c["source"][0].splitlines(True)
 nb = {"cells": cells, "metadata": {"accelerator": "GPU", "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                                    "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 0}
 OUT.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
