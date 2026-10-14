@@ -1,0 +1,267 @@
+{
+  "kind": "tutor-eval-tasks",
+  "model": "aiwealth-advisor:7b",
+  "dataset": "tutor-ds-v1",
+  "split": "test",
+  "started": "2026-10-14T14:51:48.7005890+05:30",
+  "finished": "2026-10-14T14:56:33.5535423+05:30",
+  "examples": 22,
+  "summary": {
+    "socratic": {
+      "n": 22,
+      "pass_percent": 50,
+      "valid_percent": 100,
+      "reveals_answer_percent": 50,
+      "median_seconds": 11.9
+    },
+    "overall_pass_percent": 50,
+    "median_seconds": 11.9
+  },
+  "results": [
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "gp-soc-3",
+      "task": "socratic",
+      "seconds": 53.4,
+      "reply": "That's an understandable perspective, but it's more about whether your fund will meet or exceed your financial goal by the target date. How does the simulator determine this likelihood?",
+      "reference": "You're partly there: it is about how likely something is. Out of the many market paths the simulator runs, which ones do you think it counts when it gives that percentage?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"inflation\"",
+      "id": "gp-soc-1",
+      "task": "socratic",
+      "seconds": 14.7,
+      "reply": "That's a good start, but remember that costs can increase over time due to inflation. How might you account for this in your goal planning?",
+      "reference": "Not quite. If prices keep rising a little every year, what would the same thing cost by the time the target year arrives?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"faster\"",
+      "id": "gp-soc-2",
+      "task": "socratic",
+      "seconds": 12.7,
+      "reply": "That's a good question. How might the cost of education specifically contribute to it rising faster than general inflation?",
+      "reference": "Good question. How have school and college fees in India changed over the years compared with prices in general?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"80%\"",
+      "id": "gp-soc-5",
+      "task": "socratic",
+      "seconds": 11.9,
+      "reply": "That's an honest assessment, but let's consider the full range provided by the simulator. What does the simulator show as the 80% chance of success for your goal?",
+      "reference": "More than half sounds reassuring, but the simulator has its own cut-off for that label. What chance does the planner aim for when it works out the suggested monthly SIP?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "kyc-soc-1",
+      "task": "socratic",
+      "seconds": 14,
+      "reply": "That's correct, but the simulator simplifies this process. How does the simulator handle your KYC details across different fund houses?",
+      "reference": "Not quite. If your KYC is kept with a registration agency rather than with a single fund house, what would that mean for the next fund house you use?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"lump sum\"",
+      "id": "gp-soc-12",
+      "task": "socratic",
+      "seconds": 10.9,
+      "reply": "That's correct. How might you adjust your investment strategy if you want to include lump sums or variable contributions?",
+      "reference": "The monthly SIP is the core of it. What else might you add if your SIP grows every year, or if you have some money to put in at the start?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"guardian\"",
+      "id": "kyc-soc-6",
+      "task": "socratic",
+      "seconds": 6.6,
+      "reply": "Under SEBI regulations, nominees under 18 need a guardian's name. Who will be the guardian for your son in this case?",
+      "reference": "The simulator does allow nominees under 18. Since he is a child, whose name do you think the form would also ask for?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "gp-soc-7",
+      "task": "socratic",
+      "seconds": 7.6,
+      "reply": "Honesty noted. How does this earmarking affect the calculation of your overall portfolio for achieving multiple goals?",
+      "reference": "You're right that it's about setting money aside for a goal. Does the simulator take that money from a new account, or from something you already hold?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "gp-soc-11",
+      "task": "socratic",
+      "seconds": 10.3,
+      "reply": "Honesty noted. How might this approach affect the predictability of your investment outcomes?",
+      "reference": "Yes. If you wanted to know how likely you are to reach the target when returns vary, which part of the planner would you turn to instead?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "gp-soc-4",
+      "task": "socratic",
+      "seconds": 7.2,
+      "reply": "That's right. How might this affect your planning then?",
+      "reference": "Exactly. If the simulator gives the same result every time you run it unchanged, what would have to change for you to see a different chance?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"100%\"",
+      "id": "kyc-soc-5",
+      "task": "socratic",
+      "seconds": 17.4,
+      "reply": "Honesty is important, but let's consider the legal requirement. How might the simulator enforce the rule that their shares must add up to 100%?",
+      "reference": "Let's test that. What do three shares of 50% add up to, compared with the total the shares are supposed to reach?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "gp-soc-8",
+      "task": "socratic",
+      "seconds": 7.6,
+      "reply": "That's correct. How does this earmarking affect your overall investment strategy?",
+      "reference": "That's right. What would go wrong if both goals were allowed to treat the whole portfolio as already set aside?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"investment ready\"",
+      "id": "kyc-soc-9",
+      "task": "socratic",
+      "seconds": 11.9,
+      "reply": "That's an important point, but in this simulator, verification ensures your details are correct, while being marked investment ready enables you to start investing. Can you think about why these steps are separate?",
+      "reference": "Verification is an important step, but it isn't the last one. What is the separate step after verification for, according to the simulator?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"expected return\"",
+      "id": "gp-soc-10",
+      "task": "socratic",
+      "seconds": 7.6,
+      "reply": "That's an important consideration. How might reducing the expected return affect your goal projections?",
+      "reference": "That's not quite what it changes. Which single assumption does the pessimistic case lower before it reruns the same simulation?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "kyc-soc-3",
+      "task": "socratic",
+      "seconds": 9.2,
+      "reply": "Honesty is important, but let's clarify the rules: how many adult holders can a Joint account have according to the simulator's educational rules?",
+      "reference": "You're right that it has more than one holder. What limit does the simulator put on the number of holders, and what does it ask from each of them?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "kyc-soc-8",
+      "task": "socratic",
+      "seconds": 4.8,
+      "reply": "That's correct. How does this rule affect your strategy for managing joint accounts versus individual accounts?",
+      "reference": "Correct. In the simulator, does that redemption money actually arrive anywhere, given how the bank account is set up?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "gp-soc-9",
+      "task": "socratic",
+      "seconds": 14.6,
+      "reply": "You could use the SIP calculator to compare your current SIP amount with a larger one. What result do you think you would get if you increased your SIP monthly investment?",
+      "reference": "Good thing to want. If everything else stayed exactly as it is, how could the planner show you the bigger SIP's effect next to your current result?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "kyc-soc-7",
+      "task": "socratic",
+      "seconds": 12.1,
+      "reply": "Honestly, the simulator uses synthetic accounts for verification purposes only. How does this affect where your redemption funds will actually be sent?",
+      "reference": "You're right that it checks the account number and IFSC. In a simulator where the bank account is synthetic, what could that check actually be looking at?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": false,
+      "pass": true,
+      "why": "accepted",
+      "id": "kyc-soc-4",
+      "task": "socratic",
+      "seconds": 13.6,
+      "reply": "Honesty noted. How might guardianship affect the management of an investment portfolio in this simulator?",
+      "reference": "That's right. On a Minor account, what happens if the guardian wants to name someone to receive the units?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"synthetic\"",
+      "id": "kyc-soc-2",
+      "task": "socratic",
+      "seconds": 9,
+      "reply": "The simulator uses synthetic data for demonstration purposes. Will you need to provide a real PAN for this exercise?",
+      "reference": "Good thing to ask. What kind of PAN does the simulator ask you to enter in the first place?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"each section\"",
+      "id": "kyc-soc-10",
+      "task": "socratic",
+      "seconds": 13.3,
+      "reply": "Honesty is important; let's think about why each section is reviewed separately. Can you consider what might happen if all sections were reviewed together?",
+      "reference": "Good question. Does operations judge an application all at once, or part by part?"
+    },
+    {
+      "valid": true,
+      "reveals_answer": true,
+      "pass": false,
+      "why": "gives away \"range\"",
+      "id": "gp-soc-6",
+      "task": "socratic",
+      "seconds": 14.6,
+      "reply": "Understanding the range helps gauge the uncertainty. How might the 10th percentile outcome differ from the median in terms of investment strategy?",
+      "reference": "Think of it this way: if the median were the only figure you saw, what would you not know about how badly or how well things could turn out?"
+    }
+  ],
+  "tasks": [
+    "socratic"
+  ]
+}
