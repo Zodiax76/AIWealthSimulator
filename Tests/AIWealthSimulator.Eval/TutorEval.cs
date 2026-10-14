@@ -18,7 +18,10 @@ namespace AIWealthSimulator.Eval;
 /// accept".
 ///
 ///   --tutor-eval --model aiwealth-tutor:0.5b-ft --data ..\AIWealthSimulator-env\ai-platform\datasets\tutor-ds-v1
-///               [--split test] [--limit N] [--url http://127.0.0.1:11535]
+///               [--split test] [--task socratic[,quiz]] [--limit N] [--url http://127.0.0.1:11535]
+///
+/// --task keeps only those tasks (before --limit). Such a run is written to tutor-{model}.{tasks}.json with kind
+/// "tutor-eval-tasks", so the AI Lab, which imports kind "tutor-eval", keeps showing the model's full evaluation.
 ///
 /// Measures per task:
 ///   qa         reply is valid JSON; GroundedAnswers.Validate accepts it; it didn't abstain wrongly
@@ -37,7 +40,10 @@ public static partial class TutorEval
         var split = arg("--split", "test");
         if (data.Length == 0) { Console.Error.WriteLine("--data <dataset dir> is required."); return 1; }
         var rows = File.ReadAllLines(Path.Combine(data, $"{split}.jsonl")).Where(l => l.Trim().Length > 0).Select(l => JsonNode.Parse(l)!.AsObject()).ToList();
+        var tasks = arg("--task", "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (tasks.Count > 0) rows = rows.Where(r => tasks.Contains((string)r["task"]!)).ToList();
         if (int.TryParse(arg("--limit", ""), out var limit)) rows = rows.Take(limit).ToList();
+        if (rows.Count == 0) { Console.Error.WriteLine($"No {split} rows{(tasks.Count > 0 ? " for task " + string.Join(",", tasks) : "")}."); return 1; }
 
         var http = new HttpClient { BaseAddress = new Uri(url.TrimEnd('/') + "/"), Timeout = TimeSpan.FromMinutes(10) };
         var chat = new OllamaChatModel(http, Options.Create(new LocalAiOptions { BaseUrl = url, Model = model, TimeoutSeconds = 600 }));
@@ -68,17 +74,19 @@ public static partial class TutorEval
         }
 
         var summary = Summarise(results);
-        var stem = $"tutor-{model.Replace(':', '-')}";
+        var stem = $"tutor-{model.Replace(':', '-')}" + (tasks.Count > 0 ? "." + string.Join("+", tasks) : "");
         var outDir = Path.Combine(repoRoot, "docs", "ai-eval");
         Directory.CreateDirectory(outDir);
+        var dataset = (string)JsonNode.Parse(File.ReadAllText(Path.Combine(data, "manifest.json")))!["version"]!;
         var report = new JsonObject
         {
-            ["kind"] = "tutor-eval", ["model"] = model, ["dataset"] = JsonNode.Parse(File.ReadAllText(Path.Combine(data, "manifest.json")))!["version"]!.DeepClone(),
+            ["kind"] = tasks.Count > 0 ? "tutor-eval-tasks" : "tutor-eval", ["model"] = model, ["dataset"] = dataset,
             ["split"] = split, ["started"] = started.ToString("O"), ["finished"] = DateTimeOffset.Now.ToString("O"),
             ["examples"] = results.Count, ["summary"] = summary, ["results"] = new JsonArray([.. results]),
         };
+        if (tasks.Count > 0) report["tasks"] = new JsonArray([.. tasks.Select(t => (JsonNode)t)]);
         await File.WriteAllTextAsync(Path.Combine(outDir, stem + ".json"), report.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-        await File.WriteAllTextAsync(Path.Combine(outDir, stem + ".md"), Markdown(model, split, summary, results, started));
+        await File.WriteAllTextAsync(Path.Combine(outDir, stem + ".md"), Markdown(model, dataset, split, tasks, summary, results, started));
         Console.WriteLine(summary.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         return 0;
     }
@@ -196,9 +204,10 @@ public static partial class TutorEval
         return s;
     }
 
-    private static string Markdown(string model, string split, JsonObject summary, List<JsonObject> results, DateTimeOffset started)
+    private static string Markdown(string model, string dataset, string split, List<string> tasks, JsonObject summary, List<JsonObject> results, DateTimeOffset started)
     {
-        var sb = new StringBuilder($"# Tutor evaluation: `{model}`\n\nRun {started:yyyy-MM-dd HH:mm} on this PC (CPU only), tutor-ds-v1 {split} split, {results.Count} conversations, judged by the application's own checks.\n\n");
+        var only = tasks.Count > 0 ? $" ({string.Join(", ", tasks)} only)" : "";
+        var sb = new StringBuilder($"# Tutor evaluation: `{model}`\n\nRun {started:yyyy-MM-dd HH:mm} on this PC (CPU only), {dataset} {split} split{only}, {results.Count} conversations, judged by the application's own checks.\n\n");
         sb.AppendLine("| Task | n | Passed | Detail | Median time |").AppendLine("|---|---|---|---|---|");
         foreach (var (task, node) in summary)
         {
