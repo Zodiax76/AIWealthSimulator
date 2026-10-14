@@ -111,9 +111,44 @@ it is compared with the untouched base model on a held-out split, scored by the 
 per optimiser step, measured and recorded in design §7. Training ran on a free Kaggle T4; serving and every evaluation
 run on this PC.
 
-**Status on 13 Oct 2026:** the QLoRA run is in progress on Kaggle (built by the second session on the `finetune`
-branch). The pages above fill in from its run folder, export record and evaluation reports as soon as they are copied
-beside the repository; the rows are imported, never typed in. Until then this section has no results to show.
+**Measured results** (14 Oct 2026; 140 held-out conversations of tutor-ds-v1 from documents never trained on, every reply
+scored by the app's own checks; reports in `docs/ai-eval/tutor-*.md`, summary in `docs/finetune/TUTOR-RESULTS.md`):
+
+| Task (test items) | `qwen2.5:3b` (base) | `aiwealth-tutor:3b-ft` | `aiwealth-tutor:3b-ft2` (more Socratic data) |
+|---|---|---|---|
+| Cited answers (22) | 54.5% | **81.8%** | 68.2% |
+| Abstention (38) | 60.5% | **100%** | **100%** |
+| Bloom quizzes (33) | 57.6% | 90.9% | **97.0%** |
+| Structured concepts (11) | 9.1% | **100%** | **100%** |
+| Risk explanations (14) | 0% | **100%** | **100%** |
+| Socratic tutoring (22) | **72.7%** | 50.0% | 54.5% |
+| **Overall (140)** | 50.7% | **87.1%** | **87.1%** |
+| Median time a reply (CPU) | 18.1 s | 11.6 s | 13.0 s |
+
+**What to say about Socratic tutoring.** Fine-tuning made it worse: the tuned tutor gives the answer away more often.
+Tripling the Socratic training data (`3b-ft2`) fixed the reply shape (every reply is now an acknowledgement and one
+question) but not the give-aways (10 of 22), and cost cited answers 13.6 points. So the app serves Socratic mode with a
+different model (`LocalAi:SocraticModel`), chosen by measurement on the 22 Socratic test items:
+`qwen2.5:3b` 77.3%, `qwen2.5:7b` 63.6%, `aiwealth-advisor:7b` 50.0% (`docs/ai-eval/tutor-*.socratic.md`). The
+configuration to demonstrate is `TutorModel = aiwealth-tutor:3b-ft`, `SocraticModel = qwen2.5:3b`.
+
+**Served through the app** (checked in the browser on 14 Oct): with that configuration, Ask and Quiz me were answered
+by `aiwealth-tutor:3b-ft`, Tutor me by `qwen2.5:3b` and the copilot by `aiwealth-advisor:7b`, each named in its reply
+and trace; the retrained `aiwealth-tutor:3b-ft2` and `aiwealth-advisor:3b-ft2` also loaded and answered.
+
+**The fine-tuned copilot (tool calling) is not ready.** The 84-question evaluation through the pipeline:
+
+| Model | Passed | Wrong figures | No tool called | Wrong tool | Median time |
+|---|---|---|---|---|---|
+| `aiwealth-advisor:7b` (the default) | **57/84** | 14 | 5 | 7 | 56 s |
+| `aiwealth-advisor:3b` (stock 3B) | 43/84 | 28 | 5 | 10 | 25 s |
+| `aiwealth-advisor:3b-ft2` (fine-tuned 3B) | 50/84 | 28 | 11 | 6 | 20 s |
+
+The fine-tuned 3B beats the stock 3B (goals 8/12 against 4/12, unverified figures 1 against 9) but not the 7B, and it
+fails every fund comparison: it writes `compare_funds` arguments as a list, which Ollama's parser drops, so the reply
+comes back empty (7 of 84). Its training data had only two narrow phrasings of a comparison; a broader dataset is
+prepared. A first fine-tune (`3b-ft`) was void: it was trained on prompts laid out differently from Ollama's template
+(`docs/finetune/FINDING-TOOL-TEMPLATE-MISMATCH.md`). The copilot stays on the 7B.
 
 ## The AI Laboratory and the MLP classifier (extras)
 
@@ -134,9 +169,20 @@ beside the repository; the rows are imported, never typed in. Until then this se
 - There's no cross-encoder reranker (Ollama can't serve one); MMR is the reranking step.
 - The 7B model takes 30–60 s an answer on this CPU.
 - All market data, people and accounts are synthetic.
+- The quiz check is lexical: it confirms the keyed answer's words are in a passage, not that the question is true. In
+  the browser check the tutor asked "How is an exit load applied in the simulator?" and keyed "It deducts from the
+  redemption amount", which the passage says of exit loads in general, while the simulator applies none. Quizzes are
+  study aids, and the passages are shown after each answer.
+- The fine-tuned tutor gives the answer away in about half its Socratic turns, so Socratic mode uses `qwen2.5:3b`
+  (77.3%); that model too gives the answer away in 4 of 22.
+- The fine-tuned tutor abstains on some answerable questions (4 of 22).
+- Fine-tuning ran on a free cloud T4 (QLoRA needs CUDA); serving and every evaluation run on this PC. The QLoRA run's
+  validation loss is about 4× its training loss, likely a scaling quirk of the trainer; it isn't used to judge the
+  model, the held-out evaluation is.
+- Scores move by a question or two between runs (the models sample at temperature 0.2).
 
 ## All the tests at once
 
 ```powershell
-dotnet test Tests/AIWealthSimulator.Tests     # 549 tests; the SQL ones skip themselves if SQL Server isn't reachable
+dotnet test Tests/AIWealthSimulator.Tests     # 553 tests; the SQL ones skip themselves if SQL Server isn't reachable
 ```
