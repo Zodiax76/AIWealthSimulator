@@ -78,3 +78,19 @@ The brief also says to inspect the hardware first, and to report the real limita
   rebuilding tutor-ds-v1 and retraining, and the manifest's version records which one a model was trained on.
 - Quizzes the application's check rejects (7 of 129 training items) aren't trained on. Socratic tutoring is trained and
   served single-turn only.
+
+## Update, 14 Oct 2026: the Socratic regression and the current candidate
+
+- **The current tutor candidate is `aiwealth-tutor:3b-ft3`.** It was trained on `tutor-ds-v3`: v1 plus 160 Socratic
+  turns, each asking an open question.
+- **Scores on the same 140 held-out conversations (v1's test file, byte for byte):**
+  - Socratic 72.7%: the base model's level, up from 50.0% for 3b-ft.
+  - Overall 90.7% (3b-ft 87.1%, base 50.7%).
+- **The intermediate `tutor-ds-v2` (3b-ft2) didn't fix it.** Many of its new turns asked yes/no questions, which taught
+  the model to put the answer in the question.
+- **Datasets after v1 are composed, not rebuilt** (`LocalAI/train/compose_tutor_ds.py`). The valid and test splits
+  stay identical, so each comparison isolates the new data.
+- **Serving:** 3b-ft3 is served through the app's own client (Ask, Quiz and Tutor verified by netsentry-df's
+  serve_check). The Socratic mode can still be routed to qwen2.5:3b through the per-mode model setting; they score
+  the same.
+- **Details:** `docs/finetune/TUTOR-RESULTS.md`.

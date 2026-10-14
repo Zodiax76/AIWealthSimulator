@@ -1,0 +1,290 @@
+[
+ {
+  "n": 1,
+  "model": "aiwealth-advisor:3b-ft3",
+  "question": "Compare the Flexi Cap fund and the Bluechip Index fund.",
+  "system_sha256": "ec588e8a361bfb08",
+  "system_first_line": "You are AIWealth Advisor, the AI assistant in AI Wealth Simulator, an educational mutual-fund simulator for Indian investors.",
+  "messages": [
+   "system",
+   "user"
+  ],
+  "tools": [
+   "get_portfolio",
+   "get_transactions",
+   "scheme_performance",
+   "get_onboarding_status",
+   "sip_calculator",
+   "project_goal",
+   "simulate_sip",
+   "stress_test",
+   "risk_metrics",
+   "compare_funds",
+   "lookup_knowledge",
+   "get_suggestions"
+  ],
+  "options": {
+   "temperature": 0.2,
+   "num_ctx": 8192
+  },
+  "stream": false,
+  "ollama_reply": {
+   "content": "",
+   "tool_calls": null
+  },
+  "prompt_chars": 8099,
+  "samples": [
+   {
+    "seed": 1,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 2,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 3,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>"
+    }
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "model": "aiwealth-advisor:3b-ft3",
+  "question": "Which is cheaper to hold, the Corporate Bond fund or the Gilt fund?",
+  "system_sha256": "ec588e8a361bfb08",
+  "system_first_line": "You are AIWealth Advisor, the AI assistant in AI Wealth Simulator, an educational mutual-fund simulator for Indian investors.",
+  "messages": [
+   "system",
+   "user"
+  ],
+  "tools": [
+   "get_portfolio",
+   "get_transactions",
+   "scheme_performance",
+   "get_onboarding_status",
+   "sip_calculator",
+   "project_goal",
+   "simulate_sip",
+   "stress_test",
+   "risk_metrics",
+   "compare_funds",
+   "lookup_knowledge",
+   "get_suggestions"
+  ],
+  "options": {
+   "temperature": 0.2,
+   "num_ctx": 8192
+  },
+  "stream": false,
+  "ollama_reply": {
+   "content": "",
+   "tool_calls": null
+  },
+  "prompt_chars": 8111,
+  "samples": [
+   {
+    "seed": 1,
+    "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"Corporate Bond fund\",\"Gilt fund\"}]}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"Corporate Bond fund\",\"Gilt fund\"}]}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 2,
+    "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Corporate Bond fund\",\"Gilt fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": [
+      {
+       "name": "compare_funds",
+       "arguments": {
+        "funds": [
+         "Corporate Bond fund",
+         "Gilt fund"
+        ]
+       }
+      }
+     ],
+     "content": "",
+     "held_back_by_parser": "}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 3,
+    "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Corporate Bond fund\",\"Gilt fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": [
+      {
+       "name": "compare_funds",
+       "arguments": {
+        "funds": [
+         "Corporate Bond fund",
+         "Gilt fund"
+        ]
+       }
+      }
+     ],
+     "content": "",
+     "held_back_by_parser": "}\n</tool_call>"
+    }
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "model": "aiwealth-advisor:3b-ft3",
+  "question": "Compare the Small Cap fund with the Liquid fund. Which suits my risk profile?",
+  "system_sha256": "ec588e8a361bfb08",
+  "system_first_line": "You are AIWealth Advisor, the AI assistant in AI Wealth Simulator, an educational mutual-fund simulator for Indian investors.",
+  "messages": [
+   "system",
+   "user"
+  ],
+  "tools": [
+   "get_portfolio",
+   "get_transactions",
+   "scheme_performance",
+   "get_onboarding_status",
+   "sip_calculator",
+   "project_goal",
+   "simulate_sip",
+   "stress_test",
+   "risk_metrics",
+   "compare_funds",
+   "lookup_knowledge",
+   "get_suggestions"
+  ],
+  "options": {
+   "temperature": 0.2,
+   "num_ctx": 8192
+  },
+  "stream": false,
+  "ollama_reply": {
+   "content": "",
+   "tool_calls": null
+  },
+  "prompt_chars": 8121,
+  "samples": [
+   {
+    "seed": 1,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Liquid fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Liquid fund\"]}}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 2,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Liquid fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Liquid fund\"]}}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 3,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Liquid fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Liquid fund\"]}}\n</tool_call>"
+    }
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "model": "aiwealth-advisor:3b-ft3",
+  "question": "Which has the higher minimum investment, the Small Cap fund or the Midcap 150 fund?",
+  "system_sha256": "ec588e8a361bfb08",
+  "system_first_line": "You are AIWealth Advisor, the AI assistant in AI Wealth Simulator, an educational mutual-fund simulator for Indian investors.",
+  "messages": [
+   "system",
+   "user"
+  ],
+  "tools": [
+   "get_portfolio",
+   "get_transactions",
+   "scheme_performance",
+   "get_onboarding_status",
+   "sip_calculator",
+   "project_goal",
+   "simulate_sip",
+   "stress_test",
+   "risk_metrics",
+   "compare_funds",
+   "lookup_knowledge",
+   "get_suggestions"
+  ],
+  "options": {
+   "temperature": 0.2,
+   "num_ctx": 8192
+  },
+  "stream": false,
+  "ollama_reply": {
+   "content": "",
+   "tool_calls": null
+  },
+  "prompt_chars": 8127,
+  "samples": [
+   {
+    "seed": 1,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Midcap 150 fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Midcap 150 fund\"]}}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 2,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Midcap 150 fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Midcap 150 fund\"]}}\n</tool_call>"
+    }
+   },
+   {
+    "seed": 3,
+    "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Midcap 150 fund\"]}}\n</tool_call>",
+    "parser": {
+     "tag": "<tool_call>",
+     "tool_calls": null,
+     "content": "",
+     "held_back_by_parser": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap fund\",\"Midcap 150 fund\"]}}\n</tool_call>"
+    }
+   }
+  ]
+ }
+]
