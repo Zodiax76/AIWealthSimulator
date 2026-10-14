@@ -9,7 +9,7 @@ this page is merged.
 Approve merging **`pre-merge-review`** first: it is the app-side work, small and covered by tests (6 commits, 11 code or
 config files). Then decide on **`integration/finetune-review`** (`pre-merge-review` plus the `finetune` branch: training
 data, scripts, tutor evaluation code, reports and docs). Keep the copilot on `aiwealth-advisor:7b`; serve the tutor as
-`aiwealth-tutor:3b-ft3`. Advisor v4 is not proposed for installation until it passes its gate (pending, below).
+`aiwealth-tutor:3b-ft3`. Advisor v4 failed its gate (92.5% against 95%) and is not proposed for installation.
 
 ## Completed
 
@@ -130,7 +130,12 @@ through an old merge); it can be deleted once you've reviewed.
   prompt, read by Ollama 0.34.3's own parser, at least 95% (114 of 120) parseable or it is not installed.
   **Measured baseline:** `aiwealth-advisor:3b-ft3` passes 42 of 120 samples (35.0%); unseen wordings such as "Contrast X
   with Y" or "Side by side…" fail 0/5 (`LocalAI/finetune/gate/gate-aiwealth-advisor-3b-ft3.json` on `finetune`, with every
-  raw output). The v4 gate result is **pending**; an 84-question run of v4 follows only if it passes and you agree.
+  raw output). **v4 measured: 111 of 120 (92.5%), so it fails the 95% gate** and, by the agreed rule, is not installed
+  and gets no 84-question run; the copilot stays on the 7B. The unquoted tool name is gone (every sample quotes it, and
+  22 of 24 questions pass 5/5, including those ft3 failed 0/5); the 9 failures are on two questions naming schemes with
+  brackets ("Harbour Bank (Demo)", "Tax Saver (ELSS) Fund"), where the arguments come wrapped in a list
+  (`docs/finetune/TRACE-EMPTY-COMPARISONS.md` on `finetune`). `aiwealth-advisor:3b-ft4` stays registered on 11535 for
+  testing only. A v5 for that case is possible, only with your approval.
 - Deleting the superseded `integration/finetune` branch, on your word.
 - The merges themselves, on your approval.
 
