@@ -41,6 +41,32 @@ Questions are grouped by the tool they teach, and a group is drawn first, so eve
 There are 572 distinct question wordings. A conversation can use more than one tool: a goal question calls
 `get_portfolio` and then `project_goal`.
 
+## Version 2 (14 Oct 2026): rendered as Ollama serves it
+
+The first version was trained through Hugging Face's chat template, which lays out the tools differently from
+Ollama's. The fine-tuned model then made no tool calls in Ollama (`docs/finetune/FINDING-TOOL-TEMPLATE-MISMATCH.md`).
+Version 2 has the same 1,575 conversations, regenerated from an LF checkout with the same seeds. They are identical
+to version 1 apart from `\r\n` becoming `\n` in the system prompt, as the app sends it. Each row also gains:
+
+- `text`: the conversation rendered by Ollama's own template code (`LocalAI/finetune/ollama-render`, Ollama 0.34.3,
+  `qwen2.5-tools.template`), ending with `<|im_end|>`. The notebook trains on this.
+- `turns`: where each assistant reply starts in `text`. `text[:turns[i]]` is exactly the prompt Ollama renders for
+  that reply.
+
+To rebuild:
+
+    dotnet run --project Tests/AIWealthSimulator.Eval -c Release -- --dataset <raw dir>
+    python LocalAI/finetune/render_dataset.py --in <raw dir> --out LocalAI/finetune/data
+    python LocalAI/finetune/render_dataset.py --check-live LocalAI/finetune/data --model qwen2.5:3b
+
+Checks:
+- **Live check: 5/5.** For each first move, Ollama's chat prompt and the rendered text have the same token count
+  (1,956 to 1,960), and greedy decoding makes the same tool call with the same arguments. A one-space control
+  changes the count each time.
+- **Tokenizer:** Qwen's tokenizer counts the first prompt at the same 1,956 tokens. Every reply's prompt is a token
+  prefix of its training text (75/75 validation conversations).
+- **Length:** the longest conversation is 4,124 tokens, under the notebook's 4,608.
+
 ## Fairness
 
 - The 84 evaluation questions (`Tests/AIWealthSimulator.Eval/cases.json`) are excluded by exact match, and none

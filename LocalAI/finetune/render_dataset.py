@@ -10,11 +10,12 @@ and gains:
 - turns: the character offset where each assistant reply begins. text[:turns[i]] is the prompt Ollama renders when
   the conversation up to that reply is sent to /api/chat.
 
-The live check is the guard from docs/finetune/FINDING-TOOL-TEMPLATE-MISMATCH.md. For a few conversations it sends
-the messages up to the first reply to /api/chat, then the rendered prompt to /api/generate with raw=true. If the two
-prompts are the same tokens, the server reuses the whole first prompt from its cache for the second (it evaluates
-at most a token or two) and greedy decoding writes the same reply. A prompt that differs anywhere makes it
-re-evaluate from the first difference, which the check reports.
+The live check is the guard from docs/finetune/FINDING-TOOL-TEMPLATE-MISMATCH.md. For a few conversations, one per
+first move, it sends the messages up to the first reply to /api/chat, then the rendered prompt to /api/generate with
+raw=true. Both must report the same prompt length in tokens, and greedy decoding must make the same first move:
+the same tool with the same arguments, or the same answer. A control sends the rendered prompt with one extra space
+in the tool list, and its length must differ, which shows the comparison notices a one-character change. (Ollama
+reports the whole prompt's length on each request, cached or not, so the length is what is compared.)
 
 The binary is built once (Go, caches on F:):
     set GOPATH=%AIWEALTH_ENV%\go & set GOMODCACHE=%AIWEALTH_ENV%\go\pkg\mod & set GOCACHE=%AIWEALTH_ENV%\go\cache
@@ -26,6 +27,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import urllib.request
@@ -89,18 +91,30 @@ def check_live(data: pathlib.Path, url: str, model: str, samples: int) -> int:
         raw = post(f"{url}/api/generate", {"model": model, "prompt": r["text"][:r["turns"][0]], "raw": True,
                                            "stream": False, "options": opts})
         reply = chat["message"].get("content", "")
-        calls = chat["message"].get("tool_calls") or []
+        calls = [(c["function"]["name"], c["function"].get("arguments") or {})
+                 for c in chat["message"].get("tool_calls") or []]
         if calls:
-            same = "<tool_call>" in raw["response"] and f'"{calls[0]["function"]["name"]}"' in raw["response"]
+            raw_calls = []
+            for body in re.findall(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", raw["response"], re.S):
+                try:
+                    c = json.loads(body)
+                    raw_calls.append((c.get("name"), c.get("arguments") or {}))
+                except json.JSONDecodeError:
+                    raw_calls.append(("(broken JSON)", {}))
+            # num_predict cuts the raw reply short, so compare the calls it finished writing.
+            same = bool(raw_calls) and raw_calls == calls[:len(raw_calls)]
         else:
             same = raw["response"].strip().startswith(reply.strip()[:40])
-        fresh = raw.get("prompt_eval_count", 0)
-        ok = fresh <= 2 and same
+        ours, theirs = raw.get("prompt_eval_count"), chat.get("prompt_eval_count")
+        changed = r["text"][:r["turns"][0]].replace('"function": {', '"function":  {', 1)
+        control = post(f"{url}/api/generate", {"model": model, "prompt": changed, "raw": True, "stream": False,
+                                               "options": {**opts, "num_predict": 1}}).get("prompt_eval_count")
+        ok = ours == theirs and same and control != theirs
         bad += not ok
-        print(f"{n}. chat prompt {chat.get('prompt_eval_count')} tokens; raw re-evaluated {fresh} "
-              f"({'same prompt' if fresh <= 2 else 'PROMPTS DIFFER'}); "
-              f"chat {'called ' + calls[0]['function']['name'] if calls else 'answered'}, raw "
-              f"{'agrees' if same else 'DIFFERS: ' + raw['response'][:80]!r}")
+        print(f"{n}. prompt tokens: chat {theirs}, rendered {ours}, control {control} "
+              f"({'same' if ours == theirs else 'DIFFERENT'}); chat "
+              f"{'called ' + ', '.join(f'{c[0]} {json.dumps(c[1])}' for c in calls) if calls else 'answered'}; "
+              f"rendered {'makes the same move' if same else 'DIFFERS: ' + repr(raw['response'][:120])}")
     print(f"\n{len(picked) - bad}/{len(picked)} conversations: Ollama's prompt equals the rendered text")
     return 1 if bad else 0
 
