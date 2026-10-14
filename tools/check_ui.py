@@ -5,6 +5,10 @@
 Runs each case in Microsoft Edge (Playwright) against a running copy of the app on the seed data, in Development, and
 prints PASS or FAIL with what it saw. Nothing is saved: forms are typed into but not submitted, except the calculator,
 which only reads. A screen reader still has to be tried by hand (part of TC-172). Exit code 1 when a check fails.
+
+It signs in about a dozen times. With the local AI off, TC-171 answers at once and those sign-ins fall within a minute,
+so start the app with the login limit raised, or TC-172 and TC-175 fail on refused logins:
+    $env:Security__LoginAttemptsPerMinute = "1000"; dotnet run --urls http://127.0.0.1:5098
 """
 import argparse
 import sys
