@@ -25,6 +25,11 @@ if (Arg("--dataset", "") is { Length: > 0 } datasetDir)
 {
     // Fine-tuning data: random households, evaluation questions excluded so the evaluation stays fair.
     var excluded = cases.Select(c => c.Question).ToHashSet();
+    // The advisor's acceptance-gate questions (LocalAI/finetune/gate/comparisons.json) are held out too.
+    var gate = Path.Combine(repoRoot, "LocalAI", "finetune", "gate", "comparisons.json");
+    if (File.Exists(gate))
+        foreach (var q in System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(gate))!["questions"]!.AsArray())
+            excluded.Add((string)q!["question"]!);
     var count = int.Parse(Arg("--count", "1500"));
     var seed = int.Parse(Arg("--seed", "7"));
     Directory.CreateDirectory(datasetDir);

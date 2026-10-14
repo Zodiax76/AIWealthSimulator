@@ -84,6 +84,27 @@ resolved every name. Rendered and checked as in v2: the longest conversation is 
 prompt is a token prefix of its text (75/75). Because the generator draws from one random stream, every other
 conversation was redrawn too: same generator, same seeds, different households.
 
+## Version 4 (14 Oct 2026): the tool name quoted in the prompt as in the answers
+
+Through the app's real prompt, ft3 wrote `"name": compare_funds` (unquoted) in 9 of 12 comparison samples, which
+Ollama's parser can't read (`docs/finetune/TRACE-EMPTY-COMPARISONS.md`). Its training text always quoted the name,
+but the prompt showed it unquoted twice: the template's instruction line `{"name": <function-name>, ...}` and Ollama's
+tool list.
+
+Version 4 makes three changes:
+- **The template.** The data is rendered with `LocalAI/finetune/qwen2.5-tools-quoted.template`, whose instruction line
+  is `{"name": "<function-name>", ...}`, and the model is served with the same template.
+- **Comparison wordings.** Nine more: attribute questions and "is either too risky for me?" follow-ups, two- and
+  three-scheme forms. The evaluation's sentences are still excluded.
+- **The gate.** The 24 questions in `LocalAI/finetune/gate/comparisons.json` are excluded by exact match.
+
+Checks: 142 comparisons (43 with three schemes), every name resolved by the real tool (with the deterministic
+aliases, 9eb06d9), the quoted line in all 1,575 conversations, longest 4,195 tokens, token prefixes 75/75.
+
+**Acceptance gate:** `LocalAI/finetune/gate/gate.py` runs the 24 held-out questions through the app's captured prompt,
+5 seeds each at temperature 0.2, through Ollama 0.34.3's parser. At least 95% of the samples must be readable calls
+before the model is installed.
+
 ## Fairness
 
 - The 84 evaluation questions (`Tests/AIWealthSimulator.Eval/cases.json`) are excluded by exact match, and none

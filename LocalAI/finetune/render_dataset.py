@@ -43,7 +43,7 @@ def read_jsonl(path: pathlib.Path) -> list[dict]:
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def render_file(exe: pathlib.Path, src: pathlib.Path, dst: pathlib.Path) -> int:
+def render_file(exe: pathlib.Path, src: pathlib.Path, dst: pathlib.Path, template: pathlib.Path = TEMPLATE) -> int:
     rows = read_jsonl(src)
     for r in rows:
         for m in r["messages"]:
@@ -51,7 +51,7 @@ def render_file(exe: pathlib.Path, src: pathlib.Path, dst: pathlib.Path) -> int:
             assert "\r" not in m.get("content", ""), f"{src.name}: a message contains \\r; regenerate from an LF checkout"
     payload = "".join(json.dumps({"messages": r["messages"], "tools": r.get("tools")}, ensure_ascii=False) + "\n"
                       for r in rows)
-    done = subprocess.run([str(exe), str(TEMPLATE)], input=payload.encode("utf-8"), capture_output=True)
+    done = subprocess.run([str(exe), str(template)], input=payload.encode("utf-8"), capture_output=True)
     if done.returncode:
         sys.exit(f"ollama-render failed on {src.name}: {done.stderr.decode('utf-8', 'replace')}")
     out = [json.loads(l) for l in done.stdout.decode("utf-8").splitlines() if l.strip()]
@@ -124,6 +124,8 @@ def main() -> int:
     ap.add_argument("--in", dest="src", type=pathlib.Path)
     ap.add_argument("--out", type=pathlib.Path)
     ap.add_argument("--render-exe", type=pathlib.Path, default=ENV / "go" / "ollama-render.exe")
+    ap.add_argument("--template", type=pathlib.Path, default=TEMPLATE,
+                    help="the Ollama template the model will be served with (advisor v4: qwen2.5-tools-quoted.template)")
     ap.add_argument("--check-live", type=pathlib.Path)
     ap.add_argument("--url", default="http://127.0.0.1:11535")
     ap.add_argument("--model", default="qwen2.5:3b")
@@ -135,7 +137,7 @@ def main() -> int:
         ap.error("--in and --out, or --check-live")
     a.out.mkdir(parents=True, exist_ok=True)
     for name in ("train.jsonl", "valid.jsonl"):
-        print(f"{name}: {render_file(a.render_exe, a.src / name, a.out / name)} conversations rendered")
+        print(f"{name}: {render_file(a.render_exe, a.src / name, a.out / name, a.template)} conversations rendered")
     return 0
 
 

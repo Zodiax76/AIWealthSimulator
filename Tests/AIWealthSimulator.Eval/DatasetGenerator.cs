@@ -324,9 +324,18 @@ public sealed class DatasetGenerator(int seed)
         var question = n.Count == 2
             ? Pick([$"Compare the {n[0]} and the {n[1]}.", $"Which is cheaper, {n[0]} or {n[1]}?", $"Compare the {n[0]} with the {n[1]}.",
                     $"How do the {n[0]} and the {n[1]} compare on cost and risk?", $"Which has the lower expense ratio, the {n[0]} or the {n[1]}?",
-                    $"Put the {n[0]} and the {n[1]} side by side.", $"{n[0]} or {n[1]}: which is riskier for me?"])
+                    $"Put the {n[0]} and the {n[1]} side by side.", $"{n[0]} or {n[1]}: which is riskier for me?",
+                    // v4: attribute questions and "is it for me" follow-ups, the shapes ft3 got wrong (TRACE-EMPTY-COMPARISONS.md)
+                    $"Between the {n[0]} and the {n[1]}, which needs the larger minimum investment?",
+                    $"Which of the {n[0]} and the {n[1]} costs less to run each year?", $"Which carries more risk, the {n[0]} or the {n[1]}?",
+                    $"Compare the {n[0]} and the {n[1]} on their minimum investment.",
+                    $"Compare the {n[0]} with the {n[1]}. Is either too risky for me?",
+                    $"How do the {n[0]} and the {n[1]} compare on riskometer level?"])
             : Pick([$"Compare the {n[0]}, the {n[1]} and the {n[2]}.", $"How do the {n[0]}, {n[1]} and {n[2]} differ on risk and cost?",
-                    $"Which of the {n[0]}, {n[1]} and {n[2]} costs least to hold?", $"Line up the {n[0]}, {n[1]} and {n[2]} for me."]);
+                    $"Which of the {n[0]}, {n[1]} and {n[2]} costs least to hold?", $"Line up the {n[0]}, {n[1]} and {n[2]} for me.",
+                    $"Compare the {n[0]}, the {n[1]} and the {n[2]}. Which suits my risk profile?",
+                    $"Which of the {n[0]}, {n[1]} and {n[2]} has the lowest minimum investment?",
+                    $"Compare the {n[0]}, {n[1]} and {n[2]} on expense ratio."]);
         return new(question,
             [("compare_funds", JsonSerializer.Serialize(new { funds = n }))],
             o =>

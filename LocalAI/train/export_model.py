@@ -51,6 +51,8 @@ p.add_argument("--param", action="append", default=[], metavar="NAME=VALUE",
                help="an Ollama PARAMETER, repeatable; use the settings of the model it is compared with, so the "
                     "comparison differs only in the weights (e.g. top_p=0.9 repeat_penalty=1.05 for aiwealth-advisor:3b)")
 p.add_argument("--ollama", default=str(OLLAMA))
+p.add_argument("--template", type=Path, default=TEMPLATE,
+               help="the Ollama template file; default the stock Qwen2.5 one (advisor v4 uses qwen2.5-tools-quoted.template)")
 a = p.parse_args()
 
 out = ENV / "ai-platform" / "models" / a.name.replace(":", "_")
@@ -104,7 +106,7 @@ gguf_type = next((t for t in ("Q4_K_M", "Q5_K_M", "Q8_0", "F16", "BF16") if t.lo
 record["gguf"] = {"path": str(gguf), "bytes": gguf.stat().st_size, "sha256": sha256(gguf), "type": gguf_type,
                   "llama_cpp_commit": llama_commit}
 
-template = TEMPLATE.read_text(encoding="utf-8").rstrip("\n")
+template = a.template.read_text(encoding="utf-8").rstrip("\n")
 modelfile = out / "Modelfile"
 q3 = '"' * 3
 modelfile.write_text(

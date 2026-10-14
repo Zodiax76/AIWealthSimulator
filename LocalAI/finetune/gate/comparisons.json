@@ -1,0 +1,29 @@
+{
+  "purpose": "Held-out comparison questions for the advisor's acceptance gate (docs/finetune/TRACE-EMPTY-COMPARISONS.md). Never in training: the dataset generator excludes them by exact match, and their wordings are not the generator's templates.",
+  "questions": [
+    {"id": "G2-01", "question": "Side by side, how do the Arbitrage fund and the Short Duration fund differ?"},
+    {"id": "G2-02", "question": "Which costs more to own each year, Flexi Cap or Bluechip Index?"},
+    {"id": "G2-03", "question": "I'm torn between the Gilt Fund and the Corporate Bond Fund. How do they compare?"},
+    {"id": "G2-04", "question": "Is the Small Cap fund riskier than the Balanced Advantage fund?"},
+    {"id": "G2-05", "question": "What separates the Liquid fund from the Arbitrage fund on risk and cost?"},
+    {"id": "G2-06", "question": "Weigh up the Gold ETF Fund of Fund against the Gilt Fund for me."},
+    {"id": "G2-07", "question": "How does Harbour Bank (Demo) stack up against the Bluechip Index fund?"},
+    {"id": "G2-08", "question": "Tell me the differences between the Tax Saver (ELSS) Fund and the Flexi Cap Fund."},
+    {"id": "G2-09", "question": "Out of the Short Duration fund and the Liquid fund, which has the bigger minimum?"},
+    {"id": "G2-10", "question": "Would the Midcap 150 Index fund or the Small Cap fund suit me better?"},
+    {"id": "G2-11", "question": "Contrast Codewave Technologies (Demo) with Skylink Telecom (Demo)."},
+    {"id": "G2-12", "question": "How different are the Corporate Bond fund and the Balanced Advantage fund?"},
+    {"id": "G3-01", "question": "Tell me how the Liquid, Arbitrage and Short Duration funds stack up."},
+    {"id": "G3-02", "question": "Rank the Flexi Cap, Bluechip Index and Midcap 150 Index funds by cost."},
+    {"id": "G3-03", "question": "How risky are the Small Cap fund, the Flexi Cap fund and the Gilt fund compared with each other?"},
+    {"id": "G3-04", "question": "Give me a comparison of Gilt Fund, Corporate Bond Fund and Liquid Fund."},
+    {"id": "G3-05", "question": "Among the Balanced Advantage, Arbitrage and Gold ETF Fund of Fund, which is least risky?"},
+    {"id": "G3-06", "question": "Show the Tax Saver (ELSS), Flexi Cap and Bluechip Index funds next to each other."},
+    {"id": "G3-07", "question": "What are the minimum investments of the Small Cap, Midcap 150 Index and Liquid funds?"},
+    {"id": "G3-08", "question": "Compare Harbour Bank (Demo), Roadstar Motors (Demo) and the Bluechip Index fund for my profile."},
+    {"id": "G3-09", "question": "Which of these is cheapest: Short Duration Fund, Gilt Fund or Corporate Bond Fund?"},
+    {"id": "G3-10", "question": "Please contrast the Arbitrage, Liquid and Balanced Advantage funds on riskometer and expense ratio."},
+    {"id": "G3-11", "question": "How do Sunfield Renewables (Demo), Brightgrid Energy (Demo) and the Small Cap fund compare?"},
+    {"id": "G3-12", "question": "Between the Gold ETF Fund of Fund, the Gilt fund and the Liquid fund, which fits a cautious investor?"}
+  ]
+}
