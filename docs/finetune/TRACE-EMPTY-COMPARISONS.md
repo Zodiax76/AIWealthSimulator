@@ -75,3 +75,39 @@ prompt with `trace.py`. The new model must give a call Ollama can parse in at le
 installed. ft3 manages 2 of 12 on these four.
 
 **Serving until then:** the 7B advisor, as now.
+
+## Advisor v4 and its acceptance gate (14 Oct 2026, evening)
+
+**What changed in v4:**
+- The data and the served template use the quoted instruction line `{"name": "<function-name>", ...}`.
+- There are nine more comparison wordings.
+- The 24 gate questions are held out of the data.
+
+Details: `LocalAI/finetune/data/DATASET.md`, version 4.
+
+**The gate** (`LocalAI/finetune/gate/gate.py`): 24 held-out comparison questions go through the app's captured prompt,
+each served with the model's own template, at 5 seeds and temperature 0.2. Ollama 0.34.3's parser reads each output.
+At least 95% of the samples must be readable.
+
+| Model | Readable compare_funds calls | Gate (≥ 95%) |
+|---|---|---|
+| aiwealth-advisor:3b-ft3 (stock template) | 42/120 (35.0%) | fail |
+| aiwealth-advisor:3b-ft4 (quoted template) | 111/120 (92.5%) | **fail** |
+
+- **The unquoted name is gone.** Every v4 sample quotes `"compare_funds"`, and 22 of the 24 questions are 5/5,
+  including the wordings ft3 got 0/5 on ("Side by side…", "Contrast X with Y", "How different are…").
+- **The 9 failures are a different, narrower defect.** On two questions, both naming a scheme with a bracketed part
+  ("Harbour Bank (Demo)", "Tax Saver (ELSS) Fund"), the arguments are wrapped in a list:
+  - `"arguments": ["Harbour Bank (Demo)", "Bluechip Index fund"]` (a bare list);
+  - `"arguments": [{"funds": [...]}]` (the right object, but inside a list).
+  
+  Ollama's parser needs an object, so these drop.
+- **Decision, by the rule agreed before training:** v4 fails the gate, so it is **not installed in the app**. It is
+  registered on 11535 under `aiwealth-advisor:3b-ft4` for testing only. The app keeps the 7B advisor. There is no
+  further retrain without the user's approval.
+- **If a v5 is approved:**
+  - add comparisons whose scheme names contain brackets (the "(Demo)" stocks and "Tax Saver (ELSS)"), in the wordings
+    that failed;
+  - keep the gate unchanged.
+  
+  Raw outputs: `LocalAI/finetune/gate/gate-aiwealth-advisor-3b-ft4.json`.
