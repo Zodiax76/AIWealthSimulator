@@ -44,6 +44,36 @@ A pass means the app would accept the reply. Full reports: [tutor-qwen2.5-3b](..
   That's the cost of the strong abstention behaviour. A balance of answerable and unanswerable training examples
   closer to the test mix should reduce it.
 
+## Fixing the Socratic regression (14 Oct 2026): ft2, then ft3
+
+Both retrains use the same settings and the same 140 test conversations: v1's test file, byte for byte.
+`LocalAI/train/compose_tutor_ds.py` builds each dataset as v1 plus 160 new Socratic turns, so the comparison isolates
+the new data. Scores are the app's own checks (`docs/ai-eval/tutor-*.json`).
+
+| Task | qwen2.5:3b | 3b-ft (v1) | 3b-ft2 (v2) | **3b-ft3 (v3)** |
+|---|---|---|---|---|
+| qa | 54.5% | 81.8% | 68.2% | **81.8%** |
+| abstain | 60.5% | 100% | 100% | **100%** |
+| quiz | 57.6% | 90.9% | 97.0% | **93.9%** |
+| Socratic | 72.7% | 50.0% | 54.5% | **72.7%** |
+| structured | 9.1% | 100% | 100% | **90.9%** |
+| risk | 0% | 100% | 100% | **100%** |
+| **Overall** | 50.7% | 87.1% | 87.1% | **90.7%** |
+
+- **v2: more Socratic data (80 → 240 turns).** Every new turn is an acknowledgement plus one question, with no reveal word,
+  and the app's CheckSocratic now runs in the validator.
+  - The reply shape became always valid (86.4% → 100%), but the score barely moved (54.5%): 10 of 22 replies still gave
+    the answer away.
+  - Cause: 49 of the 160 new turns asked yes/no questions ("Does the passage say X?"). These taught the model to put the
+    claim, often the answer, inside its question.
+  - qa fell to 68.2%: 3 items, within the noise of one run of 22 items at temperature 0.2.
+- **v3: the same 160 turns, with 42 rewritten as open what/how/why/which questions.**
+  - Socratic is back to the base model's 72.7%, and give-aways fell from 50% to 27%.
+  - qa is back to 81.8%, and overall is the best yet at 90.7%.
+  - One structured item and one quiz item that v2 passed now fail.
+- **In both runs the validation loss was lowest at step 60 of 136**, so a single epoch may do as well. It is the next
+  experiment if the second epoch's over-training matters.
+
 ## The training run
 
 | | |
