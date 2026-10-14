@@ -127,8 +127,10 @@ through an old merge); it can be deleted once you've reviewed.
   instructions to me were that the recommendation would come in this report first, so note that it started before
   this review. Its proposal (training and serving with a template that quotes the tool name, more comparison wordings)
   and acceptance gate are the fine-tuning session's: 24 held-out comparison questions × 5 seeds through the app's real
-  prompt, read by Ollama 0.34.3's own parser, at least 95% (114 of 120) parseable or it is not installed. The gate
-  results for ft3 (baseline) and v4 are **pending**; an 84-question run of v4 follows only if it passes and you agree.
+  prompt, read by Ollama 0.34.3's own parser, at least 95% (114 of 120) parseable or it is not installed.
+  **Measured baseline:** `aiwealth-advisor:3b-ft3` passes 42 of 120 samples (35.0%); unseen wordings such as "Contrast X
+  with Y" or "Side by side…" fail 0/5 (`LocalAI/finetune/gate/gate-aiwealth-advisor-3b-ft3.json` on `finetune`, with every
+  raw output). The v4 gate result is **pending**; an 84-question run of v4 follows only if it passes and you agree.
 - Deleting the superseded `integration/finetune` branch, on your word.
 - The merges themselves, on your approval.
 
