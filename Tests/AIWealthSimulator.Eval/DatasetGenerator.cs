@@ -330,12 +330,25 @@ public sealed class DatasetGenerator(int seed)
                     $"Which of the {n[0]} and the {n[1]} costs less to run each year?", $"Which carries more risk, the {n[0]} or the {n[1]}?",
                     $"Compare the {n[0]} and the {n[1]} on their minimum investment.",
                     $"Compare the {n[0]} with the {n[1]}. Is either too risky for me?",
-                    $"How do the {n[0]} and the {n[1]} compare on riskometer level?"])
+                    $"How do the {n[0]} and the {n[1]} compare on riskometer level?",
+                    // v5: sentence shapes v4 never saw, singular "How does" and requests ("Explain", "Show me"). On two unseen
+                    // shapes ft4 wrapped the arguments in a list. The gate's own idioms ("stack up", "differences between",
+                    // "contrast", "weigh up") stay out, so the gate still tests wordings the model hasn't seen.
+                    $"How does the {n[0]} compare with the {n[1]}?", $"Show me the {n[0]} and the {n[1]} together.",
+                    $"Explain how the {n[0]} and the {n[1]} differ.", $"Give me a quick view of the {n[0]} versus the {n[1]}.",
+                    $"{n[0]} versus {n[1]}: what should I know?", $"Help me choose between the {n[0]} and the {n[1]}.",
+                    $"Break down the {n[0]} and the {n[1]} for me.", $"Walk me through the {n[0]} against the {n[1]}.",
+                    $"Is the {n[0]} a better fit for me than the {n[1]}?", $"Should I pick the {n[0]} or the {n[1]}?",
+                    $"What do the {n[0]} and the {n[1]} each charge?", $"I hold the {n[0]}. How does the {n[1]} compare with it?",
+                    $"Please compare the {n[0]} and the {n[1]}."])
             : Pick([$"Compare the {n[0]}, the {n[1]} and the {n[2]}.", $"How do the {n[0]}, {n[1]} and {n[2]} differ on risk and cost?",
                     $"Which of the {n[0]}, {n[1]} and {n[2]} costs least to hold?", $"Line up the {n[0]}, {n[1]} and {n[2]} for me.",
                     $"Compare the {n[0]}, the {n[1]} and the {n[2]}. Which suits my risk profile?",
                     $"Which of the {n[0]}, {n[1]} and {n[2]} has the lowest minimum investment?",
-                    $"Compare the {n[0]}, {n[1]} and {n[2]} on expense ratio."]);
+                    $"Compare the {n[0]}, {n[1]} and {n[2]} on expense ratio.",
+                    $"Show me the {n[0]}, the {n[1]} and the {n[2]} together.", $"Explain how the {n[0]}, {n[1]} and {n[2]} differ.",
+                    $"Help me choose between the {n[0]}, the {n[1]} and the {n[2]}.", $"Break down the {n[0]}, {n[1]} and {n[2]} for me.",
+                    $"How does the {n[0]} compare with the {n[1]} and the {n[2]}?", $"Please compare the {n[0]}, {n[1]} and {n[2]}."]);
         return new(question,
             [("compare_funds", JsonSerializer.Serialize(new { funds = n }))],
             o =>

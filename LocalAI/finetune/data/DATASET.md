@@ -105,6 +105,27 @@ aliases, 9eb06d9), the quoted line in all 1,575 conversations, longest 4,195 tok
 5 seeds each at temperature 0.2, through Ollama 0.34.3's parser. At least 95% of the samples must be readable calls
 before the model is installed.
 
+## Version 5 (19 Oct 2026): sentence shapes the comparisons hadn't covered
+
+aiwealth-advisor:3b-ft4 (v4) passed 22 of the 24 gate questions 5/5 but failed two, 9 samples in all. In each it wrapped
+the arguments in a list (`"arguments": ["Harbour Bank (Demo)", ...]` or `[{"funds": [...]}]`), which Ollama's parser
+can't read (`docs/finetune/TRACE-EMPTY-COMPARISONS.md`). The bracketed names weren't the cause: 120 of v4's 138
+comparisons already named a "(Demo)" stock or "Tax Saver (ELSS)". The two questions had shapes v4 never used: a
+singular "How does X ... ?" and a request starting "Tell me ...".
+
+Version 5 changes only `DatasetGenerator.CompareIntent`, adding wordings in shapes v4 lacked:
+- 13 two-scheme forms: singular "How does the X compare with the Y?", requests ("Explain how...", "Show me...",
+  "Break down...", "Walk me through..."), "X versus Y", "Should I pick X or Y?" and others;
+- 6 three-scheme forms of the same kinds.
+
+The gate's own idioms ("stack up", "differences between", "contrast", "weigh up", "torn between", "what separates",
+"next to each other") are kept out of the new wordings, so the gate still tests wordings the model hasn't seen.
+Same seeds and count, so the share of each tool is unchanged and every household is redrawn.
+
+Checks: 138 comparisons (40 with three schemes), every one with object arguments; no gate or evaluation question in
+either file; the quoted instruction line in all 1,575 conversations; live check 5/5 (Ollama's prompt equals the
+rendered text, through the quoted template).
+
 ## Fairness
 
 - The 84 evaluation questions (`Tests/AIWealthSimulator.Eval/cases.json`) are excluded by exact match, and none
