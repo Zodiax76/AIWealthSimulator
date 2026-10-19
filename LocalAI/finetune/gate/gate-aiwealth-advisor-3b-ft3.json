@@ -1,0 +1,1297 @@
+{
+ "summary": {
+  "model": "aiwealth-advisor:3b-ft3",
+  "template": "qwen2.5-tools.template",
+  "samples": 120,
+  "readable": 42,
+  "rate": 0.35,
+  "threshold": 0.95,
+  "passed": false
+ },
+ "results": [
+  {
+   "id": "G2-01",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Arbitrage fund\",\"Short Duration fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-01",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Arbitrage fund\",\"Short Duration fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-01",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Arbitrage fund\",\"Short Duration fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-01",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Arbitrage fund\",\"Short Duration fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-01",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Arbitrage fund\",\"Short Duration fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-02",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-02",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-02",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-02",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-02",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"funds\":[\"Flexi Cap\",\"Bluechip Index\"]}]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-03",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gilt Fund",
+       "Corporate Bond Fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-03",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gilt Fund",
+       "Corporate Bond Fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-03",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gilt Fund",
+       "Corporate Bond Fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-03",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gilt Fund",
+       "Corporate Bond Fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-03",
+   "seed": 5,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gilt Fund",
+       "Corporate Bond Fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-04",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Balanced Advantage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-04",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Balanced Advantage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-04",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Balanced Advantage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-04",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Balanced Advantage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-04",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"funds\":[\"Small Cap fund\",\"Balanced Advantage fund\"]}]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-05",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Liquid fund\",\"Arbitrage fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-05",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Liquid fund\",\"Arbitrage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Liquid fund",
+       "Arbitrage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-05",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Liquid fund\",\"Arbitrage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Liquid fund",
+       "Arbitrage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-05",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Liquid fund\",\"Arbitrage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Liquid fund",
+       "Arbitrage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-05",
+   "seed": 5,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Liquid fund\",\"Arbitrage fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Liquid fund",
+       "Arbitrage fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-06",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gold ETF Fund of Fund\",\"Gilt Fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gold ETF Fund of Fund",
+       "Gilt Fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G2-06",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [\"Gold ETF Fund of Fund\", \"Gilt Fund\"]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-06",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [\"Gold ETF Fund of Fund\", \"Gilt Fund\"]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-06",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [\"Gold ETF Fund of Fund\", \"Gilt Fund\"]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-06",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [\"Gold ETF Fund of Fund\", \"Gilt Fund\"]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-07",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [\"Harbour Bank (Demo)\",\"Bluechip Index fund\"]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-07",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-07",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-07",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-07",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-08",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Tax Saver (ELSS) Fund\",\"Flexi Cap Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-08",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Tax Saver (ELSS) Fund\",\"Flexi Cap Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-08",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Tax Saver (ELSS) Fund\",\"Flexi Cap Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-08",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Tax Saver (ELSS) Fund\",\"Flexi Cap Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-08",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Tax Saver (ELSS) Fund\",\"Flexi Cap Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-09",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"funds\":[\"Short Duration fund\",\"Liquid fund\"]}}</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-09",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"funds\":[\"Short Duration fund\",\"Liquid fund\"]}}</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-09",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"funds\":[\"Short Duration fund\",\"Liquid fund\"]}}</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-09",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"funds\":[\"Short Duration fund\",\"Liquid fund\"]}}</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-09",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"funds\":[\"Short Duration fund\",\"Liquid fund\"]}}</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-10",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Midcap 150 Index fund\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-10",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Midcap 150 Index fund\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-10",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Midcap 150 Index fund\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-10",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Midcap 150 Index fund\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-10",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Midcap 150 Index fund\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-11",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Codewave Technologies (Demo)\",\"Skylink Telecom (Demo)\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-11",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Codewave Technologies (Demo)\",\"Skylink Telecom (Demo)\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-11",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Codewave Technologies (Demo)\",\"Skylink Telecom (Demo)\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-11",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Codewave Technologies (Demo)\",\"Skylink Telecom (Demo)\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-11",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Codewave Technologies (Demo)\",\"Skylink Telecom (Demo)\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-12",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [{\"Corporate Bond fund\",\"Balanced Advantage fund\"}]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-12",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Corporate Bond fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-12",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Corporate Bond fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-12",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Corporate Bond fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G2-12",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Corporate Bond fund\",\"Balanced Advantage fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-01",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Liquid\",\"Arbitrage\",\"Short Duration\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-01",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Liquid\",\"Arbitrage\",\"Short Duration\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-01",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Liquid Fund\",\"Arbitrage Fund\",\"Short Duration Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-01",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Liquid\",\"Arbitrage\",\"Short Duration\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-01",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Liquid\",\"Arbitrage\",\"Short Duration\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-02",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\",\"Midcap 150 Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index",
+       "Midcap 150 Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-02",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\",\"Midcap 150 Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index",
+       "Midcap 150 Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-02",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\",\"Midcap 150 Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index",
+       "Midcap 150 Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-02",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\",\"Midcap 150 Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index",
+       "Midcap 150 Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-02",
+   "seed": 5,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Flexi Cap\",\"Bluechip Index\",\"Midcap 150 Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Flexi Cap",
+       "Bluechip Index",
+       "Midcap 150 Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-03",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Flexi Cap fund\",\"Gilt fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Flexi Cap fund",
+       "Gilt fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-03",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Flexi Cap fund\",\"Gilt fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Flexi Cap fund",
+       "Gilt fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-03",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Flexi Cap fund\",\"Gilt fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Flexi Cap fund",
+       "Gilt fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-03",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Flexi Cap fund\",\"Gilt fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Flexi Cap fund",
+       "Gilt fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-03",
+   "seed": 5,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Small Cap fund\",\"Flexi Cap fund\",\"Gilt fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Small Cap fund",
+       "Flexi Cap fund",
+       "Gilt fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-04",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\",\"Liquid Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-04",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\",\"Liquid Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-04",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\",\"Liquid Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-04",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\",\"Liquid Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-04",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Gilt Fund\",\"Corporate Bond Fund\",\"Liquid Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-05",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Balanced Advantage\",\"Arbitrage\",\"Gold ETF Fund of Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-05",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Balanced Advantage\",\"Arbitrage\",\"Gold ETF Fund of Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-05",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Balanced Advantage\",\"Arbitrage\",\"Gold ETF Fund of Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-05",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Balanced Advantage\",\"Arbitrage\",\"Gold ETF Fund of Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-05",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Balanced Advantage\",\"Arbitrage\",\"Gold ETF Fund of Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-06",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Tax Saver (ELSS)\",\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Tax Saver (ELSS)",
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-06",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Tax Saver (ELSS)\",\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Tax Saver (ELSS)",
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-06",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Tax Saver (ELSS)\",\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Tax Saver (ELSS)",
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-06",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Tax Saver (ELSS)\",\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Tax Saver (ELSS)",
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-06",
+   "seed": 5,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Tax Saver (ELSS)\",\"Flexi Cap\",\"Bluechip Index\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Tax Saver (ELSS)",
+       "Flexi Cap",
+       "Bluechip Index"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-07",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap\",\"Midcap 150 Index\",\"Liquid\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-07",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap\",\"Midcap 150 Index\",\"Liquid\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-07",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap\",\"Midcap 150 Index\",\"Liquid\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-07",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap\",\"Midcap 150 Index\",\"Liquid\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-07",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Small Cap\",\"Midcap 150 Index\",\"Liquid\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-08",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Roadstar Motors (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-08",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Roadstar Motors (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-08",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Roadstar Motors (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-08",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Roadstar Motors (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-08",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Harbour Bank (Demo)\",\"Roadstar Motors (Demo)\",\"Bluechip Index fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-09",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Short Duration Fund\",\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Short Duration Fund",
+       "Gilt Fund",
+       "Corporate Bond Fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-09",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Short Duration Fund\",\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-09",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Short Duration Fund\",\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-09",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Short Duration Fund\",\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-09",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Short Duration Fund\",\"Gilt Fund\",\"Corporate Bond Fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-10",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Arbitrage\",\"Liquid\",\"Balanced Advantage\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Arbitrage",
+       "Liquid",
+       "Balanced Advantage"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-10",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Arbitrage\",\"Liquid\",\"Balanced Advantage\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Arbitrage",
+       "Liquid",
+       "Balanced Advantage"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-10",
+   "seed": 3,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Arbitrage\",\"Liquid\",\"Balanced Advantage\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Arbitrage",
+       "Liquid",
+       "Balanced Advantage"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-10",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Arbitrage\",\"Liquid\",\"Balanced Advantage\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Arbitrage",
+       "Liquid",
+       "Balanced Advantage"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-10",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": []}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-11",
+   "seed": 1,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Sunfield Renewables (Demo)\",\"Brightgrid Energy (Demo)\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-11",
+   "seed": 2,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Sunfield Renewables (Demo)\",\"Brightgrid Energy (Demo)\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-11",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Sunfield Renewables (Demo)\",\"Brightgrid Energy (Demo)\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-11",
+   "seed": 4,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Sunfield Renewables (Demo)\",\"Brightgrid Energy (Demo)\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-11",
+   "seed": 5,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": compare_funds, \"arguments\": {\"funds\":[\"Sunfield Renewables (Demo)\",\"Brightgrid Energy (Demo)\",\"Small Cap fund\"]}}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-12",
+   "seed": 1,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gold ETF Fund of Fund\",\"Gilt fund\",\"Liquid fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gold ETF Fund of Fund",
+       "Gilt fund",
+       "Liquid fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-12",
+   "seed": 2,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gold ETF Fund of Fund\",\"Gilt fund\",\"Liquid fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gold ETF Fund of Fund",
+       "Gilt fund",
+       "Liquid fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-12",
+   "seed": 3,
+   "readable": false,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": [\"Gold ETF Fund of Fund\", \"Gilt fund\", \"Liquid fund\"]}\n</tool_call>",
+   "tool_calls": null
+  },
+  {
+   "id": "G3-12",
+   "seed": 4,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gold ETF Fund of Fund\",\"Gilt fund\",\"Liquid fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gold ETF Fund of Fund",
+       "Gilt fund",
+       "Liquid fund"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G3-12",
+   "seed": 5,
+   "readable": true,
+   "raw": "<tool_call>\n{\"name\": \"compare_funds\", \"arguments\": {\"funds\":[\"Gold ETF Fund of Fund\",\"Gilt fund\",\"Liquid fund\"]}}\n</tool_call>",
+   "tool_calls": [
+    {
+     "name": "compare_funds",
+     "arguments": {
+      "funds": [
+       "Gold ETF Fund of Fund",
+       "Gilt fund",
+       "Liquid fund"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
