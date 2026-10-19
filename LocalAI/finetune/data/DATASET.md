@@ -126,6 +126,9 @@ Checks: 138 comparisons (40 with three schemes), every one with object arguments
 either file; the quoted instruction line in all 1,575 conversations; live check 5/5 (Ollama's prompt equals the
 rendered text, through the quoted template).
 
+**Result:** ft5 gives 100/120 readable gate samples (83.3%), below ft4, and fails the gate
+(`docs/finetune/TRACE-EMPTY-COMPARISONS.md`, round 5).
+
 ## Fairness
 
 - The 84 evaluation questions (`Tests/AIWealthSimulator.Eval/cases.json`) are excluded by exact match, and none

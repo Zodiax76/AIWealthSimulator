@@ -93,6 +93,7 @@ At least 95% of the samples must be readable.
 |---|---|---|
 | aiwealth-advisor:3b-ft3 (stock template) | 42/120 (35.0%) | fail |
 | aiwealth-advisor:3b-ft4 (quoted template) | 111/120 (92.5%) | **fail** |
+| aiwealth-advisor:3b-ft5 (dataset v5, 19 Oct) | 100/120 (83.3%) | **fail** |
 
 - **The unquoted name is gone.** Every v4 sample quotes `"compare_funds"`, and 22 of the 24 questions are 5/5,
   including the wordings ft3 got 0/5 on ("Side by side…", "Contrast X with Y", "How different are…").
@@ -111,3 +112,24 @@ At least 95% of the samples must be readable.
   - keep the gate unchanged.
   
   Raw outputs: `LocalAI/finetune/gate/gate-aiwealth-advisor-3b-ft4.json`.
+
+## Round 5 (19 Oct 2026): more sentence shapes didn't help
+
+Dataset v5 (`LocalAI/finetune/data/DATASET.md`) added 19 comparison wordings in the shapes ft4 failed on, keeping the
+gate's idioms out. Trained on Kaggle the same way (1 epoch, quoted template) and served with ft4's exact template and
+settings, `aiwealth-advisor:3b-ft5` gives **100 of 120 readable samples (83.3%), below ft4's 92.5%**, so it fails the
+gate and is not installed and gets no 84-question run.
+
+- Each question is either 5/5 or 0/5: the defect is systematic, not sampling noise.
+- G2-07 and G2-08 still fail. G2-12 ("How different are...") and G3-11 (two "(Demo)" stocks and a fund) now fail too,
+  though ft4 passed them. Every failure is the same shape as ft4's, with the arguments wrapped in a list:
+  `[{"funds": [...]}]`, `["A", "B"]`, `[{"A", "B"}]` or `[{"funds": "A,B"}]`.
+- Regenerating the data redraws every household, so which questions fail moves between rounds. More wordings didn't
+  remove the list habit.
+
+**Conclusion:** two retrains (v4, v5) haven't reached 95%, and v5 went backwards. Another data-only round is unlikely to
+converge. A deterministic fix in the app is more reliable: when Ollama returns no tool call but the reply holds a
+`<tool_call>` whose arguments are a one-element list around the right object, or a bare list of names, unwrap it.
+That is an app change, so it waits for the owner's decision. Until then the copilot stays on the 7B.
+
+Raw outputs: `LocalAI/finetune/gate/gate-aiwealth-advisor-3b-ft5.json`.
