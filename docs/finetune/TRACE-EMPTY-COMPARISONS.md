@@ -127,9 +127,13 @@ gate and is not installed and gets no 84-question run.
 - Regenerating the data redraws every household, so which questions fail moves between rounds. More wordings didn't
   remove the list habit.
 
-**Conclusion:** two retrains (v4, v5) haven't reached 95%, and v5 went backwards. Another data-only round is unlikely to
-converge. A deterministic fix in the app is more reliable: when Ollama returns no tool call but the reply holds a
-`<tool_call>` whose arguments are a one-element list around the right object, or a bare list of names, unwrap it.
-That is an app change, so it waits for the owner's decision. Until then the copilot stays on the 7B.
+**Conclusion:** two retrains (v4, v5) haven't reached 95%, and v5 went backwards, so another data-only round is
+unlikely to converge. A repair in the app isn't a small change either. Run through Ollama 0.34.3's own parser
+(`ollama-parse`), every failed sample comes back with content `""` and no tool call, so `/api/chat` hands the app
+nothing to unwrap (`LocalChatModel.TryParseTextToolCall` already recovers calls written as text, but only when
+Ollama passes the text on). Repairing these calls would mean the app rendering the prompt itself and calling
+`/api/generate` raw for the advisor, with its own parser: a new model path, not a fix. **The copilot stays on the
+7B**, which makes readable comparisons; the fine-tuned 3B advisor remains an experiment. The tutor (3b-ft3) is
+unaffected and is in use.
 
 Raw outputs: `LocalAI/finetune/gate/gate-aiwealth-advisor-3b-ft5.json`.
