@@ -149,6 +149,15 @@ normal speed. It is not a recording of a person. To re-record the video after a 
 the database to the seed, speaks every line, records each scene in Microsoft Edge, and joins them. The scenes and their
 narration are in `tools/demo_script.py`.
 
+[`docs/demo/local-ai-walkthrough.mp4`](docs/demo/local-ai-walkthrough.mp4) (4.6 minutes, 19 Oct 2026) is about the local
+AI. It covers what it does, how the tutor was fine-tuned and what that changed. It asks the learning assistant the same
+question and the same Tutor me turn with `LocalAi:TutorModel` empty (the 7B answered) and set to `aiwealth-tutor:3b-ft3`.
+It also says why the copilot stays on the 7B. The voice is Windows' offline *Microsoft Zira Desktop*. The model's
+thinking time is cut from the picture, and a note on screen gives the real time each reply took. To re-record it, start
+`.\LocalAI\start-ai.ps1`, run `dotnet build`, then run
+`..\AIWealthSimulator-env\venv\Scripts\python.exe tools\record_local_ai_video.py`. It runs the app on its built-in demo
+data, once per setting. The scenes and their sources are in `tools/local_ai_script.py`.
+
 ## A 10-minute demo
 
 1. **Client:** on the landing page choose **Client Login → Register**, create an account and fill in the 7 steps.
